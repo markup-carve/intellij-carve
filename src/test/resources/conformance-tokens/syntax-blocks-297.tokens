@@ -1,0 +1,16 @@
+{ -> source.carve meta.attributes.carve
+#v -> source.carve meta.attributes.carve entity.other.attribute-name.id.carve
+} -> source.carve meta.attributes.carve
+\n -> source.carve
+:: -> source.carve meta.extension.leaf.carve keyword.control.extension.carve
+youtube -> source.carve meta.extension.leaf.carve entity.name.function.extension.carve
+[ -> source.carve meta.extension.leaf.carve keyword.control.extension.carve
+Launch *video* -> source.carve meta.extension.leaf.carve string.unquoted.extension.carve
+] -> source.carve meta.extension.leaf.carve keyword.control.extension.carve
+{.wide v=dQw4w9WgXcQ} -> source.carve meta.extension.leaf.carve meta.attributes.carve
+\n -> source.carve
+\n -> source.carve
+:: -> source.carve meta.extension.leaf.carve keyword.control.extension.carve
+embed -> source.carve meta.extension.leaf.carve entity.name.function.extension.carve
+[ -> source.carve meta.extension.leaf.carve keyword.control.extension.carve
+] -> source.carve meta.extension.leaf.carve keyword.control.extension.carve
