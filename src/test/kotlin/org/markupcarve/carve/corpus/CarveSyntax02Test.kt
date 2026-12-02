@@ -101,6 +101,7 @@ class CarveSyntax02Test {
             "::embed[a [b] \\] c]  \n",
             "::embed[a [b [c]]]\n",
             "::embed[`a]b`]\n",
+            "::embed[``a]`b``]\n",
             "::embed[x]{.a}{#b}{}\n",
             "- a\n\n  ::embed[x]\n",
         )) {
@@ -110,6 +111,7 @@ class CarveSyntax02Test {
             "::embed[x] trailing\n",
             "::embed[x] trailing]\n",
             "::embed[x]{foo=}\n",
+            "::embed[```a]b``]\n",
             "text\n::embed[x]\n",
             "::a-[x]\n",
             ":: term[x]\n",
