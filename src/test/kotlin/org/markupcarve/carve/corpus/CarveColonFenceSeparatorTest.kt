@@ -10,13 +10,16 @@ import org.junit.Test
  * The div rule used `\s*` at every slot - before the type token, before a
  * quoted title, before a `[label]` - so it opened a container for input the
  * engines read as an ordinary paragraph. Measured against carve-js `8432165e`,
- * with carve-php and carve-rs agreeing byte for byte: `:::note`, `:::<TAB>note`,
- * `:::|`, `:::<TAB>[l]` and `::: note<TAB>"T"` all render as a paragraph, and
- * corpus 254 and 255 exist to pin exactly that. A tab belongs at the START of a
+ * with carve-php and carve-rs agreeing byte for byte: `:::<TAB>note`, `:::|`
+ * and `:::<TAB>[l]` all render as a paragraph, and corpus 254 and 255 exist to
+ * pin exactly that. A tab belongs at the START of a
  * line and nowhere else on one.
  *
- * The one slot that takes NO separator is the bare `[label]`: `:::[l]` does
- * open a div, so that branch alone is zero-or-more.
+ * Carve 0.2 (C2-B-119, carve#7271) glues a NAME to the run: `:::note` and
+ * `:::figure` open as `::: note` and `::: figure` do, and words glued behind
+ * the name (`:::note[x]`) or behind a tab after it are reported, not refused.
+ * A title, label or sigil still needs the spaces, so `:::[l]`, `:::"T"` and
+ * `:::>` are text. The readings below were measured on carve-js main f920e344.
  *
  * `::: >` is here because it is what surfaced the rule: the fenced block quote
  * (markup-carve/carve#1718) reaches this rule the way `::: |` does, so the
@@ -55,22 +58,25 @@ class CarveColonFenceSeparatorTest {
         ":::>" to false,
         ":::\t>" to false,
         ":::\t >" to false,
-        "::: \t>" to false,
+        "::: \t>" to true,
         "::: |" to true,
         ":::|" to false,
         ":::\t|" to false,
         "::: note" to true,
-        ":::note" to false,
+        ":::note" to true,
+        ":::note[x]" to true,
         ":::\tnote" to false,
         "::: figure" to true,
         ":::\tfigure" to false,
         "::: [l]" to true,
-        ":::[l]" to true,
+        ":::[l]" to false,
+        ":::\"T\"" to false,
+        ":::figure" to true,
         ":::\t[l]" to false,
         "::: note \"T\"" to true,
-        "::: note\t\"T\"" to false,
+        "::: note\t\"T\"" to true,
         "::: note \"T\" [l]" to true,
-        "::: note \"T\"\t[l]" to false,
+        "::: note \"T\"\t[l]" to true,
     )
 
     @Test
