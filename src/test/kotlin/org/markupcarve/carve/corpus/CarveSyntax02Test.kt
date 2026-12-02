@@ -96,12 +96,20 @@ class CarveSyntax02Test {
         val src = "::youtube[dQw4w9WgXcQ]{title=\"Never gonna give you up\" width=640}\n"
         assertTrue(covered(src, "entity.name.function.extension.carve") == "youtube")
         assertTrue(covered(src, "meta.attributes.carve").startsWith("{title="))
-        for (ok in listOf("::embed[]\n", "::embed[a [b] \\] c]  \n", "- a\n\n  ::embed[x]\n")) {
+        for (ok in listOf(
+            "::embed[]\n",
+            "::embed[a [b] \\] c]  \n",
+            "::embed[a [b [c]]]\n",
+            "::embed[`a]b`]\n",
+            "::embed[x]{.a}{#b}{}\n",
+            "- a\n\n  ::embed[x]\n",
+        )) {
             assertTrue("${label(ok)} is a leaf extension line", has(ok, leaf))
         }
         for (text in listOf(
             "::embed[x] trailing\n",
             "::embed[x] trailing]\n",
+            "::embed[x]{foo=}\n",
             "text\n::embed[x]\n",
             "::a-[x]\n",
             ":: term[x]\n",

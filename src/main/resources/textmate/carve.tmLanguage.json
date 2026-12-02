@@ -132,8 +132,8 @@
   ],
   "repository": {
     "leaf-extension": {
-      "comment": "A leaf extension line (C2-B-238, C2-B-239): `::name[label]` alone on its line, with glued attribute blocks and trailing whitespace only. A one-line block and no interrupter, so a lazy line of an open paragraph (which `#prose_continuation` holds) stays text. The label nests bracket pairs and honors escapes; text behind its closing bracket makes the line no leaf. A term mark is `::` and a space, so this never takes a term.",
-      "match": "^([ \\t]*)(::)([A-Za-z_][A-Za-z0-9_-]*[A-Za-z0-9]|[A-Za-z])(\\[)((?:[^\\[\\]\\\\\\n]|\\\\.|\\[(?:[^\\[\\]\\\\\\n]|\\\\.)*\\])*)(\\])((?:\\{[^{}\\n]*\\})*)[ \\t]*$",
+      "comment": "A leaf extension line (C2-B-238, C2-B-239): `::name[label]` alone on its line, with glued attribute blocks and trailing whitespace only. A one-line block and no interrupter, so a lazy line of an open paragraph (which `#prose_continuation` holds) stays text. The label nests bracket pairs (three levels here), honors escapes and skips brackets in code spans of one or two backticks; text behind its closing bracket, or an attribute block that is no valid block, makes the line no leaf. A term mark is `::` and a space, so this never takes a term.",
+      "match": "^([ \\t]*)(::)([A-Za-z_][A-Za-z0-9_-]*[A-Za-z0-9]|[A-Za-z])(\\[)((?:[^\\[\\]\\\\`\\n]|\\\\.|`[^`\\n]*`|``(?:[^`\\n]|`(?!`))*``|`|\\[(?:[^\\[\\]\\\\`\\n]|\\\\.|`[^`\\n]*`|``(?:[^`\\n]|`(?!`))*``|`|\\[(?:[^\\[\\]\\\\`\\n]|\\\\.|`[^`\\n]*`|``(?:[^`\\n]|`(?!`))*``|`)*\\])*\\])*)(\\])((?:\\{ *\\}|\\{ *(?:[.#][A-Za-z0-9_-]+|:(?:[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8})*)?|[A-Za-z_][A-Za-z0-9_-]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\s\"'{}|\\\\]+)|[A-Za-z][A-Za-z0-9_-]*)(?: +(?:[.#][A-Za-z0-9_-]+|:(?:[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8})*)?|[A-Za-z_][A-Za-z0-9_-]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\s\"'{}|\\\\]+)|[A-Za-z][A-Za-z0-9_-]*))* *\\})*)[ \\t]*$",
       "name": "meta.extension.leaf.carve",
       "captures": {
         "2": {
