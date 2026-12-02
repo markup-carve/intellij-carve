@@ -37,6 +37,9 @@
       "include": "#divs"
     },
     {
+      "include": "#leaf-extension"
+    },
+    {
       "include": "#tables"
     },
     {
@@ -50,9 +53,6 @@
     },
     {
       "include": "#snippet-definition"
-    },
-    {
-      "include": "#leaf-extension"
     },
     {
       "include": "#definitions"
@@ -132,26 +132,66 @@
   ],
   "repository": {
     "leaf-extension": {
-      "comment": "A leaf extension line (C2-B-238, C2-B-239): `::name[label]` alone on its line, with glued attribute blocks and trailing whitespace only. A one-line block and no interrupter, so a lazy line of an open paragraph (which `#prose_continuation` holds) stays text. The label nests bracket pairs (three levels here), honors escapes and skips brackets in code spans whose runs of one or two backticks match; text behind its closing bracket, or an attribute block that is no valid block, makes the line no leaf. A term mark is `::` and a space, so this never takes a term.",
-      "match": "^([ \\t]*)(::)([A-Za-z_][A-Za-z0-9_-]*[A-Za-z0-9]|[A-Za-z])(\\[)((?:[^\\[\\]\\\\`\\n]|\\\\.|(?<!`)`(?!`)(?:[^`\\n]|``+)*?(?<!`)`(?!`)|(?<!`)``(?!`)(?:[^`\\n]|`(?!`)|```+)*?(?<!`)``(?!`)|`++|\\[(?:[^\\[\\]\\\\`\\n]|\\\\.|(?<!`)`(?!`)(?:[^`\\n]|``+)*?(?<!`)`(?!`)|(?<!`)``(?!`)(?:[^`\\n]|`(?!`)|```+)*?(?<!`)``(?!`)|`++|\\[(?:[^\\[\\]\\\\`\\n]|\\\\.|(?<!`)`(?!`)(?:[^`\\n]|``+)*?(?<!`)`(?!`)|(?<!`)``(?!`)(?:[^`\\n]|`(?!`)|```+)*?(?<!`)``(?!`)|`++)*\\])*\\])*)(\\])((?:\\{ *\\}|\\{ *(?:[.#][A-Za-z0-9_-]+|:(?:[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8})*)?|[A-Za-z_][A-Za-z0-9_-]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\s\"'{}|\\\\]+)|[A-Za-z][A-Za-z0-9_-]*)(?: +(?:[.#][A-Za-z0-9_-]+|:(?:[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8})*)?|[A-Za-z_][A-Za-z0-9_-]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\s\"'{}|\\\\]+)|[A-Za-z][A-Za-z0-9_-]*))* *\\})*)[ \\t]*$",
+      "comment": "A leaf extension line (C2-B-238, C2-B-239): `::name[label]` alone on its line, with glued attribute blocks and trailing whitespace only. A one-line block and no interrupter, so a lazy line of an open paragraph (which `#prose_continuation` holds) stays text. The label nests bracket pairs (three levels here), honors escapes and skips brackets in code spans whose runs of one or two backticks match; text behind its closing bracket, or an attribute block that is no valid block, makes the line no leaf. A term mark is `::` and a space, so this never takes a term. It may open on a list marker line (`- ::embed[x]`), as a div fence may.",
+      "match": "^([ \\t]*)(?:(((?:[-*] +)*[-*] +)(\\[[ xX\\-_>/!?]\\] +)?)|(([0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)(?:\\)|\\.(?= |\\{(?:[^}\"'\\\\\\n]|\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*')*\\} ))|\\.) +))?[ \\t]*(::)([A-Za-z_][A-Za-z0-9_-]*[A-Za-z0-9]|[A-Za-z])(\\[)((?:[^\\[\\]\\\\`\\n]|\\\\.|(?<!`)`(?!`)(?:[^`\\n]|``+)*?(?<!`)`(?!`)|(?<!`)``(?!`)(?:[^`\\n]|`(?!`)|```+)*?(?<!`)``(?!`)|`++|\\[(?:[^\\[\\]\\\\`\\n]|\\\\.|(?<!`)`(?!`)(?:[^`\\n]|``+)*?(?<!`)`(?!`)|(?<!`)``(?!`)(?:[^`\\n]|`(?!`)|```+)*?(?<!`)``(?!`)|`++|\\[(?:[^\\[\\]\\\\`\\n]|\\\\.|(?<!`)`(?!`)(?:[^`\\n]|``+)*?(?<!`)`(?!`)|(?<!`)``(?!`)(?:[^`\\n]|`(?!`)|```+)*?(?<!`)``(?!`)|`++)*\\])*\\])*)(\\])((?:\\{ *\\}|\\{ *(?:[.#][A-Za-z0-9_-]+|:(?:[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8})*)?|[A-Za-z_][A-Za-z0-9_-]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\s\"'{}|\\\\]+)|[A-Za-z][A-Za-z0-9_-]*)(?: +(?:[.#][A-Za-z0-9_-]+|:(?:[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8})*)?|[A-Za-z_][A-Za-z0-9_-]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\s\"'{}|\\\\]+)|[A-Za-z][A-Za-z0-9_-]*))* *\\})*)[ \\t]*$",
       "name": "meta.extension.leaf.carve",
       "captures": {
         "2": {
-          "name": "keyword.control.extension.carve"
+          "name": "markup.list.unnumbered.carve"
         },
         "3": {
-          "name": "entity.name.function.extension.carve"
+          "name": "keyword.control.list.begin.carve"
         },
         "4": {
-          "name": "keyword.control.extension.carve"
+          "name": "keyword.control.task-list.carve"
         },
         "5": {
-          "name": "string.unquoted.extension.carve"
+          "name": "markup.list.numbered.carve"
         },
         "6": {
-          "name": "keyword.control.extension.carve"
+          "name": "keyword.control.list.begin.carve"
         },
         "7": {
+          "name": "keyword.control.extension.carve"
+        },
+        "8": {
+          "name": "entity.name.function.extension.carve"
+        },
+        "9": {
+          "name": "keyword.control.extension.carve"
+        },
+        "10": {
+          "name": "string.unquoted.extension.carve"
+        },
+        "11": {
+          "name": "keyword.control.extension.carve"
+        },
+        "12": {
+          "name": "meta.attributes.carve"
+        }
+      }
+    },
+    "leaf-extension-behind-a-container-prefix": {
+      "comment": "A leaf extension line behind quote markers (`> ::embed[x]`, C2-B-239).",
+      "match": "(?:\\G(?<=[ \\t])[ \\t]*|^[ \\t]+)(::)([A-Za-z_][A-Za-z0-9_-]*[A-Za-z0-9]|[A-Za-z])(\\[)((?:[^\\[\\]\\\\`\\n]|\\\\.|(?<!`)`(?!`)(?:[^`\\n]|``+)*?(?<!`)`(?!`)|(?<!`)``(?!`)(?:[^`\\n]|`(?!`)|```+)*?(?<!`)``(?!`)|`++|\\[(?:[^\\[\\]\\\\`\\n]|\\\\.|(?<!`)`(?!`)(?:[^`\\n]|``+)*?(?<!`)`(?!`)|(?<!`)``(?!`)(?:[^`\\n]|`(?!`)|```+)*?(?<!`)``(?!`)|`++|\\[(?:[^\\[\\]\\\\`\\n]|\\\\.|(?<!`)`(?!`)(?:[^`\\n]|``+)*?(?<!`)`(?!`)|(?<!`)``(?!`)(?:[^`\\n]|`(?!`)|```+)*?(?<!`)``(?!`)|`++)*\\])*\\])*)(\\])((?:\\{ *\\}|\\{ *(?:[.#][A-Za-z0-9_-]+|:(?:[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8})*)?|[A-Za-z_][A-Za-z0-9_-]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\s\"'{}|\\\\]+)|[A-Za-z][A-Za-z0-9_-]*)(?: +(?:[.#][A-Za-z0-9_-]+|:(?:[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8})*)?|[A-Za-z_][A-Za-z0-9_-]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\s\"'{}|\\\\]+)|[A-Za-z][A-Za-z0-9_-]*))* *\\})*)[ \\t]*$",
+      "name": "meta.extension.leaf.carve",
+      "captures": {
+        "1": {
+          "name": "keyword.control.extension.carve"
+        },
+        "2": {
+          "name": "entity.name.function.extension.carve"
+        },
+        "3": {
+          "name": "keyword.control.extension.carve"
+        },
+        "4": {
+          "name": "string.unquoted.extension.carve"
+        },
+        "5": {
+          "name": "keyword.control.extension.carve"
+        },
+        "6": {
           "name": "meta.attributes.carve"
         }
       }
@@ -575,6 +615,9 @@
               "include": "#divs"
             },
             {
+              "include": "#leaf-extension"
+            },
+            {
               "include": "#tables"
             },
             {
@@ -582,9 +625,6 @@
             },
             {
               "include": "#lists"
-            },
-            {
-              "include": "#leaf-extension"
             },
             {
               "include": "#definitions"
@@ -1275,6 +1315,9 @@
           "include": "#headings-behind-a-container-prefix"
         },
         {
+          "include": "#leaf-extension-behind-a-container-prefix"
+        },
+        {
           "include": "#table-row-behind-a-container-prefix"
         },
         {
@@ -1590,6 +1633,9 @@
               "include": "#divs"
             },
             {
+              "include": "#leaf-extension"
+            },
+            {
               "include": "#tables"
             },
             {
@@ -1600,9 +1646,6 @@
             },
             {
               "include": "#lists"
-            },
-            {
-              "include": "#leaf-extension"
             },
             {
               "include": "#definitions"
@@ -1807,6 +1850,9 @@
               "include": "#divs"
             },
             {
+              "include": "#leaf-extension"
+            },
+            {
               "include": "#tables"
             },
             {
@@ -1817,9 +1863,6 @@
             },
             {
               "include": "#lists"
-            },
-            {
-              "include": "#leaf-extension"
             },
             {
               "include": "#definitions"
@@ -2682,7 +2725,7 @@
         {
           "name": "meta.extension.inline.carve",
           "comment": "A name never ends in `-` or `_`, and no extension opens right behind a colon unless that colon is escaped: `:a-[x]` and `std::vec[0]` are text (C2-I-094, C2-I-129).",
-          "match": "(?:(?<!:)|(?<=\\\\:))(:)([A-Za-z_][A-Za-z0-9_-]*[A-Za-z0-9]|[A-Za-z])(\\[)([^\\]]*)(\\])(\\{[^}]*\\})?",
+          "match": "(?:(?<!:)|(?<=(?<!\\\\)\\\\:)|(?<=(?<!\\\\)\\\\\\\\\\\\:))(:)([A-Za-z_][A-Za-z0-9_-]*[A-Za-z0-9]|[A-Za-z])(\\[)([^\\]]*)(\\])(\\{[^}]*\\})?",
           "captures": {
             "1": {
               "name": "keyword.control.extension.carve"

@@ -104,6 +104,9 @@ class CarveSyntax02Test {
             "::embed[``a]`b``]\n",
             "::embed[x]{.a}{#b}{}\n",
             "- a\n\n  ::embed[x]\n",
+            "- ::embed[x]\n",
+            "1. ::embed[x]\n",
+            "> ::embed[x]\n",
         )) {
             assertTrue("${label(ok)} is a leaf extension line", has(ok, leaf))
         }
@@ -139,5 +142,7 @@ class CarveSyntax02Test {
         assertTrue(covered("a :a-b[x] b\n", "entity.name.function.extension.carve") == "a-b")
         assertTrue(covered("a :_b[x] b\n", "entity.name.function.extension.carve") == "_b")
         assertTrue(covered("a \\::name[x] b\n", "entity.name.function.extension.carve") == "name")
+        assertTrue(covered("a \\\\\\::name[x] b\n", "entity.name.function.extension.carve") == "name")
+        assertFalse(has("a \\\\::name[x] b\n", inlineExtension))
     }
 }
