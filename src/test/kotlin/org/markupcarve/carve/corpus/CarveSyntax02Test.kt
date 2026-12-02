@@ -112,6 +112,15 @@ class CarveSyntax02Test {
     }
 
     @Test
+    fun aTypedMetadataBlockAfterLineOneNeedsABlankLine() {
+        // C2-B-232: a typed opener after line 1 opens metadata after a blank line only.
+        val frontmatter = "meta.frontmatter.carve"
+        assertTrue(has("Intro.\n\n---yaml\ntitle: x\n---\n", frontmatter))
+        assertFalse(has("Intro.\n---yaml\ntitle: x\n---\n", frontmatter))
+        assertFalse(has("- a\n\n  ---yaml\n  title: x\n  ---\n", frontmatter))
+    }
+
+    @Test
     fun anInlineExtensionNameEndsInALetterOrDigit() {
         // C2-I-094, C2-I-129.
         for (text in listOf("a :a-[x] b\n", "a :a_[x] b\n", "a :_[x] b\n", "std::vec[0]\n")) {
