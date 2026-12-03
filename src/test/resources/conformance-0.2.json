@@ -1,5 +1,5 @@
 {
- "commit": "197a42ca8c04f5f26ca62e193288f652bfb48003",
+ "commit": "d2cb4d8878ea6144ad937ad01048b744d724dcfd",
  "examples": [
   {
    "id": "syntax-blocks-1",
@@ -1140,8 +1140,8 @@
   },
   {
    "id": "syntax-blocks-297",
-   "input": "{#v}\n::youtube[Launch *video*]{.wide v=dQw4w9WgXcQ}\n\n::embed[]",
-   "html": "<div id=\"v\" class=\"ext-youtube wide\" v=\"dQw4w9WgXcQ\">Launch <strong>video</strong></div>\n<div class=\"ext-embed\"></div>"
+   "input": "{#intro}\n::youtube[dQw4w9WgXcQ]{title=\"Never gonna give you up\" width=640}\n\n::embed[]",
+   "html": "<div id=\"intro\" class=\"ext-youtube\" title=\"Never gonna give you up\" width=\"640\">dQw4w9WgXcQ</div>\n<div class=\"ext-embed\"></div>"
   },
   {
    "id": "syntax-blocks-180",

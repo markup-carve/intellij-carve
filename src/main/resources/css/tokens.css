@@ -1,6 +1,6 @@
 /*
  * VENDORED from markup-carve/carve-css src/tokens.css
- * version 0.1.10, commit ad402980774f107c239cc03afc13f8e18c634eb8
+ * version 0.1.10, commit b95e688b0659799952b2149ebd94ae3c8cea85c6
  *
  * Do not edit here. Change it upstream and re-copy, so the preview keeps
  * showing what every other Carve consumer sees.
@@ -96,6 +96,14 @@
   --carve-spoiler-blur: 0.25em;
   /* The stripe down the side of an admonition or a blockquote. */
   --carve-accent-width: 3px;
+
+  /* Code line options (carve#6791). The number and the band resolve through
+   * the palette, so the dark theme needs no second value. A host that knows
+   * the widest line number sets the gutter width per block. */
+  --carve-code-line-number: var(--carve-ink-soft);
+  --carve-code-line-highlight: color-mix(in srgb, var(--carve-warn) 16%, transparent);
+  --carve-code-line-marker: var(--carve-warn);
+  --carve-code-gutter-width: 2ch;
 }
 
 @media (prefers-color-scheme: dark) {

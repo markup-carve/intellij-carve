@@ -1319,7 +1319,7 @@ var Is;
   Is2.typedArray = typedArray;
 })(Is || (Is = {}));
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-W4XDFESL.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-K5D6UH4V.js
 var OPTION_KINDS = /* @__PURE__ */ new Map([
   ["adapter", "import"],
   ["alignTables", "format"],
@@ -1886,8 +1886,11 @@ var TEXT_OF = {
   caption_number: (node) => node.n === void 0 ? "" : String(node.n),
   ruby: rubyText,
   // An index entry is no part of the text it stands in.
-  inline_extension: (node) => node.name === "index" ? "" : plainText(node.children)
+  inline_extension: (node) => isIndexEntry(node) ? "" : plainText(node.children)
 };
+function isIndexEntry(node) {
+  return node.type === "inline_extension" && node.name === "index";
+}
 function ownText(node) {
   return textOfType(node.type, node);
 }
@@ -1928,7 +1931,7 @@ function sourcePlainText(nodes) {
     else if (node.type === "ruby") {
       for (const pair2 of node.pairs) out += `${sourcePlainText(pair2.base)}(${sourcePlainText(pair2.annotation)})`;
     } else if (node.type === "inline_extension") {
-      if (node.name !== "index") out += sourcePlainText(node.children);
+      if (!isIndexEntry(node)) out += sourcePlainText(node.children);
     } else if (isInlineParent(node) && !SILENT.includes(node.type)) out += sourcePlainText(node.children);
     else out += ownText(node) ?? "";
   }
@@ -1938,11 +1941,11 @@ function writtenText(nodes) {
   return textSmart ? plainText(nodes) : sourcePlainText(nodes);
 }
 function blockText(nodes) {
-  const parts = [];
+  const parts2 = [];
   for (const node of nodes) {
-    if (node.type === "paragraph" || node.type === "heading") parts.push(writtenText(node.children));
+    if (node.type === "paragraph" || node.type === "heading") parts2.push(writtenText(node.children));
   }
-  return parts.join(" ");
+  return parts2.join(" ");
 }
 var APOSTROPHE_GLYPH = SMART_GLYPHS[SMART_APOSTROPHE];
 var CORE_SEMANTIC_KEYS = [["abbr", "title"], ["time", "datetime"], ["kbd", null]];
@@ -2130,9 +2133,9 @@ function matcherKey(entry) {
   return `${matcher["form"]}:${matcher["name"]}`;
 }
 function validQualifiedName(name) {
-  const parts = name.split(".");
-  if (parts.length < 2) return false;
-  return parts.every((part) => {
+  const parts2 = name.split(".");
+  if (parts2.length < 2) return false;
+  return parts2.every((part) => {
     const first = part.charCodeAt(0) | 32;
     if (first < 97 || first > 122) return false;
     for (let at = 1; at < part.length; at++) {
@@ -2988,6 +2991,9 @@ function writtenInlines(node) {
 function titleOf(node) {
   return node.title;
 }
+function inlineTitleOf(node) {
+  return node.type === "code_block" ? void 0 : node.title;
+}
 function captionOf(node) {
   return node.caption;
 }
@@ -3219,7 +3225,7 @@ function includeSettings(value2, refuse3) {
   };
 }
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-UQO37HA6.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-7VBHG67W.js
 var TAB = 9;
 var LF = 10;
 var CR = 13;
@@ -6157,8 +6163,8 @@ function isAttributeKey(text) {
 }
 function readAttributeBlock(text, pos, end, memo, sink) {
   let p = skipSpaces(text, pos + 1, end);
-  for (let parts = 0; p < end; parts++) {
-    if (text.charCodeAt(p) === BRACE_CLOSE) return parts > 0 ? p + 1 : NONE;
+  for (let parts2 = 0; p < end; parts2++) {
+    if (text.charCodeAt(p) === BRACE_CLOSE) return parts2 > 0 ? p + 1 : NONE;
     const after = readPart(text, p, end, memo, sink);
     if (after === NONE) return NONE;
     p = skipSpaces(text, after, end);
@@ -6700,24 +6706,24 @@ function includeOption(name, value2, spelling2) {
 }
 var OPTION_ORDER = ["code", "lines", "region", "rows", "cols", "shift"];
 function unreadField(node, source) {
-  const parts = readInclude(source, 0, source.length);
-  if (parts === null) return "invalid";
+  const parts2 = readInclude(source, 0, source.length);
+  if (parts2 === null) return "invalid";
   for (const name of OPTION_ORDER) {
-    if (JSON.stringify(optionValue(parts.options, name)) !== JSON.stringify(optionValue(node.options, name))) return "options";
+    if (JSON.stringify(optionValue(parts2.options, name)) !== JSON.stringify(optionValue(node.options, name))) return "options";
   }
   const invalid = node.invalid ?? [];
-  return parts.invalid.length === invalid.length && parts.invalid.every((entry, at) => entry === invalid[at]) ? null : "invalid";
+  return parts2.invalid.length === invalid.length && parts2.invalid.every((entry, at) => entry === invalid[at]) ? null : "invalid";
 }
 function includeSource(node, spelling2) {
   const path4 = node.path;
-  const parts = [isBarePath(path4) ? path4 : quoted(path4)];
-  if (node.section !== void 0) parts.push(`#${node.section}`);
+  const parts2 = [isBarePath(path4) ? path4 : quoted(path4)];
+  if (node.section !== void 0) parts2.push(`#${node.section}`);
   for (const name of OPTION_ORDER) {
     const value2 = optionValue(node.options, name);
-    if (value2 !== void 0) parts.push(includeOption(name, value2, spelling2?.[name]));
+    if (value2 !== void 0) parts2.push(includeOption(name, value2, spelling2?.[name]));
   }
-  for (const entry of node.invalid ?? []) parts.push(entry);
-  return `{{ ${parts.join(" ")} }}`;
+  for (const entry of node.invalid ?? []) parts2.push(entry);
+  return `{{ ${parts2.join(" ")} }}`;
 }
 var MAX_HEADING_LEVEL = 6;
 var MAX_ORDERED_DIGITS = 9;
@@ -8299,8 +8305,8 @@ function validSegment(value2) {
   return true;
 }
 function validName(value2, qualified) {
-  const parts = value2.split(".");
-  return (!qualified || parts.length >= 2) && parts.every(validSegment);
+  const parts2 = value2.split(".");
+  return (!qualified || parts2.length >= 2) && parts2.every(validSegment);
 }
 function declaredNames(value2) {
   if (!Array.isArray(value2)) return [];
@@ -8378,7 +8384,7 @@ function checkSlots(value2, path4, walk, node) {
 function checkSlot(name, slot, path4, walk, node, definition3) {
   const at = `${path4}/${pointerKey(name)}`;
   if (!validSlotName(name)) fail(at, "not a lowercase slot name");
-  const rule = definition3?.slots[name];
+  const rule = definition3 !== void 0 && Object.hasOwn(definition3.slots, name) ? definition3.slots[name] : void 0;
   if (definition3 !== void 0 && rule === void 0) fail(at, "unknown extension slot");
   const content = rule === void 0 ? unknownSlotContent(node) : slotContent(rule);
   checkList(slot, at, content, walk, { name: String(node["name"]), slot: name });
@@ -9725,13 +9731,14 @@ function testDerivedTextBytes() {
 var DERIVED_TEXT_BYTES = 1e6;
 var DERIVED_TEXT_FACTOR = 8;
 function derivedTextBudget(document, source) {
-  const lowered = testDerivedTextBytes();
-  if (lowered !== void 0) return lowered;
   const supplied = document.srcByteLength ?? 0;
   const jsonLength = document[JSON_SOURCE_LENGTH];
   const bounded = jsonLength === void 0 ? supplied : Math.min(supplied, jsonLength);
   const bytes = typeof source === "string" ? utf8Length(source) : source ?? bounded;
-  return Math.max(DERIVED_TEXT_BYTES, DERIVED_TEXT_FACTOR * bytes);
+  return derivedTextLimit(bytes);
+}
+function derivedTextLimit(bytes) {
+  return testDerivedTextBytes() ?? Math.max(DERIVED_TEXT_BYTES, DERIVED_TEXT_FACTOR * bytes);
 }
 function drawDerivedText(r, node, text, knownCost) {
   if (r.derivedBudget < 0) {
@@ -10095,6 +10102,7 @@ function placedNodes(pass, use, entry, copy2, shape, n) {
     return copy2.nodes;
   }
   const wrapper2 = { type: use.mode === "block" ? "paragraph" : "span", children: copy2.nodes };
+  if (use.mode === "block" && use.pos !== void 0) wrapper2.pos = use.pos;
   if (shape.attrs !== void 0) wrapper2.attrs = shape.attrs;
   if (pass.settings.roundtrip) SNIPPET_CARRIERS.set(wrapper2, carrier);
   return [wrapper2];
@@ -12226,9 +12234,9 @@ function titleParts(src, note) {
   const type = info.wordStart >= 0 && info.wordEnd <= from ? src.slice(info.wordStart, info.wordEnd) : "";
   const wordEnd3 = runEnd4 + before2.length - before2.replace(/^[ \t]+/, "").length + type.length;
   const [rest, label] = splitLabel(trimSpaces2(src.slice(from, lineEnd2)));
-  let parts = before2;
+  let parts2 = before2;
   for (const [start, end] of [[info.labelStart, info.labelEnd], [info.titleStart, info.titleEnd]]) {
-    if (start >= runEnd4 && end <= from) parts = parts.slice(0, start - runEnd4) + parts.slice(end - runEnd4);
+    if (start >= runEnd4 && end <= from) parts2 = parts2.slice(0, start - runEnd4) + parts2.slice(end - runEnd4);
   }
   return {
     run: run3,
@@ -12236,7 +12244,7 @@ function titleParts(src, note) {
     lineEnd: lineEnd2,
     from,
     before: before2,
-    partTab: parts.includes("	"),
+    partTab: parts2.includes("	"),
     type,
     wordEnd: wordEnd3,
     rest,
@@ -12263,7 +12271,7 @@ function titleVariant(src, p) {
 function titleMessage(src, note) {
   const p = titleParts(src, note);
   const line2 = src.slice(p.runEnd, p.lineEnd).trim();
-  const parts = trimSpaces2(p.before);
+  const parts2 = trimSpaces2(p.before);
   const variant = titleVariant(src, p);
   const title = variant === 2 ? p.rest.slice(1, CURLY_QUOTES.includes(p.rest.charAt(p.rest.length - 1)) ? -1 : void 0) : p.rest.replace(/^"|"$/g, "");
   return catalogMessage("fence-title-syntax", variant, {
@@ -12272,7 +12280,7 @@ function titleMessage(src, note) {
     label: p.label,
     title,
     respaced: line2 === "" ? p.run : `${p.run} ${line2.replace(/\s+/g, " ")}`,
-    correctedOpener: p.run.startsWith("`") && parts !== "" ? `${p.run} ${parts}` : src.slice(note.block.start, p.from).trimEnd()
+    correctedOpener: p.run.startsWith("`") && parts2 !== "" ? `${p.run} ${parts2}` : src.slice(note.block.start, p.from).trimEnd()
   });
 }
 function attributeMessage(src, note) {
@@ -12720,8 +12728,8 @@ function offsetOf(split, index) {
   return at;
 }
 function addTerm(split, at, end, expansion) {
-  const { ctx, value: value2, parts } = split;
-  if (at > split.done) addText(ctx, parts, value2.slice(split.done, at), offsetOf(split, split.done), offsetOf(split, at));
+  const { ctx, value: value2, parts: parts2 } = split;
+  if (at > split.done) addText(ctx, parts2, value2.slice(split.done, at), offsetOf(split, split.done), offsetOf(split, at));
   const key = value2.slice(at, end);
   const term = { type: "abbreviation", key, namespace: "abbr" };
   ctx.importedAbbreviations?.set(term, expansion);
@@ -12737,7 +12745,7 @@ function addTerm(split, at, end, expansion) {
   ctx.resolvable = true;
   const pos = split.node.pos;
   if (split.start >= 0 && pos !== void 0) term.pos = { ...pos, startOffset: offsetOf(split, at), endOffset: offsetOf(split, end) };
-  parts.push(term);
+  parts2.push(term);
   split.done = end;
 }
 function standsAlone(value2, at, end, before2, after) {
@@ -12790,9 +12798,9 @@ function applyTo(ctx, nodes, before2, after) {
   for (let at = 0; at < nodes.length; at++) {
     const node = nodes[at];
     const next = () => (following ??= followingCharacters(nodes, after))[at];
-    let parts = null;
+    let parts2 = null;
     if (node.type === "text") {
-      parts = splitCandidate(ctx, node, previous, next, singleTerm);
+      parts2 = splitCandidate(ctx, node, previous, next, singleTerm);
       previous = codePointBefore(node.value, node.value.length);
     } else if (node.type === "inline_footnote") {
       node.children = applyTo(ctx, node.children, NO_CHARACTER, NO_CHARACTER);
@@ -12803,8 +12811,8 @@ function applyTo(ctx, nodes, before2, after) {
     } else if (node.type !== "comment") {
       previous = NO_CHARACTER;
     }
-    if (parts !== null) out ??= nodes.slice(0, at);
-    if (out !== null) for (const part of parts ?? [node]) out.push(part);
+    if (parts2 !== null) out ??= nodes.slice(0, at);
+    if (out !== null) for (const part of parts2 ?? [node]) out.push(part);
   }
   return out ?? nodes;
 }
@@ -12851,11 +12859,11 @@ function destination(src, start, end) {
   return out + src.slice(from, end);
 }
 function includeNode(src, start, end) {
-  const parts = readInclude(src, start, end);
-  const out = { type: "include", path: parts.path };
-  if (parts.section !== null) out.section = parts.section;
-  if (Object.keys(parts.options).length > 0) out.options = parts.options;
-  if (parts.invalid.length > 0) out.invalid = parts.invalid;
+  const parts2 = readInclude(src, start, end);
+  const out = { type: "include", path: parts2.path };
+  if (parts2.section !== null) out.section = parts2.section;
+  if (Object.keys(parts2.options).length > 0) out.options = parts2.options;
+  if (parts2.invalid.length > 0) out.invalid = parts2.invalid;
   return out;
 }
 function readDelimitedTable(src, node) {
@@ -14812,10 +14820,10 @@ function openInclude(state, end) {
     writeLeafLine(state, enterTag(state, SNIPPET_USE, 0), SNIPPET_USE, end);
     return true;
   }
-  const parts = readInclude(state.src, state.cursor.pos, end);
-  if (parts === null) return false;
+  const parts2 = readInclude(state.src, state.cursor.pos, end);
+  if (parts2 === null) return false;
   writeLeafLine(state, enterTag(state, INCLUDE, 0), INCLUDE, end);
-  if (parts.options.code !== void 0) state.above.captionDepth = state.containers.depth;
+  if (parts2.options.code !== void 0) state.above.captionDepth = state.containers.depth;
   return true;
 }
 function openDefinitionLine(state, kind, lineStart, end) {
@@ -15216,11 +15224,11 @@ function snippetUseBlock(ctx, node) {
 }
 function leafExtensionBlock(ctx, node, _flow, attributes2) {
   const end = node.spans[1];
-  const parts = leafExtensionParts(ctx.src, node.spans[0], end);
-  const children2 = leafChildren(ctx, { ...node, spans: [parts.labelStart, parts.labelEnd] }, FLOW_PLAIN);
-  const out = noteLeaf(ctx, { type: "leaf_extension", name: parts.name, children: children2 });
+  const parts2 = leafExtensionParts(ctx.src, node.spans[0], end);
+  const children2 = leafChildren(ctx, { ...node, spans: [parts2.labelStart, parts2.labelEnd] }, FLOW_PLAIN);
+  const out = noteLeaf(ctx, { type: "leaf_extension", name: parts2.name, children: children2 });
   const merged = attributes2 ?? emptyAttributes();
-  let at = parts.attrsStart;
+  let at = parts2.attrsStart;
   while (at < end) {
     const empty = emptyBlockEnd(ctx.src, at, end);
     if (empty > at) {
@@ -15457,11 +15465,11 @@ function markCaptionNumber(ctx, children2) {
     const index = { at: -1 };
     const mark32 = pos === void 0 ? -1 : numberMarkOffset(ctx.src, pos.startOffset, value2, index);
     if (pos === void 0 || mark32 < 0) continue;
-    const parts = [];
-    if (index.at > 0) addText(ctx, parts, value2.slice(0, index.at), pos.startOffset, mark32);
-    parts.push(place(ctx, { type: "caption_number" }, mark32, mark32 + 1));
-    if (index.at + 1 < value2.length) addText(ctx, parts, value2.slice(index.at + 1), mark32 + 1, pos.endOffset);
-    children2.splice(at, 1, ...parts);
+    const parts2 = [];
+    if (index.at > 0) addText(ctx, parts2, value2.slice(0, index.at), pos.startOffset, mark32);
+    parts2.push(place(ctx, { type: "caption_number" }, mark32, mark32 + 1));
+    if (index.at + 1 < value2.length) addText(ctx, parts2, value2.slice(index.at + 1), mark32 + 1, pos.endOffset);
+    children2.splice(at, 1, ...parts2);
     return;
   }
 }
@@ -15616,12 +15624,10 @@ function buildSource(src, positions, abbreviations = null, trace = null, collect
   try {
     scanBlocks(blocks3, text);
     const root = buildTree(blocks3.events, blocks3.eventLength, text, compactTrace(trace));
-    const own = linkKeys ?? collectLinkKeys(text, root);
-    inline3.definitions = outer === null ? own : withOuterKeys(own, outer.linkKeys);
-    const terms = abbreviations ?? collectAbbreviations(text, root);
-    if (outer !== null) {
-      for (const [term, expansion] of outer.abbreviations) if (!terms.has(term)) terms.set(term, expansion);
-    }
+    const keys = linkKeys ?? collectLinkKeys(text, root);
+    inline3.definitions = outer === null ? keys : withOuterKeys(keys, outer.linkKeys);
+    const own = abbreviations ?? collectAbbreviations(text, root);
+    const terms = outer === null ? own : new Map([...outer.abbreviations, ...own]);
     const ctx = {
       src: text,
       positions,
@@ -15672,16 +15678,16 @@ function useNote(walk, node, definition3) {
   resolution.refIds.set(node, id);
   node.number = note.number;
 }
-function lookUp(scope, key, table32) {
-  for (let at = scope; at !== null; at = at.outer) {
+function lookUp(scope2, key, table32) {
+  for (let at = scope2; at !== null; at = at.outer) {
     const found2 = table32(at).get(key);
     if (found2 !== void 0) return found2;
   }
   return void 0;
 }
-var FOOTNOTES = (scope) => scope.footnotes;
-var DEFINITIONS = (scope) => scope.definitions;
-var ABBREVIATIONS = (scope) => scope.abbreviations;
+var FOOTNOTES = (scope2) => scope2.footnotes;
+var DEFINITIONS = (scope2) => scope2.definitions;
+var ABBREVIATIONS = (scope2) => scope2.abbreviations;
 function visitAbbreviation(node, walk) {
   const expansion = lookUp(walk.scope, node.key, ABBREVIATIONS)?.expansion;
   if (expansion === void 0) delete node.expansion;
@@ -15691,8 +15697,8 @@ function visitAbbreviation(node, walk) {
   }
 }
 function visitFootnoteRef(node, walk) {
-  const scope = walk.scope;
-  const definition3 = scope.outer === null ? scope.footnotes.get(node.key) : lookUp(scope, node.key, FOOTNOTES);
+  const scope2 = walk.scope;
+  const definition3 = scope2.outer === null ? scope2.footnotes.get(node.key) : lookUp(scope2, node.key, FOOTNOTES);
   if (definition3 === void 0) {
     delete node.number;
     return;
@@ -15745,20 +15751,20 @@ function visitReference(node, walk) {
 function fileScope(walk, node, outer) {
   const known = walk.scopes.get(node);
   if (known !== void 0) return known;
-  const scope = { outer, definitions: /* @__PURE__ */ new Map(), footnotes: /* @__PURE__ */ new Map(), abbreviations: /* @__PURE__ */ new Map() };
-  walk.scopes.set(node, scope);
+  const scope2 = { outer, definitions: /* @__PURE__ */ new Map(), footnotes: /* @__PURE__ */ new Map(), abbreviations: /* @__PURE__ */ new Map() };
+  walk.scopes.set(node, scope2);
   for (const child of node.children ?? []) {
     if (child.type === "abbreviation_def") {
-      define(walk, scope.abbreviations, child, "duplicate-abbreviation-definition", ABBREVIATION_DUPLICATE);
+      define(walk, scope2.abbreviations, child, "duplicate-abbreviation-definition", ABBREVIATION_DUPLICATE);
     }
     if (child.type === "link_reference_definition") {
-      define(walk, scope.definitions, child, "duplicate-link-reference-definition", LINK_DUPLICATE);
+      define(walk, scope2.definitions, child, "duplicate-link-reference-definition", LINK_DUPLICATE);
     } else if (child.type === "footnote") {
-      define(walk, scope.footnotes, child, "duplicate-footnote-definition", footnoteDuplicate(null));
-      walk.scopes.set(child, scope);
+      define(walk, scope2.footnotes, child, "duplicate-footnote-definition", footnoteDuplicate(null));
+      walk.scopes.set(child, scope2);
     }
   }
-  return scope;
+  return scope2;
 }
 function visitInclude(node, walk) {
   const children2 = node.children;
@@ -15992,9 +15998,9 @@ function findTargets(walk, mode) {
   for (const reference of walk.references) {
     const key = reference.key;
     if (key === void 0) continue;
-    const scope = walk.scopes.size === 0 ? void 0 : walk.scopes.get(reference);
-    let target2 = scope === void 0 ? walk.resolution.definitions.get(key) : lookUp(scope, key, DEFINITIONS);
-    if (scope !== void 0 && target2 !== void 0) walk.resolution.definitionOf.set(reference, target2);
+    const scope2 = walk.scopes.size === 0 ? void 0 : walk.scopes.get(reference);
+    let target2 = scope2 === void 0 ? walk.resolution.definitions.get(key) : lookUp(scope2, key, DEFINITIONS);
+    if (scope2 !== void 0 && target2 !== void 0) walk.resolution.definitionOf.set(reference, target2);
     if (target2 === void 0 && reference.type === "link" && reference.refForm !== "shortcut") {
       headings ??= headingIndex(walk, mode);
       target2 = headingFor(headings, key);
@@ -16206,8 +16212,8 @@ function resolve(document, mode, facts, symbols = {}, renderers2 = {}, admitted 
   document.stages = document.stages?.[0] === "includeExpansion" ? ["includeExpansion", "referenceResolution", "tableAlignment"] : ["referenceResolution", "tableAlignment"];
   return resolution;
 }
-function resolveUnwrittenFootnote(walk, footnote2, scope) {
-  walk.scope = walk.scopes.get(footnote2) ?? scope;
+function resolveUnwrittenFootnote(walk, footnote2, scope2) {
+  walk.scope = walk.scopes.get(footnote2) ?? scope2;
   const pending = [...footnote2.children];
   for (let node = pending.pop(); node !== void 0; node = pending.pop()) {
     if (node.type === "link" || node.type === "image") visitReference(node, walk);
@@ -16228,10 +16234,10 @@ function visitSnippetDefinition(walk, definition3) {
     });
   }
 }
-function visitUnwritten(walk, children2, scope) {
+function visitUnwritten(walk, children2, scope2) {
   for (const child of children2) {
-    if (child.type === "include") visitUnwritten(walk, child.children ?? [], walk.scopes.get(child) ?? scope);
-    if (child.type === "footnote" && !walk.resolution.noteOf.has(child)) resolveUnwrittenFootnote(walk, child, scope);
+    if (child.type === "include") visitUnwritten(walk, child.children ?? [], walk.scopes.get(child) ?? scope2);
+    if (child.type === "footnote" && !walk.resolution.noteOf.has(child)) resolveUnwrittenFootnote(walk, child, scope2);
   }
 }
 function newWalk(document, facts, symbols, renderers2 = {}, admitted = ALL_ADMITTED) {
@@ -16606,20 +16612,20 @@ var AttributeList = class {
     this.text += value2 === null ? ` ${name}` : ` ${name}="${escapeAttribute(value2)}"`;
   }
 };
-function addClasses(list4, node, parts) {
-  const authored = parts.bare === true ? [] : node?.attrs?.classes ?? [];
-  if (authored.length === 0 && parts.base === void 0 && parts.last === void 0) return;
-  const classes = new Set(parts.base);
+function addClasses(list4, node, parts2) {
+  const authored = parts2.bare === true ? [] : node?.attrs?.classes ?? [];
+  if (authored.length === 0 && parts2.base === void 0 && parts2.last === void 0) return;
+  const classes = new Set(parts2.base);
   for (const name of authored) if (keyValue("class", name) !== "") classes.add(name);
-  for (const name of parts.last ?? []) classes.add(name);
+  for (const name of parts2.last ?? []) classes.add(name);
   if (classes.size > 0) list4.add("class", [...classes].join(" "));
 }
 function foldedAlign(value2) {
   return value2.replace(/^[\t\n\f\r ]+|[\t\n\f\r ]+$/g, "").replace(/[A-Z]/g, (letter) => letter.toLowerCase());
 }
-function styleDeclarations(keyValues, parts) {
-  let declarations = parts.style ?? "";
-  if (parts.alignStyle !== true) return declarations;
+function styleDeclarations(keyValues, parts2) {
+  let declarations = parts2.style ?? "";
+  if (parts2.alignStyle !== true) return declarations;
   for (const [key, value2] of keyValues) {
     if (key.toLowerCase() === "align" && ALIGN_VALUES.includes(foldedAlign(value2))) declarations = `text-align: ${foldedAlign(value2)};`;
   }
@@ -16640,29 +16646,29 @@ function carrierDropped(r, key, value2, origin) {
   if (origin?.pos === void 0) return;
   sourceRange(r, r.losses.entries.at(-1), origin.pos.startOffset, key, key.length + (value2 === "" ? 0 : value2.length + 1));
 }
-function addKeyValue(r, list4, [key, value2], parts, style2, origin) {
+function addKeyValue(r, list4, [key, value2], parts2, style2, origin) {
   const name = key.toLowerCase();
   if (isBlockedName(name)) return;
   if (CARRIERS.has(name)) return carrierDropped(r, key, value2, origin);
   if (list4.has(name)) return;
-  if (name === "style") return list4.add(key, styleValue(value2, style2.declarations, parts.styleFirst === true));
-  if (name !== "align" || parts.alignStyle !== true || !ALIGN_VALUES.includes(foldedAlign(value2))) {
+  if (name === "style") return list4.add(key, styleValue(value2, style2.declarations, parts2.styleFirst === true));
+  if (name !== "align" || parts2.alignStyle !== true || !ALIGN_VALUES.includes(foldedAlign(value2))) {
     return list4.add(key, urlListValue(r, name, keyValue(name, value2), origin));
   }
   if (!style2.hasStyle) list4.add("style", style2.declarations);
 }
-function addKeyValues(r, list4, keyValues, parts, origin) {
+function addKeyValues(r, list4, keyValues, parts2, origin) {
   const hasStyle = keyValues.some(([key]) => key.toLowerCase() === "style");
-  const style2 = { declarations: styleDeclarations(keyValues, parts), hasStyle };
-  for (const pair2 of keyValues) addKeyValue(r, list4, pair2, parts, style2, origin);
+  const style2 = { declarations: styleDeclarations(keyValues, parts2), hasStyle };
+  for (const pair2 of keyValues) addKeyValue(r, list4, pair2, parts2, style2, origin);
   if (style2.declarations !== "") list4.add("style", style2.declarations);
 }
-function writtenId(node, parts) {
-  if (parts.id !== void 0) return parts.id ?? void 0;
-  return parts.bare === true ? void 0 : node?.attrs?.id;
+function writtenId(node, parts2) {
+  if (parts2.id !== void 0) return parts2.id ?? void 0;
+  return parts2.bare === true ? void 0 : node?.attrs?.id;
 }
-function sourceLine(r, node, parts) {
-  if (!r.settings.sourceLines || parts.block !== true || node?.pos === void 0) return null;
+function sourceLine(r, node, parts2) {
+  if (!r.settings.sourceLines || parts2.block !== true || node?.pos === void 0) return null;
   return String(node.pos.startLine);
 }
 function carriesAttributes(r, node) {
@@ -16671,46 +16677,46 @@ function carriesAttributes(r, node) {
 function hasCarriers(r, node) {
   return r.snippets && node !== null && SNIPPET_CARRIERS.has(node);
 }
-function addAuthored(r, list4, node, parts) {
-  const authored = parts.bare === true ? null : node;
-  addClasses(list4, node, parts);
+function addAuthored(r, list4, node, parts2) {
+  const authored = parts2.bare === true ? null : node;
+  addClasses(list4, node, parts2);
   if (authored?.lang !== void 0) list4.add("lang", keyValue("lang", authored.lang));
   if (authored?.dir !== void 0) list4.add("dir", authored.dir);
   const keyValues = authored?.attrs?.keyValues;
-  if (keyValues !== void 0 || parts.style !== void 0) addKeyValues(r, list4, keyValues ?? [], parts, parts.origin ?? node);
+  if (keyValues !== void 0 || parts2.style !== void 0) addKeyValues(r, list4, keyValues ?? [], parts2, parts2.origin ?? node);
 }
-function isStructuralOnly(r, node, parts) {
+function isStructuralOnly(r, node, parts2) {
   if (hasCarriers(r, node)) return false;
-  if (node !== null && parts.bare !== true && carriesAttributes(r, node)) return false;
-  if (parts.id !== void 0 && parts.id !== null) return false;
-  if (parts.base !== void 0 || parts.last !== void 0 || parts.generated !== void 0 || parts.style !== void 0) return false;
-  if (parts.derived !== void 0 && parts.derived.length > 0) return false;
-  return !(r.settings.sourceLines && parts.block === true);
+  if (node !== null && parts2.bare !== true && carriesAttributes(r, node)) return false;
+  if (parts2.id !== void 0 && parts2.id !== null) return false;
+  if (parts2.base !== void 0 || parts2.last !== void 0 || parts2.generated !== void 0 || parts2.style !== void 0) return false;
+  if (parts2.derived !== void 0 && parts2.derived.length > 0) return false;
+  return !(r.settings.sourceLines && parts2.block === true);
 }
 function structuralText(pairs) {
   let text = "";
   for (const [name, value2] of pairs) text += value2 === null ? ` ${name}` : ` ${name}="${escapeAttribute(value2)}"`;
   return text;
 }
-function addDerived(list4, parts) {
-  for (const [name, value2] of parts.derived ?? []) list4.add(name, keyValue(name.toLowerCase(), value2));
+function addDerived(list4, parts2) {
+  for (const [name, value2] of parts2.derived ?? []) list4.add(name, keyValue(name.toLowerCase(), value2));
 }
-function attributes(r, node, parts) {
-  if (isStructuralOnly(r, node, parts)) return structuralText(parts.structural ?? []);
+function attributes(r, node, parts2) {
+  if (isStructuralOnly(r, node, parts2)) return structuralText(parts2.structural ?? []);
   const list4 = new AttributeList();
-  const id = writtenId(node, parts);
-  if (parts.idFirst === true && id !== void 0) list4.add("id", id);
-  if (parts.classFirst === true) addClasses(list4, node, parts);
-  for (const [name, value2] of parts.structural ?? []) list4.add(name, value2);
-  addDerived(list4, parts);
-  const line2 = sourceLine(r, node, parts);
+  const id = writtenId(node, parts2);
+  if (parts2.idFirst === true && id !== void 0) list4.add("id", id);
+  if (parts2.classFirst === true) addClasses(list4, node, parts2);
+  for (const [name, value2] of parts2.structural ?? []) list4.add(name, value2);
+  addDerived(list4, parts2);
+  const line2 = sourceLine(r, node, parts2);
   if (line2 !== null) list4.claim("data-source-line");
-  for (const name of parts.withheld ?? []) list4.claim(name);
+  for (const name of parts2.withheld ?? []) list4.claim(name);
   if (id !== void 0) list4.add("id", id);
-  addAuthored(r, list4, node, parts);
-  for (const [name, value2] of parts.generated ?? []) list4.add(name, value2);
-  if (line2 !== null) list4.text += ` data-source-line="${line2}"`;
-  return list4.text + renderCarriers(r, node, parts.origin);
+  addAuthored(r, list4, node, parts2);
+  for (const [name, value2] of parts2.generated ?? []) list4.add(name, value2);
+  const text = list4.text + renderCarriers(r, node, parts2.origin);
+  return line2 === null ? text : `${text} data-source-line="${line2}"`;
 }
 function renderCarriers(r, node, origin) {
   return r.snippets && node !== null ? snippetCarriers(origin ?? node) : "";
@@ -16718,17 +16724,17 @@ function renderCarriers(r, node, origin) {
 function snippetCarriers(node) {
   const carrier = node === null ? void 0 : SNIPPET_CARRIERS.get(node);
   if (carrier === void 0) return "";
-  const scope = carrier.include ? ' data-carve-snippet-scope="include"' : "";
-  return ` data-carve-snippet="${carrier.n}:${carrier.mode}:$${carrier.name}"${scope}`;
+  const scope2 = carrier.include ? ' data-carve-snippet-scope="include"' : "";
+  return ` data-carve-snippet="${carrier.n}:${carrier.mode}:$${carrier.name}"${scope2}`;
 }
 function attributeBlockText(node) {
-  const parts = [];
+  const parts2 = [];
   const attrs = node.attrs;
-  if (attrs?.id !== void 0) parts.push(`#${attrs.id}`);
-  for (const name of attrs?.classes ?? []) parts.push(`.${name}`);
-  if (node.lang !== void 0) parts.push(`:${node.lang}`);
-  for (const [key, value2] of attrs?.keyValues ?? []) parts.push(keyText(key, value2));
-  return parts.length === 0 ? "" : `{${parts.join(" ")}}`;
+  if (attrs?.id !== void 0) parts2.push(`#${attrs.id}`);
+  for (const name of attrs?.classes ?? []) parts2.push(`.${name}`);
+  if (node.lang !== void 0) parts2.push(`:${node.lang}`);
+  for (const [key, value2] of attrs?.keyValues ?? []) parts2.push(keyText(key, value2));
+  return parts2.length === 0 ? "" : `{${parts2.join(" ")}}`;
 }
 function keyText(key, value2) {
   if (value2 === "") return key;
@@ -16771,38 +16777,38 @@ function keyPart(key, value2, pipes) {
   return `${key}=${isUnquoted(spelled2) ? spelled2 : quoted2(spelled2, pipes)}`;
 }
 var NONE6 = [];
-function classParts(classes, parts, extra) {
+function classParts(classes, parts2, extra) {
   const skip2 = extra?.skipClasses ?? NONE6;
   for (let at = 0; at < classes.length; at++) {
     if (skip2.includes(at)) continue;
     const name = classes[at];
-    parts.push(isName(name) ? `.${name}` : `class=${quoted2(name, extra?.pipes)}`);
+    parts2.push(isName(name) ? `.${name}` : `class=${quoted2(name, extra?.pipes)}`);
   }
 }
-function keyParts(keyValues, parts, extra) {
+function keyParts(keyValues, parts2, extra) {
   const pipes = extra?.pipes === true;
-  for (const [key, value2] of extra?.keys ?? NONE6) parts.push(keyPart(key, value2, pipes));
+  for (const [key, value2] of extra?.keys ?? NONE6) parts2.push(keyPart(key, value2, pipes));
   const skip2 = extra?.skipKeys ?? NONE6;
-  for (const [key, value2] of keyValues) if (isKey(key) && !skip2.includes(key)) parts.push(keyPart(key, value2, pipes));
-  for (const [key, value2] of extra?.keysAfterAttrs ?? NONE6) parts.push(keyPart(key, value2, pipes));
+  for (const [key, value2] of keyValues) if (isKey(key) && !skip2.includes(key)) parts2.push(keyPart(key, value2, pipes));
+  for (const [key, value2] of extra?.keysAfterAttrs ?? NONE6) parts2.push(keyPart(key, value2, pipes));
 }
-function idPart(id, parts, pipes) {
-  if (id !== void 0) parts.push(isName(id) ? `#${id}` : `id=${quoted2(id, pipes)}`);
+function idPart(id, parts2, pipes) {
+  if (id !== void 0) parts2.push(isName(id) ? `#${id}` : `id=${quoted2(id, pipes)}`);
 }
 function braceBlock(node, extra) {
   return extra === void 0 && keysOnly(node) ? keysBlock(node.attrs?.keyValues ?? NONE6) : partsBlock(node, extra);
 }
 function partsBlock(node, extra) {
   const attrs = node.attrs;
-  const parts = [];
-  if (attrs !== void 0) idPart(attrs.id, parts, extra?.pipes === true);
-  classParts(attrs?.classes ?? NONE6, parts, extra);
+  const parts2 = [];
+  if (attrs !== void 0) idPart(attrs.id, parts2, extra?.pipes === true);
+  classParts(attrs?.classes ?? NONE6, parts2, extra);
   const lang = node.lang;
-  if (lang !== void 0) parts.push(`:${lang}`);
-  keyParts(attrs?.keyValues ?? NONE6, parts, extra);
+  if (lang !== void 0) parts2.push(`:${lang}`);
+  keyParts(attrs?.keyValues ?? NONE6, parts2, extra);
   const mark32 = extra?.mark ?? "";
-  if (mark32 !== "") parts.unshift(mark32);
-  return parts.length === 0 ? "" : `{${parts.join(" ")}}`;
+  if (mark32 !== "") parts2.unshift(mark32);
+  return parts2.length === 0 ? "" : `{${parts2.join(" ")}}`;
 }
 function keysOnly(node) {
   return node.lang === void 0 && node.attrs?.id === void 0 && node.attrs?.classes === void 0;
@@ -17330,11 +17336,11 @@ function movePositions(nodes, lines2, bytes) {
     });
   }
 }
-function parseLines(exp, text, lines2, range, scope) {
-  if (range.from >= range.to) return exp.parse("", scope);
+function parseLines(exp, text, lines2, range, scope2) {
+  if (range.from >= range.to) return exp.parse("", scope2);
   const start = lines2.starts[range.from];
   const slice = text.slice(start, lines2.nexts[range.to - 1]);
-  const parsed = exp.parse(slice, scope, false, range.from === 0);
+  const parsed = exp.parse(slice, scope2, false, range.from === 0);
   const first = parsed.document.children[0];
   const startOfFile = slice.charCodeAt(0) === 65279 ? slice.slice(1) : slice;
   if (range.from === 0 && first?.type === "frontmatter" && (startOfFile.startsWith("---") || startOfFile.startsWith("{"))) leadingIncludedFrontmatter.add(first);
@@ -17372,9 +17378,9 @@ function select(exp, node, text, frame) {
   if (range.from === 0 && range.to === lines2.starts.length) return fromParse(parseLines(exp, text, lines2, range, frame.scope));
   return selectionWithDefinitions(exp, text, lines2, range, frame.scope);
 }
-function selectionWithDefinitions(exp, text, lines2, range, scope) {
-  const whole = exp.parse(text, scope, true);
-  const selected = fromParse(parseLines(exp, text, lines2, range, whole.facts?.scope ?? scope));
+function selectionWithDefinitions(exp, text, lines2, range, scope2) {
+  const whole = exp.parse(text, scope2, true);
+  const selected = fromParse(parseLines(exp, text, lines2, range, whole.facts?.scope ?? scope2));
   const outside = whole.document.children.filter((node) => {
     const line2 = (node.pos?.startLine ?? 0) - 1;
     return DEFINITION_TYPES.includes(node.type) && (line2 < range.from || line2 >= range.to);
@@ -17475,7 +17481,7 @@ function leafText(type, node) {
 function inlineText(node) {
   const leaf = leafText(node.type, node);
   if (leaf !== void 0) return leaf;
-  return isInlineParent(node) && node.type !== "inline_footnote" ? inlinesText(viewOf(node)) : profilePlainText([node]);
+  return isInlineParent(node) && node.type !== "inline_footnote" && !isIndexEntry(node) ? inlinesText(viewOf(node)) : profilePlainText([node]);
 }
 function viewOf(node) {
   return node.type === "inline_extension" && node.name.includes(".") ? node.fallback ?? node.children : node.children;
@@ -17495,12 +17501,12 @@ function inlinesText(nodes, texts, typography) {
   }
 }
 function joined(nodes, prefix) {
-  const parts = [];
+  const parts2 = [];
   for (const node of nodes) {
     const text = UNWRITTEN.includes(node.type) ? "" : blockText2(node);
-    if (text !== "") parts.push(prefix + text);
+    if (text !== "") parts2.push(prefix + text);
   }
-  return parts.join(" ");
+  return parts2.join(" ");
 }
 function withoutLineEnd(value2) {
   return value2.endsWith("\n") ? value2.slice(0, -1) : value2;
@@ -17855,7 +17861,7 @@ function isBlank3(value2) {
   }
   return true;
 }
-function isCommentOnlyLine(nodes, from, step, atEnd2, nested2) {
+function isCommentOnlyLine(nodes, from, step, atEnd2, nested22) {
   let comment2 = false;
   let at = from;
   for (; at >= 0 && at < nodes.length; at += step) {
@@ -17864,21 +17870,21 @@ function isCommentOnlyLine(nodes, from, step, atEnd2, nested2) {
     else if (isBreak(node)) return comment2 && !atEnd2;
     else if (node.type !== "text" || !isBlank3(node.value)) return false;
   }
-  return comment2 && !nested2;
+  return comment2 && !nested22;
 }
-function isSkippedBreak(nodes, at, nested2) {
-  return isCommentOnlyLine(nodes, at - 1, -1, false, nested2) || isCommentOnlyLine(nodes, at + 1, 1, true, nested2);
+function isSkippedBreak(nodes, at, nested22) {
+  return isCommentOnlyLine(nodes, at - 1, -1, false, nested22) || isCommentOnlyLine(nodes, at + 1, 1, true, nested22);
 }
 function writeOwn(r, type, node) {
   return WRITERS[type]?.(node, r);
 }
-function inlineList(r, nodes, nested2) {
+function inlineList(r, nodes, nested22) {
   let out = "";
-  const leadText = r.verse && !nested2 ? verseLeadTextIndex(nodes) : -1;
+  const leadText = r.verse && !nested22 ? verseLeadTextIndex(nodes) : -1;
   for (let at = 0; at < nodes.length; at++) {
     const node = nodes[at];
     if (node.type === "text") out += r.verse ? verseText(r, node.value, at === leadText) : escapeTextNode(r, node.value);
-    else if (!isBreak(node) || !isSkippedBreak(nodes, at, nested2)) out += writeOwn(r, node.type, node) ?? "";
+    else if (!isBreak(node) || !isSkippedBreak(nodes, at, nested22)) out += writeOwn(r, node.type, node) ?? "";
   }
   return out;
 }
@@ -17891,8 +17897,8 @@ function inlineHtml(r, nodes) {
 function children(r, node) {
   return inlineList(r, node.children, true);
 }
-function element(name, parts = {}) {
-  return (node, r) => `<${name}${attributes(r, node, parts)}>${children(r, node)}</${name}>`;
+function element(name, parts2 = {}) {
+  return (node, r) => `<${name}${attributes(r, node, parts2)}>${children(r, node)}</${name}>`;
 }
 var SPAN2 = element("span");
 function authoredKey(node, name) {
@@ -18101,11 +18107,11 @@ function social(node, r) {
   const label = mention ? node.label : void 0;
   const text = escapeText(label ?? `${mention ? "@" : "#"}${name}`);
   const url = r.linkDepth > 0 || !r.linksAllowed ? null : socialUrl(r.settings.social, node.type, name);
-  const parts = { base: [node.type], classFirst: true };
-  if (url === null) return `<span${attributes(r, node, parts)}><strong>${text}</strong></span>`;
+  const parts2 = { base: [node.type], classFirst: true };
+  if (url === null) return `<span${attributes(r, node, parts2)}><strong>${text}</strong></span>`;
   const structural = [["href", destination2(r, url, node)]];
   const written = withRel(r, node, structural);
-  return `<a${attributes(r, written, { ...parts, structural })}>${text}</a>`;
+  return `<a${attributes(r, written, { ...parts2, structural })}>${text}</a>`;
 }
 function symbol2(node, r) {
   const name = node.name;
@@ -18191,31 +18197,49 @@ var WRITERS = {
   insert: revisionElement("ins"),
   delete: revisionElement("del")
 };
-var contextDefinitions = [];
-var contextKeys = null;
-function definitionKeys() {
-  if (contextKeys !== null) return contextKeys;
-  try {
-    const text = write({ type: "document", astVersion: "2.0", children: contextDefinitions });
-    contextKeys = text.split("\n").some((line2) => /^:+$/u.test(line2)) ? false : new Set(contextDefinitions.flatMap((node) => node.type === "link_reference_definition" ? [node.key] : []));
-  } catch {
-    contextKeys = false;
-  }
-  return contextKeys;
+var NO_SCOPE = { abbreviations: /* @__PURE__ */ new Map(), linkKeys: /* @__PURE__ */ new Set() };
+function narrowed(scope2, terms, keys) {
+  if (!terms && !keys) return NO_SCOPE;
+  if (terms && keys) return scope2;
+  return terms ? { abbreviations: scope2.abbreviations, linkKeys: NO_SCOPE.linkKeys } : { abbreviations: NO_SCOPE.abbreviations, linkKeys: scope2.linkKeys };
 }
-function sourceBody(node) {
-  const keys = contextKeys ?? (contextDefinitions.length === 0 ? null : definitionKeys());
-  const text = keys === false ? write({ type: "document", astVersion: "2.0", children: [node, ...contextDefinitions] }) : keys === null ? write({ type: "document", astVersion: "2.0", children: [node] }) : writeWithLinkKeys({ type: "document", astVersion: "2.0", children: [node] }, keys);
-  const lines2 = text.split("\n");
-  const opener = lines2.findIndex((line2) => line2.startsWith(":::"));
-  const run3 = /^:+/.exec(lines2[opener] ?? "")?.[0] ?? ":::";
-  const body2 = lines2.slice(opener + 1, lines2.lastIndexOf(run3)).join("\n");
-  return body2 === "" ? "" : `${body2}
-`;
+function scopeOfTree(root, scope2) {
+  if (scope2.abbreviations.size === 0 && scope2.linkKeys.size === 0) return NO_SCOPE;
+  let terms = false;
+  let keys = false;
+  const visit32 = (node) => {
+    if (node.type === "abbreviation") terms = true;
+    else if (node.type === "text") keys ||= node.value.includes("[");
+    else if (node.type === "link" || node.type === "image") keys ||= node.key !== void 0;
+    forEachSlot(node, (children2) => {
+      children2.forEach(visit32);
+    });
+  };
+  visit32(root);
+  return narrowed(scope2, terms && scope2.abbreviations.size > 0, keys && scope2.linkKeys.size > 0);
+}
+function scopeOfText(text, scope2) {
+  const terms = scope2.abbreviations.size > 0 && (text.match(/[A-Za-z0-9]+/g) ?? []).some((word2) => scope2.abbreviations.has(word2));
+  return narrowed(scope2, terms, scope2.linkKeys.size > 0 && text.includes("["));
+}
+var scope = NO_SCOPE;
+function writeClaimed(node) {
+  const document = { type: "document", astVersion: "2.0", children: [node] };
+  const read = scopeOfTree(node, scope);
+  return read === NO_SCOPE ? write(document) : writeWithLinkKeys(document, read.linkKeys, read.abbreviations);
 }
 function divSource(node, name) {
-  const source = { form: "div", name, body: sourceBody(node) };
-  if (node.title !== void 0) source.title = plainText(node.title);
+  const lines2 = writeClaimed(node).split("\n");
+  const at = lines2.findIndex((line2) => line2.startsWith(":::"));
+  const opener = lines2[at] ?? "";
+  const run3 = /^:+/.exec(opener)?.[0] ?? ":::";
+  const body2 = lines2.slice(at + 1, lines2.lastIndexOf(run3)).join("\n");
+  const source = { form: "div", name, body: body2 === "" ? "" : `${body2}
+` };
+  if (node.title !== void 0) {
+    const { titleStart, titleEnd: titleEnd2 } = readOpenerInfo(opener, run3.length);
+    source.title = opener.slice(titleStart, titleEnd2);
+  }
   if (node.groupLabel !== void 0) source.groupLabel = node.groupLabel;
   return source;
 }
@@ -18266,8 +18290,7 @@ function fenceClaim(node, name) {
 }
 function inlineClaim(node, name) {
   const core = { type: "inline_extension", name, children: node.children };
-  const document = { type: "document", astVersion: "2.0", children: [{ type: "paragraph", children: [core] }] };
-  const written = write(document);
+  const written = writeClaimed({ type: "paragraph", children: [core] });
   const source = { form: "inline", name, body: written.slice(name.length + 2, -2) };
   return {
     form: "inline",
@@ -18280,7 +18303,7 @@ function inlineClaim(node, name) {
 }
 function leafClaim(node, name) {
   const core = { type: "leaf_extension", name, children: node.children };
-  const written = write({ type: "document", astVersion: "2.0", children: [core] });
+  const written = writeClaimed(core);
   const source = { form: "leaf", name, body: written.slice(name.length + 3, -2) };
   return {
     form: "leaf",
@@ -18469,23 +18492,20 @@ function declareExtensions(document, definitions) {
     slots: Object.keys(definitions.find((entry) => entry.name === name)?.slots ?? {})
   }));
 }
-function applyExtensions(parsed, definitions, outerKeys = null) {
+function applyExtensions(parsed, definitions) {
   if (definitions.length === 0) return parsed;
   const document = parsed.document;
   const sourceNames = parsed.facts?.sourceNames ?? null;
   const findings = { entries: [], nodes: [] };
   const pass = createPass(definitions, sourceNames, findings);
-  const previousDefinitions = contextDefinitions;
-  const previousKeys = contextKeys;
-  contextDefinitions = document.children.filter((node) => node.type === "link_reference_definition");
-  contextKeys = outerKeys;
+  const previous = scope;
+  scope = parsed.facts === null ? NO_SCOPE : { abbreviations: parsed.facts.scope.abbreviations, linkKeys: parsed.facts.scope.linkKeys ?? NO_SCOPE.linkKeys };
   try {
     for (const [at, child] of document.children.entries()) {
       Reflect.set(document.children, at, replace(child, pass));
     }
   } finally {
-    contextDefinitions = previousDefinitions;
-    contextKeys = previousKeys;
+    scope = previous;
   }
   declareExtensions(document, definitions);
   if (findings.entries.length === 0 || parsed.facts === null) return parsed;
@@ -18498,114 +18518,153 @@ function applyExtensions(parsed, definitions, outerKeys = null) {
     }
   } } };
 }
-function sourceCoreEquivalent(expected, actual) {
-  if (actual === void 0) return false;
-  if (expected.type === "inline_extension") return inlineSourceEquivalent(expected, actual);
-  if (expected.type !== "block_extension") return false;
-  const source = expected.source;
-  if (source === void 0 || source.form === "inline" || !isClaimableName(
+function longestBareRun(lines2, char) {
+  let longest = 0;
+  for (const line2 of lines2) {
+    let start = 0;
+    while (start < line2.length && (line2.charCodeAt(start) === 32 || line2.charCodeAt(start) === 9)) start++;
+    let end = start;
+    while (end < line2.length && line2.charCodeAt(end) === char) end++;
+    let rest = end;
+    while (rest < line2.length && (line2.charCodeAt(rest) === 32 || line2.charCodeAt(rest) === 9)) rest++;
+    if (rest === line2.length) longest = Math.max(longest, end - start);
+  }
+  return longest;
+}
+var MIN_RUN = 3;
+function sourceLines(body2) {
+  const lines2 = body2.split("\n");
+  if (lines2.at(-1) === "") lines2.pop();
+  return lines2;
+}
+function standsInQuotes(title) {
+  const opener = `::: "${title}"`;
+  return readOpenerInfo(opener, MIN_RUN).titleEnd === opener.length - 1;
+}
+function sourceSpelling(source) {
+  if (source.form === "inline" || !isClaimableName(
     source.form,
     source.name,
     source.title !== void 0 || source.groupLabel !== void 0
-  )) return false;
-  if (source.form !== "leaf") {
-    try {
-      if (format(source.body) !== source.body) return false;
-    } catch {
-      return false;
-    }
-  }
-  return sameCoreNode(source, actual);
+  )) return null;
+  if (source.form === "leaf") return `::${source.name}[${source.body}]
+`;
+  if (source.form === "div" && source.title !== void 0 && !standsInQuotes(source.title)) return null;
+  const lines2 = sourceLines(source.body);
+  const mark32 = source.form === "div" ? ":" : "`";
+  if (source.form === "div" && lines2.length === 0) lines2.push("");
+  const run3 = mark32.repeat(Math.max(MIN_RUN, longestBareRun(lines2, mark32.charCodeAt(0)) + 1));
+  const title = source.title === void 0 ? "" : ` ${source.form === "div" ? `"${source.title}"` : quoted2(source.title)}`;
+  const label = source.groupLabel === void 0 ? "" : ` [${source.groupLabel}]`;
+  const opener = source.form === "div" ? `${run3} ${source.name}${title}${label}` : `${run3}${source.name}${title}${label}`;
+  return [opener, ...lines2, run3].join("\n") + "\n";
 }
-function inlineSourceEquivalent(expected, actual) {
-  const core = coreInline(expected);
+function readInScope(text, scope2) {
+  const read = scopeOfText(text, scope2);
+  return read === NO_SCOPE ? parse(text, { positions: false }) : buildSource(text, false, read.abbreviations, null, false, read.linkKeys).document;
+}
+function isCanonicalText(text, scope2) {
+  const read = scopeOfText(text, scope2);
+  try {
+    return read === NO_SCOPE ? format(text) === text : writeWithLinkKeys(readInScope(text, read), read.linkKeys, read.abbreviations) === text;
+  } catch {
+    return false;
+  }
+}
+var PLAIN_TITLE = /^[\p{L}\p{N}]+[,.:?!]?(?: [\p{L}\p{N}]+[,.:?!]?)*$/u;
+function isCanonical(source, scope2) {
+  if (source.form === "fence") return true;
+  const plainTitle = source.title === void 0 || PLAIN_TITLE.test(source.title);
+  if (plainTitle && source.form === "div" && isCanonicalText(source.body, scope2)) return true;
+  const spelling2 = sourceSpelling(source);
+  if (spelling2 !== null && isCanonicalText(spelling2, scope2)) return true;
+  return !plainTitle && isCanonicalText(source.body, scope2) && isCanonicalText(`::: ${source.name} "${source.title}"
+
+:::
+`, scope2);
+}
+function sourceCoreEquivalent(expected, actual, scope2 = NO_SCOPE) {
+  if (actual === void 0) return false;
+  if (expected.type === "inline_extension") return inlineSourceEquivalent(expected, actual, scope2);
+  if (expected.type !== "block_extension") return false;
+  const core = coreBlock(expected, scope2);
+  return core !== void 0 && sameCoreNode(core, actual, expected.source.name);
+}
+var Recent = class {
+  known = /* @__PURE__ */ new Map();
+  read(text, scope2, make) {
+    const read = scopeOfText(text, scope2);
+    const entry = this.known.get(text);
+    if (entry?.scope.abbreviations === read.abbreviations && entry.scope.linkKeys === read.linkKeys) return entry.value;
+    const value2 = make(read);
+    if (this.known.size === 64) this.known.delete(this.known.keys().next().value);
+    this.known.set(text, { scope: read, value: value2 });
+    return value2;
+  }
+};
+var BLOCKS2 = new Recent();
+function coreBlock(node, scope2) {
+  const source = node.source;
+  const spelling2 = source === void 0 ? null : sourceSpelling(source);
+  if (source === void 0 || spelling2 === null) return void 0;
+  const core = BLOCKS2.read(spelling2, scope2, (read) => {
+    if (!isCanonical(source, read)) return void 0;
+    const [first, ...rest] = readInScope(spelling2, read).children;
+    return rest.length === 0 ? first : void 0;
+  });
+  if (core === void 0) return void 0;
+  const attrs = core.type === "div" ? { ...node.attrs, classes: [source.name, ...node.attrs?.classes ?? []] } : node.attrs;
+  return attrs === void 0 ? core : { ...core, attrs };
+}
+function inlineSourceEquivalent(expected, actual, scope2) {
+  const core = coreInline(expected, scope2);
   return core !== void 0 && treesEqual(core, actual);
 }
-function coreInline(node) {
+function coreInline(node, scope2) {
   const source = node.source;
   if (source?.form !== "inline") return void 0;
-  const children2 = bodyInlines(source.body);
+  const children2 = bodyInlines(source.body, scope2);
   if (children2 === void 0) return void 0;
   return { type: "inline_extension", name: source.name, children: children2, ...node.attrs === void 0 ? {} : { attrs: node.attrs } };
 }
-function withCoreInlines(tree) {
+function withCoreSources(tree, scope2) {
   let changed = false;
   const walk = (value2) => {
     if (Array.isArray(value2)) return value2.map(walk);
     if (value2 === null || typeof value2 !== "object") return value2;
     const node = value2;
-    if (node["type"] === "inline_extension") {
-      const core = coreInline(node);
-      if (core !== void 0) {
-        changed = true;
-        return core;
-      }
+    const core = node.type === "inline_extension" ? coreInline(node, scope2) : node.type === "block_extension" ? coreBlock(node, scope2) : void 0;
+    if (core !== void 0) {
+      changed = true;
+      return core;
     }
-    return Object.fromEntries(Object.entries(node).map(([key, field]) => [key, walk(field)]));
+    return Object.fromEntries(Object.entries(value2).map(([key, field]) => [key, walk(field)]));
   };
   const result = walk(tree);
   return changed ? result : void 0;
 }
-var BODIES = /* @__PURE__ */ new Map();
-function bodyInlines(body2) {
-  if (BODIES.has(body2)) return BODIES.get(body2);
-  let content;
-  try {
-    const blocks3 = parse(body2, { positions: false }).children;
-    const [first] = blocks3;
-    content = blocks3.length === 0 ? [] : blocks3.length === 1 && first?.type === "paragraph" ? first.children : void 0;
-  } catch {
-    content = void 0;
-  }
-  if (BODIES.size === 64) BODIES.delete(BODIES.keys().next().value);
-  BODIES.set(body2, content);
-  return content;
-}
-function leafLabelInlines(name, body2) {
-  try {
-    const [first, ...rest] = parse(`::${name}[${body2}]
-`, { positions: false }).children;
-    return rest.length === 0 && first?.type === "leaf_extension" ? first.children : void 0;
-  } catch {
-    return void 0;
-  }
-}
-function sameCoreNode(source, actual) {
-  if (source === void 0) return false;
-  if (source.form === "leaf") {
-    const children2 = leafLabelInlines(source.name, source.body);
-    return actual.type === "leaf_extension" && actual.name === source.name && children2 !== void 0 && children2.length === actual.children.length && children2.every((child, at) => treesEqual(child, actual.children[at]));
-  }
-  if (source.form !== "div") return actual.type === "code_block" && actual.syntax === source.name && actual.value === source.body;
-  return actual.type === "div" && actual.attrs?.classes?.includes(source.name) === true && divBodyEquals(source.body, actual.children);
-}
-function divBodyEquals(body2, actual) {
-  try {
-    const children2 = parse(body2, { positions: false }).children;
-    return children2.length === actual.length && children2.every((child, at) => treesEqual(child, actual[at]));
-  } catch {
-    return false;
-  }
-}
-function canonicalExtensionBody(node, linkKeys) {
-  if (node.source === void 0) return false;
-  if (node.source.form === "leaf") {
-    const { name, body: body2 } = node.source;
+var BODIES = new Recent();
+function bodyInlines(body2, scope2) {
+  return BODIES.read(body2, scope2, (read) => {
     try {
-      return format(`::${name}[${body2}]
-`) === `::${name}[${body2}]
-`;
+      const blocks3 = readInScope(body2, read).children;
+      const [first] = blocks3;
+      return blocks3.length === 0 ? [] : blocks3.length === 1 && first?.type === "paragraph" ? first.children : void 0;
     } catch {
-      return false;
+      return void 0;
     }
-  }
-  try {
-    if (linkKeys.size === 0) return format(node.source.body) === node.source.body;
-    const body2 = buildSource(node.source.body, false, null, null, false, linkKeys).document;
-    return writeWithLinkKeys(body2, linkKeys) === node.source.body;
-  } catch {
-    return false;
-  }
+  });
+}
+function sameCoreNode(core, actual, name) {
+  if (core.type !== actual.type) return false;
+  if (core.type === "code_block") return actual.type === "code_block" && actual.syntax === name && actual.value === core.value;
+  if (actual.type === "leaf_extension" ? actual.name !== name : actual.type !== "div" || actual.attrs?.classes?.includes(name) !== true) return false;
+  const children2 = childNodes(core);
+  const others = childNodes(actual);
+  return children2.length === others.length && children2.every((child, at) => treesEqual(child, others[at]));
+}
+function canonicalExtensionBody(node, scope2) {
+  return node.source !== void 0 && isCanonical(node.source, scope2);
 }
 var TEXT = 0;
 var ESCAPE2 = 1;
@@ -19985,6 +20044,7 @@ function bracketLine(leaf, at, place2, first) {
 function starLine(leaf, at, place2) {
   if (code(leaf, at + 1) !== 91 || place2.nested) return bullet(leaf, at);
   const mark32 = leaf.kinds[at] !== TEXT;
+  if (mark32 && leaf.kinds[at + 1] !== TEXT) return decidedIf(isDefinitionLine(leaf, at, isAbbreviation));
   const shape = mark32 ? `*${lineShape(leaf, at + 1)}` : lineShape(leaf, at);
   if (!isAbbreviation(shape, 0, shape.length)) return NO_ESCAPE;
   return mark32 ? at + 1 : at;
@@ -19995,11 +20055,11 @@ function taskBoxLine(leaf, at, item) {
   const shape = lineShape(leaf, at);
   return taskBoxEnd(shape, 0, shape.length) >= 0 ? at : NO_ESCAPE;
 }
-function isDefinitionLine(leaf, at) {
+function isDefinitionLine(leaf, at, test2 = isDefinition) {
   let end = at;
   while (end < leaf.codes.length && leaf.codes[end] !== LF5) end++;
   const line2 = charsText(leaf.codes, at, end);
-  return isDefinition(line2, 0, line2.length);
+  return test2(line2, 0, line2.length);
 }
 function lineShape(leaf, at) {
   const end = textEnd2(leaf, at);
@@ -20728,6 +20788,14 @@ function percentBehindText(leaf, at, before2, escaped3) {
   if (leaf.kinds[at - 1] !== TEXT) return false;
   return before2 === 37 || isLiteral(leaf, at - 1, escaped3) || lastClose(leaf, 37) < at + 2;
 }
+function parenthesis(leaf, at, escaped3) {
+  if (behindShortcut(leaf, at)) escaped3[at] = 1;
+  else undecidedIf(nextIs(leaf, at, "t") && code2(leaf, at + 2) === 109, leaf, "trademark");
+}
+function behindShortcut(leaf, at) {
+  const owner = leaf.owners[at - 1];
+  return code2(leaf, at - 1) === 93 && leaf.kinds[at - 1] !== TEXT && (owner?.type === "link" || owner?.type === "image") && owner.refForm === "shortcut";
+}
 var RESOLVERS = {
   "!": (leaf, at, escaped3) => {
     if (nextIs(leaf, at, "=") && leaf.kinds[at - 1] !== TEXT && at > 0) undecide(leaf, "sigil !");
@@ -20742,7 +20810,7 @@ var RESOLVERS = {
   "$": (leaf, at, escaped3) => gluedSigil(leaf, at, escaped3, opensCode, "$"),
   "%": percent2,
   "'": quote2,
-  "(": (leaf, at) => undecidedIf(nextIs(leaf, at, "t") && code2(leaf, at + 2) === 109, leaf, "trademark"),
+  "(": parenthesis,
   "*": () => void 0,
   "+": signRun("-", ""),
   ",": () => void 0,
@@ -22069,21 +22137,33 @@ function openersBefore(w, group, [node, at]) {
   }
   return openers;
 }
+function writtenNodes(node) {
+  const title = inlineTitleOf(node);
+  const caption3 = captionOf(node);
+  if (title === void 0 && caption3 === void 0) return childNodes(node);
+  return [...title ?? [], ...childNodes(node), ...caption3 === void 0 ? [] : [caption3]];
+}
+function addKindBlock(owners2, nodes, bareBreaks) {
+  const block22 = { leaves: [], reference: hasReference(nodes) };
+  flatten(nodes, block22.leaves, bareBreaks);
+  block22.places = /* @__PURE__ */ new Map();
+  block22.leaves.forEach((leaf, index) => {
+    if (leaf.text === null) return;
+    owners2.set(leaf.text, block22);
+    block22.places.set(leaf.text, index);
+  });
+}
 function kindBlocks(w, group) {
   const owners2 = /* @__PURE__ */ new Map();
   const pending = group.map((node) => [node, false]);
   for (let item = pending.pop(); item !== void 0; item = pending.pop()) {
     const [node, bareBreaks] = item;
+    const title = inlineTitleOf(node);
+    if (title !== void 0) addKindBlock(owners2, title, bareBreaks);
+    const caption3 = captionOf(node);
+    if (caption3 !== void 0) pending.push([caption3, bareBreaks]);
     if (isInlineParent(node)) {
-      const children2 = childNodes(node);
-      const block22 = { leaves: [], reference: hasReference(children2) };
-      flatten(children2, block22.leaves, bareBreaks);
-      block22.places = /* @__PURE__ */ new Map();
-      block22.leaves.forEach((leaf, index) => {
-        if (leaf.text === null) return;
-        owners2.set(leaf.text, block22);
-        block22.places.set(leaf.text, index);
-      });
+      addKindBlock(owners2, childNodes(node), bareBreaks);
       continue;
     }
     const bare = bareBreaks || node.type === "line_block" || node.type === "div" && usesHardBreakOpener(w, node);
@@ -22307,7 +22387,7 @@ function locateTexts(check, group, source) {
   for (let entry = pending.pop(); entry !== void 0; entry = pending.pop()) {
     const { node } = entry;
     if (node.type !== "text") {
-      pushReversed(pending, childNodes(node).map((child) => ({ node: child, inCell: entry.inCell || node.type === "table_cell" })));
+      pushReversed(pending, writtenNodes(node).map((child) => ({ node: child, inCell: entry.inCell || node.type === "table_cell" })));
       continue;
     }
     const escapes = escapeOffsets(check.w, node, entry.inCell ? IN_CELL : 0);
@@ -22338,7 +22418,7 @@ function inertRanges(nodes) {
   for (let node = pending.pop(); node !== void 0; node = pending.pop()) {
     if ((node.type === "code" || node.type === "literal_inline" || node.type === "math") && node.pos !== void 0) {
       ranges.push([node.pos.startOffset, node.pos.endOffset]);
-    } else pushAll(pending, childNodes(node));
+    } else pushAll(pending, writtenNodes(node));
   }
   ranges.sort((a, b) => a[0] - b[0]);
   return ranges;
@@ -22366,7 +22446,7 @@ function parsedTextRanges(nodes, comments) {
     if ((node.type === "critic_comment" || node.type === "comment" && node.form === "braced") && node.pos !== void 0) {
       comments.add(node.pos.startOffset);
     }
-    pushAll(parsedNodes, childNodes(node));
+    pushAll(parsedNodes, writtenNodes(node));
   }
   ranges.sort((a, b) => a[0] - b[0]);
   return ranges;
@@ -22415,7 +22495,7 @@ function escapePartnerClosers(check, group) {
   const pending = [...group];
   for (let node = pending.pop(); node !== void 0; node = pending.pop()) {
     if (!BRACKETED.has(node.type)) {
-      for (const child of childNodes(node)) pending.push(child);
+      for (const child of writtenNodes(node)) pending.push(child);
       continue;
     }
     for (const [text, at, partner] of contentClosers(childNodes(node), () => true, pending)) {
@@ -22538,7 +22618,7 @@ function parsedTree(w, src, linkKeys, positions, cacheable) {
   if (known !== void 0) return known;
   const extensions = w.extensions;
   const source = buildSource(src, positions, w.abbreviations, null, extensions.length > 0, linkKeys);
-  const parsed = applyExtensions(source, extensions, linkKeys).document;
+  const parsed = applyExtensions(source, extensions).document;
   if (trees !== null) keepTree(store, trees, src, parsed);
   return parsed;
 }
@@ -22567,7 +22647,7 @@ function remember(cache, src, parsed, repeated) {
 }
 function parseWritten(w, src) {
   const extensions = w.extensions;
-  return applyExtensions(buildSource(src, true, w.abbreviations, null, extensions.length > 0, w.linkKeys), extensions, w.linkKeys).document;
+  return applyExtensions(buildSource(src, true, w.abbreviations, null, extensions.length > 0, w.linkKeys), extensions).document;
 }
 function exhausted(w) {
   return w.work.chars > w.work.limit;
@@ -22591,6 +22671,7 @@ function createCheck(w) {
     bytes: null,
     lineEscapes: /* @__PURE__ */ new Map(),
     ownEscapes: /* @__PURE__ */ new Map(),
+    boxed: null,
     cut: false,
     codeTrials: /* @__PURE__ */ new Set(),
     leadTrials: /* @__PURE__ */ new Set(),
@@ -23427,17 +23508,17 @@ function standIn(w, anchor, role, value2) {
 }
 function probeKey(c, e, expected, flags, site) {
   const w = c.w;
-  const parts = [site, flags, w.kindRounds, nodeIdOf(w, e), nodeState(c, e)];
-  for (const node of expected) parts.push(nodeIdOf(w, node));
+  const parts2 = [site, flags, w.kindRounds, nodeIdOf(w, e), nodeState(c, e)];
+  for (const node of expected) parts2.push(nodeIdOf(w, node));
   const pending = [...expected];
   for (; ; ) {
     const node = pending.pop();
     if (node === void 0) break;
     for (const child of writtenInlines(node)) pending.push(child);
     const state = nodeState(c, node);
-    if (state !== null) parts.push(nodeIdOf(w, node), state);
+    if (state !== null) parts2.push(nodeIdOf(w, node), state);
   }
-  return JSON.stringify(parts);
+  return JSON.stringify(parts2);
 }
 function nodeState(c, node) {
   const w = c.w;
@@ -24286,6 +24367,7 @@ function moveSigilEscape(c, next) {
 }
 function readsOn(node, next) {
   if (node.attrs !== void 0) return false;
+  if (node.type === "link" || node.type === "image") return node.refForm === "shortcut" && /^[([]/u.test(next.value);
   if (node.type === "mention" || node.type === "tag") return true;
   return (node.type === "code" || node.type === "literal_inline" || node.type === "math") && next.value.startsWith("`");
 }
@@ -24616,8 +24698,22 @@ function pairMark(c, pair2, mark32) {
   c.w.lostContent.add(node);
   return node;
 }
+function stepOverBox(es, at) {
+  let left = BOX_LENGTH;
+  for (let node = es[at.i]; node?.type === "text"; node = es[++at.i]) {
+    const value2 = node.value;
+    let end = Math.min(left, value2.length);
+    left -= end;
+    if (left === 0) while (isBlank5(value2.charCodeAt(end))) end++;
+    if (end === value2.length) continue;
+    at.vi = end;
+    return;
+  }
+}
+var BOX_LENGTH = 3;
 function compareWritten(c, es, as, owner) {
   const at = { i: 0, vi: 0, j: 0, aj: 0, anchor: -1, anchorByte: 0 };
+  if (c.boxed !== null && es[0] === c.boxed) stepOverBox(es, at);
   while (at.i < es.length) {
     setAnchor(es, as, at);
     const e = es[at.i];
@@ -24655,7 +24751,7 @@ function compareFields(c, e, a) {
   if (field !== null) c.losses.push([e, field]);
 }
 function compareInline(c, e, a) {
-  if (sourceCoreEquivalent(e, a)) return;
+  if (sourceCoreEquivalent(e, a, c.w)) return;
   if ("key" in e && e.key !== void 0 && hasOtherForm(c, e)) return compareRaw(c, e, a);
   compareFields(c, e, a);
   if (!("children" in e)) return;
@@ -24687,6 +24783,27 @@ function hasSpanMarks2(table32) {
 }
 function rowHasSpanMarks(row) {
   return row.type === "table_row" && row.children.some((cell2) => cell2.span !== void 0);
+}
+function tableRows2(table32) {
+  return table32.children.flatMap((group) => group.type === "comment" ? [] : group.children.filter((row) => row.type === "table_row"));
+}
+function sameGroups(e, a) {
+  return e.children.length === a.children.length && e.children.every((group, at) => {
+    const other = a.children[at];
+    return group.type === other.type && childNodes(group).length === childNodes(other).length;
+  });
+}
+function compareRegrouped(c, e, a) {
+  if (sameGroups(e, a)) return false;
+  const before2 = changes(c);
+  const losses = c.losses.length;
+  const misaligned = c.misaligned;
+  const parsed = tableRows2(a);
+  tableRows2(e).slice(0, parsed.length).forEach((row, at) => compareBlock(c, row, parsed[at]));
+  if (changes(c) > before2) return true;
+  c.losses.length = losses;
+  c.misaligned = misaligned;
+  return false;
 }
 var QUOTED_TITLES = /* @__PURE__ */ new Set(["div", "admonition", "directive"]);
 function compareTitle(c, title, parsed, e) {
@@ -24722,9 +24839,27 @@ function reportConsumedAttributeLine(c, e, a) {
   escapeLineStart(c, e.children, 0, e);
   return consumedAttributePrefix(e.children);
 }
+function itemText(item) {
+  const first = childNodes(item)[0];
+  const lead = first === void 0 ? void 0 : childNodes(first)[0];
+  return lead?.type === "text" ? lead : void 0;
+}
+function escapeTaskBox(c, e, a) {
+  if (e.type !== "list_item" || a.type !== "list_item" || e.task !== void 0 || a.task === void 0) return false;
+  const lead = itemText(e);
+  if (lead === void 0 || !lead.value.startsWith("[") || !escapeAt(c, lead, 0)) return false;
+  c.boxed = lead;
+  c.misaligned = true;
+  return true;
+}
+function compareChildren(c, e, a, absorbed) {
+  if (e.type === "include") return;
+  if (e.type === "table" && a.type === "table" && compareRegrouped(c, e, a)) return;
+  compareBlocks(c, childNodes(e), childNodes(a), e, absorbed);
+}
 function compareBlock(c, e, a, absorbed = false) {
   if (c.w.lost.has(e)) return true;
-  if (sourceCoreEquivalent(e, a)) return true;
+  if (sourceCoreEquivalent(e, a, c.w)) return true;
   if (e.type !== a.type) {
     if (e.type === "line" && a.type === "comment") escapeLineStart(c, childNodes(e), 0, e);
     else blockMismatch(c, e);
@@ -24735,10 +24870,10 @@ function compareBlock(c, e, a, absorbed = false) {
   if (e.type === "table" && a.type === "table") c.spanMarks = hasSpanMarks2(e) || hasSpanMarks2(a);
   if (e.type === "table_cell") c.flags |= IN_CELL;
   const consumed2 = reportConsumedAttributeLine(c, e, a);
-  compareFields(c, e, a);
+  if (!escapeTaskBox(c, e, a)) compareFields(c, e, a);
   c.cut = false;
   if (isInlineParent(e)) compareContent(c, e, a, consumed2);
-  else if (e.type !== "include") compareBlocks(c, childNodes(e), childNodes(a), e, absorbed);
+  else compareChildren(c, e, a, absorbed);
   compareSlots(c, e, a);
   c.spanMarks = marks;
   c.flags = flags;
@@ -24934,7 +25069,7 @@ function escapeOpenerLines(c, e, place2, starts2) {
   if (!paragraphs.has(place2) && hasOpenerShape(top, 0) && !isPending(c, top[0])) escapeLineStart(c, top, 0, e);
   let line2 = Math.floor(place2 / PLACE_COLUMNS);
   const firstLine2 = line2;
-  const nested2 = (node) => {
+  const nested22 = (node) => {
     if (node?.type !== "text") return;
     const written = c.w.lines[line2] ?? "";
     const from = written.indexOf(node.value, line2 === firstLine2 ? place2 % PLACE_COLUMNS : 0);
@@ -24949,7 +25084,7 @@ function escapeOpenerLines(c, e, place2, starts2) {
       }
     }
   };
-  nested2(top[0]);
+  nested22(top[0]);
   const visit32 = (nodes) => {
     for (let at = 0; at < nodes.length; at++) {
       const node = nodes[at];
@@ -24958,7 +25093,7 @@ function escapeOpenerLines(c, e, place2, starts2) {
       line2++;
       const opens = opensOn(starts2, line2, firstLine2) && hasOpenerShape(nodes, at + 1);
       if (opens && !isPending(c, nodes[at + 1])) escapeLineStart(c, nodes, at + 1, e);
-      nested2(nodes[at + 1]);
+      nested22(nodes[at + 1]);
     }
   };
   visit32(top);
@@ -24999,6 +25134,84 @@ function compareBlocks(c, es, as, owner, absorbed = false) {
   if (owner.type === "line_block" && missing !== void 0) escapeLineStart(c, childNodes(missing), 0, missing);
   else if (es.length > as.length) missingBlock(c, es[as.length]);
   else c.losses.push([owner, null]);
+}
+var WORD = /[\p{L}\p{N}]/u;
+var BLANK = /[\p{Zs}\t\n\r]/u;
+var EDGE = /[\p{Zs}\t\n\r\f\v]/u;
+function isWord(ch) {
+  if (ch === void 0) return false;
+  const code3 = ch.charCodeAt(0);
+  if (code3 < 128) return code3 >= 48 && code3 <= 57 || (code3 | 32) >= 97 && (code3 | 32) <= 122;
+  return WORD.test(ch);
+}
+function isBlankAt(text, at) {
+  const code3 = text.charCodeAt(at);
+  if (code3 < 128) return code3 === 32 || code3 === 9 || code3 === 10 || code3 === 13;
+  return BLANK.test(text[at]);
+}
+function isEdgeSpaceAt(text, at) {
+  const code3 = text.charCodeAt(at);
+  if (code3 < 128) return code3 === 32 || code3 >= 9 && code3 <= 13;
+  return EDGE.test(text[at]);
+}
+function escaped(text, at) {
+  let slashes = 0;
+  while (text[at - 1 - slashes] === "\\") slashes++;
+  return slashes % 2 === 1;
+}
+var JOINED = /^[\p{M}\u200D\uFE00-\uFE0F\u{E0100}-\u{E01EF}]/u;
+function joined2(text, mark32, bare, at) {
+  if (!bare || !(text.charCodeAt(at + mark32.length) >= 768)) return false;
+  return JOINED.test(text.slice(at + mark32.length, at + mark32.length + 2));
+}
+function canOpen2(text, mark32, bare, at) {
+  if (!bare) return true;
+  const after = at + mark32.length;
+  return !joined2(text, mark32, bare, at) && !escaped(text, at) && text[at - 1] !== mark32[0] && after < text.length && !isEdgeSpaceAt(text, after) && text[after] !== mark32[0] && (mark32.length === 2 || !isWord(text[at - 1]));
+}
+function nextCloser(text, mark32, bare, from) {
+  let end = text.indexOf(mark32, from);
+  while (end >= 0 && (end > 0 && isBlankAt(text, end - 1) || escaped(text, end) || joined2(text, mark32, bare, end))) {
+    end = text.indexOf(mark32, end + mark32.length);
+  }
+  return end;
+}
+function validDjotPair(text, mark32, start, end) {
+  return text[start - 1] !== "{" && text[end + mark32.length] !== "}" && text[start - 1] !== mark32 && text[start + 1] !== mark32;
+}
+function hasStar(text, from, to) {
+  const at = text.indexOf("*", from);
+  return at >= 0 && at < to;
+}
+function validPair(text, mark32, id, start, end) {
+  const first = start + mark32.length;
+  if (escaped(text, start) || first >= end || isEdgeSpaceAt(text, first) || isEdgeSpaceAt(text, end - 1)) return false;
+  if (text[first] === mark32[0] || text[end - 1] === mark32[0]) return false;
+  if (mark32 === "**" && hasStar(text, first, end)) return false;
+  if (id === "djot-subscript-tilde" || id === "djot-superscript-caret") return validDjotPair(text, mark32, start, end);
+  if (id === "markdown-strong-double-star" || id === "markdown-strikethrough-double-tilde") return true;
+  return !isWord(text[start - 1]) && !isWord(text[end + mark32.length]);
+}
+var pairEnd = 0;
+function nextPair(text, mark32, id, from) {
+  const bare = id.startsWith("deprecated-bare-");
+  let at = from;
+  while (at < text.length) {
+    const start = text.indexOf(mark32, at);
+    if (start < 0) return -1;
+    if (!canOpen2(text, mark32, bare, start)) {
+      at = start + mark32.length;
+      continue;
+    }
+    const end = nextCloser(text, mark32, bare, start + mark32.length + 1);
+    if (end < 0) return -1;
+    at = end + mark32.length;
+    if (validPair(text, mark32, id, start, end)) {
+      pairEnd = at;
+      return start;
+    }
+  }
+  return -1;
 }
 var IN_CELL = 1;
 var IN_EMPHASIS = 2;
@@ -25065,7 +25278,7 @@ function escapeOffsets(w, node, flags) {
   }
   return out;
 }
-function escaped(w, node, value2, from, to, flags) {
+function escaped2(w, node, value2, from, to, flags) {
   const escapes = w.escapes.get(node) ?? [];
   const trace = w.escapeTrace;
   if (!mayAlwaysEscape(value2, flags)) {
@@ -25134,11 +25347,11 @@ function textNode(w, node, flags) {
   let out = "";
   let from = 0;
   for (const point of points ?? []) {
-    out += `${escaped(w, node, value2, from, Math.max(from, point - 1), flags)}
+    out += `${escaped2(w, node, value2, from, Math.max(from, point - 1), flags)}
 `;
     from = point;
   }
-  return out + escaped(w, node, value2, from, value2.length, flags);
+  return out + escaped2(w, node, value2, from, value2.length, flags);
 }
 function edgeComment(node) {
   const first = node.children[0];
@@ -25315,7 +25528,7 @@ function escapePipes(value2) {
   return value2.includes("|") ? value2.replaceAll("|", "\\|") : value2;
 }
 function labelText(key) {
-  return key.endsWith("\\") ? `${key} ` : key;
+  return escaped(key, key.length) ? `${key} ` : key;
 }
 function target(node, href, pipes = false, ticks = false) {
   const key = node.key;
@@ -25770,6 +25983,9 @@ function childrenOnly(w, node, flags) {
   const fallback = "fallback" in node ? node.fallback : void 0;
   return writeInlines(w, fallback ?? childNodes(node), flags);
 }
+function isInlineNode(node) {
+  return WRITERS2[node.type] !== void 0;
+}
 function hardBreak(_w, _node, flags) {
   return (flags & BARE_BREAKS) !== 0 ? "\n" : "\\\n";
 }
@@ -26206,19 +26422,6 @@ function sameListKind(w, a, b) {
   if (a.type !== "list" || b.type !== "list" || a.marker.kind !== b.marker.kind) return false;
   return a.marker.kind === "ordered" ? sameOrderedKind(w, a, b) : a.marker.char === b.marker.char;
 }
-function longestBareRun(lines2, char) {
-  let longest = 0;
-  for (const line2 of lines2) {
-    let start = 0;
-    while (start < line2.length && (line2.charCodeAt(start) === 32 || line2.charCodeAt(start) === 9)) start++;
-    let end = start;
-    while (end < line2.length && line2.charCodeAt(end) === char) end++;
-    let rest = end;
-    while (rest < line2.length && (line2.charCodeAt(rest) === 32 || line2.charCodeAt(rest) === 9)) rest++;
-    if (rest === line2.length) longest = Math.max(longest, end - start);
-  }
-  return longest;
-}
 function lineStartOf(src, pos) {
   return pos <= 0 ? 0 : src.lastIndexOf("\n", pos - 1) + 1;
 }
@@ -26486,14 +26689,14 @@ var MEASURES = /* @__PURE__ */ new Map([
   [LINK_DEFINITION, definitionFacts],
   [ABBREVIATION, definitionFacts],
   [INCLUDE, (src, _node, origin, _quotes, facts) => {
-    const parts = readInclude(src, origin.start, origin.end);
-    if (parts !== null && Object.keys(parts.optionSpelling).length > 0) facts.optionSpelling = parts.optionSpelling;
+    const parts2 = readInclude(src, origin.start, origin.end);
+    if (parts2 !== null && Object.keys(parts2.optionSpelling).length > 0) facts.optionSpelling = parts2.optionSpelling;
   }]
 ]);
 function measureBlock(src, node, origin, quotes, facts) {
   MEASURES.get(origin.kind)?.(src, node, origin, quotes, facts);
 }
-function tableRows2(table32) {
+function tableRows3(table32) {
   const rows = table32.children.filter((child) => child.kind === ROW);
   const index = /* @__PURE__ */ new Map();
   rows.forEach((row, at) => index.set(row, at));
@@ -26657,7 +26860,7 @@ function visitBlock(walk, node, path4, origin, frame) {
     quotes: frame.quotes + (quote5 ? 1 : 0),
     open: quote5,
     spans: origin.spans,
-    table: origin.kind === TABLE ? tableRows2(origin) : null,
+    table: origin.kind === TABLE ? tableRows3(origin) : null,
     row: -1
   };
 }
@@ -33677,7 +33880,7 @@ function percentageText(width) {
 var ALIGN_MARKS = /* @__PURE__ */ new Map([["left", "<"], ["right", ">"], ["center", "~"]]);
 var VALIGN_MARKS = /* @__PURE__ */ new Map([["top", "^"], ["middle", "~"], ["bottom", "v"]]);
 var SPAN_MARKS = /* @__PURE__ */ new Map([["rowspan", "^"], ["colspan", "<"]]);
-var MIN_RUN = 3;
+var MIN_RUN2 = 3;
 function rowsOf2(table32, type) {
   const rows = [];
   for (const group of table32.children) {
@@ -33718,8 +33921,8 @@ function tableKeys(w, table32, leadingKeys, header, plan) {
   pushAll(keys, plan.keys);
   const skipKeys = [];
   table32.attrs?.keyValues?.forEach(([key], index) => {
-    const made = leadingKeys.some((pair2) => pair2[0] === key) || keys.some((pair2) => pair2[0] === key);
-    if (!made && !(plan.loseKept && BODY_KEYS2.includes(key))) return;
+    const made2 = leadingKeys.some((pair2) => pair2[0] === key) || keys.some((pair2) => pair2[0] === key);
+    if (!made2 && !(plan.loseKept && BODY_KEYS2.includes(key))) return;
     skipKeys.push(key);
     if (w !== null) loseKey(w, table32, index, key);
   });
@@ -33810,18 +34013,12 @@ function bodyKeys(table32, bodies) {
   return keys;
 }
 function cellContent(w, cell2, flags) {
-  const blocks3 = cell2.children;
-  if (blocks3.length > 1 || blocks3.length === 1 && blocks3[0].type !== "cell_paragraph") lose(w, cell2, null);
-  if (blocks3.length > 1) unplanned(w, "cell blocks");
-  for (const block22 of blocks3) escapeBacktickKind(w, childNodes(block22));
-  const content = blocks3.map((block22) => planLeaf(
-    w,
-    childNodes(block22),
-    flags | IN_CELL,
-    writeInlines(w, childNodes(block22), flags | IN_CELL),
-    AS_INLINES,
-    AFTER_MARK
-  )).join(" ");
+  const block22 = cell2.children[0];
+  if (block22 === void 0) return "";
+  const children2 = childNodes(block22);
+  escapeBacktickKind(w, children2);
+  const inCell = flags | IN_CELL;
+  const content = planLeaf(w, children2, inCell, writeInlines(w, children2, inCell), AS_INLINES, AFTER_MARK);
   return content === "^" || content === "<" ? `\\${content}` : content;
 }
 function cellMarks(w, cell2) {
@@ -33861,14 +34058,14 @@ function writtenCell(w, row, cell2, flags, head, bare) {
   const spanned = cell2.span;
   const span23 = spanned === void 0 ? void 0 : SPAN_MARKS.get(spanned);
   if (span23 !== void 0) return { prefix: head ? "=" : "", parts: [span23], places: [] };
-  const parts = cellContent(w, cell2, flags).split("\n");
-  const recorded = fragmentPlaces(w, row, cell2, parts.length - 1);
+  const parts2 = cellContent(w, cell2, flags).split("\n");
+  const recorded = fragmentPlaces(w, row, cell2, parts2.length - 1);
   if (recorded !== null) {
-    if (parts.length > 1 && (parts[0] === "^" || parts[0] === "<")) parts[0] = `\\${parts[0]}`;
-    return { prefix: cellPrefix(w, cell2, bare), parts, places: recorded };
+    if (parts2.length > 1 && (parts2[0] === "^" || parts2[0] === "<")) parts2[0] = `\\${parts2[0]}`;
+    return { prefix: cellPrefix(w, cell2, bare), parts: parts2, places: recorded };
   }
   const wraps = w.facts?.get(cell2)?.wraps?.length ?? 0;
-  const joined3 = (wraps === parts.length - 1 && parts[0] === "" ? parts.slice(1) : parts).join(" ");
+  const joined3 = (wraps === parts2.length - 1 && parts2[0] === "" ? parts2.slice(1) : parts2).join(" ");
   return { prefix: cellPrefix(w, cell2, bare), parts: [joined3], places: [] };
 }
 function splitsOtherwise(lines2) {
@@ -34047,7 +34244,7 @@ function delimitedTable(w, table32, prefix, format2) {
   else emit(w, prefix, block22);
   const body2 = delimitedBody(table32, separator);
   const lines2 = body2.join("\n").split("\n");
-  const run3 = "`".repeat(Math.max(MIN_RUN, longestBareRun(lines2, 96) + 1));
+  const run3 = "`".repeat(Math.max(MIN_RUN2, longestBareRun(lines2, 96) + 1));
   emit(w, prefix, run3 + format2);
   if (body2.length > 0) for (const line2 of lines2) emit(w, prefix, line2);
   emit(w, prefix, run3);
@@ -34065,7 +34262,7 @@ function tableAttribute(w, table32) {
   }
   return braceBlock(table32, tableKeys(null, table32, [["table", ""]], headerRows(w, table32), bodyPlan(table32, false)));
 }
-var MIN_RUN2 = 3;
+var MIN_RUN3 = 3;
 var MAX_HEADING_LEVEL2 = 6;
 var LIST_BOUNDARY_BLANKS2 = 3;
 var NONE7 = [];
@@ -34085,19 +34282,23 @@ function hasColonRun(w, node) {
   if (type === "block_quote") return isFenced(w, node);
   return type === "div" || type === "admonition" || type === "directive" || type === "figure_group" || type === "line_block";
 }
+function extensionRun(node) {
+  const spelling2 = node.source?.form === "div" ? sourceSpelling(node.source) : null;
+  return spelling2 === null ? 0 : /^:*/.exec(spelling2)[0].length;
+}
 function runsBelow(w, node) {
   const known = w.colonRuns.get(node);
   if (known !== void 0) return known;
   let longest = 0;
   for (const child of childNodes(node)) {
-    longest = Math.max(longest, hasColonRun(w, child) ? runsBelow(w, child) + 1 : runsBelow(w, child));
+    longest = Math.max(longest, child.type === "block_extension" ? extensionRun(child) : hasColonRun(w, child) ? runsBelow(w, child) + 1 : runsBelow(w, child));
   }
-  if (longest > 0 && longest < MIN_RUN2) longest = MIN_RUN2;
+  if (longest > 0 && longest < MIN_RUN3) longest = MIN_RUN3;
   w.colonRuns.set(node, longest);
   return longest;
 }
 function colonRun(w, node) {
-  return ":".repeat(Math.max(MIN_RUN2, runsBelow(w, node) + 1));
+  return ":".repeat(Math.max(MIN_RUN3, runsBelow(w, node) + 1));
 }
 function isLeftOpen(w, node) {
   return (w.forms.get(node) ?? 0) > 0;
@@ -34163,7 +34364,7 @@ function bodyPrefix(w, prefix, lines2) {
 function codeBlock(w, node, prefix) {
   attributeLine2(w, node, prefix);
   const lines2 = valueLines(w, node);
-  const run3 = "`".repeat(Math.max(MIN_RUN2, longestBareRun(lines2, 96) + 1));
+  const run3 = "`".repeat(Math.max(MIN_RUN3, longestBareRun(lines2, 96) + 1));
   let info = fenceInfo(w, node);
   if (node.type === "code_block") {
     const title = spellableInfo(w, node, "title", codeTitle(w, node));
@@ -34183,7 +34384,7 @@ function comment(w, node, prefix) {
     return;
   }
   const lines2 = value2 === "" ? [] : value2.split("\n");
-  const run3 = "%".repeat(Math.max(MIN_RUN2, longestBareRun(lines2, 37) + 1));
+  const run3 = "%".repeat(Math.max(MIN_RUN3, longestBareRun(lines2, 37) + 1));
   const inner = bodyPrefix(w, prefix, lines2);
   emit(w, prefix, run3);
   for (const line2 of lines2) emit(w, inner, line2);
@@ -34218,7 +34419,7 @@ function indentTypedOpener(w, node, first, attributed) {
   if (!isTypedFrontmatterOpener(line2, 0, line2.length)) return;
   const before2 = w.topBlocks.get(node);
   const keep2 = attributed || !INDENT_TAKERS.has(before2?.type ?? "") || keptByDeparture(w, node);
-  if (!keep2 && first > 0 && w.lines[first - 1] !== "" && !takesLazyLine(w, before2)) return;
+  if (!keep2 && first > 0 && w.lines[first - 1] !== "" && !leavesNoDirectLine(w, before2)) return;
   w.lines[first] = ` ${line2}`;
   if (!keep2) lose(w, node, null);
 }
@@ -34227,11 +34428,11 @@ function keptByDeparture(w, node) {
   return departure !== null && departure !== REFUSED;
 }
 function followsContainerDirectly(w, before2, node) {
-  return opensTypedBelow(w, before2, node) && !takesLazyLine(w, before2);
+  return opensTypedBelow(w, before2, node) && !leavesNoDirectLine(w, before2);
 }
 function indentsContainer(w, before2, node) {
   if (before2.type !== "list" && before2.type !== "definition_list") return false;
-  return node !== void 0 && opensTypedBelow(w, before2, node) && takesLazyLine(w, before2);
+  return node !== void 0 && opensTypedBelow(w, before2, node) && leavesNoDirectLine(w, before2);
 }
 var REFUSED = { first: -1, last: -1, columnZero: -1 };
 var ATTRIBUTE_LINE_FIRST = true;
@@ -34335,6 +34536,23 @@ var LAZY_ENDS = /* @__PURE__ */ new Set([
   "definition_list",
   "definition_description"
 ]);
+function leavesNoDirectLine(w, node) {
+  return takesLazyLine(w, node) || blankAmongEndComments(w, node);
+}
+function blankAmongEndComments(w, node) {
+  let at = node;
+  while (LAZY_ENDS.has(at.type) && !hasColonRun(w, at)) {
+    const children2 = childNodes(at);
+    let last = children2.length - 1;
+    while (last >= 0 && isCommentLine(children2[last])) last--;
+    if (last < 0) return false;
+    for (let next = last + 1; next < children2.length; next++) {
+      if (commentBlankLines(w, children2[next - 1], children2[next]) > 0) return true;
+    }
+    at = children2[last];
+  }
+  return false;
+}
 function takesLazyLine(w, node) {
   let at = node;
   while (LAZY_ENDS.has(at.type) && !hasColonRun(w, at)) {
@@ -34521,7 +34739,8 @@ function linkDefinition(w, node, prefix) {
   if (href === "") lose(w, node, "href");
   const authored = node.tooltip;
   const title = authored === void 0 ? "" : ` ${quoted2(authored)}`;
-  emit(w, prefix, `[${node.key}]:${href === "" && title === "" ? "" : " "}${href}${title}`);
+  const label = `${node.key.startsWith("^") ? " " : ""}${labelText(node.key)}`;
+  emit(w, prefix, `[${label}]:${href === "" && title === "" ? "" : " "}${href}${title}`);
 }
 function body(w, node, prefix, flags, mark32, width, tight) {
   const behind = leadIndent(w, prefix);
@@ -34534,7 +34753,7 @@ function body(w, node, prefix, flags, mark32, width, tight) {
 function footnote(w, node, prefix, flags) {
   attributeLine2(w, node, prefix);
   loseBlankKey(w, node);
-  const mark32 = `[^${node.key}]: `;
+  const mark32 = `[^${labelText(node.key)}]: `;
   const width = node.children[0]?.type === "definition_list" ? mark32.length : 2;
   body(w, node, prefix, flags, mark32, width, false);
 }
@@ -34639,18 +34858,15 @@ function caption2(w, node, prefix, flags) {
     return;
   }
   if (node.short !== void 0) lose(w, node, "short");
-  const blocks3 = node.children;
-  if (blocks3.length !== 1) lose(w, node, null);
-  const parts = [];
-  for (const block22 of blocks3) {
-    if (holdsMarkBeforeNumber(childNodes(block22))) unplanned(w, "caption number");
-    escapeBacktickKind(w, childNodes(block22));
-    const part = planLeaf(w, childNodes(block22), flags, writeContent(w, childNodes(block22), flags), AS_CONTENT, AFTER_MARK);
-    if (block22.type !== "paragraph") w.captionParts.set(block22, { part, sole: blocks3.length === 1 });
-    parts.push(part);
-  }
+  const block22 = node.children[0];
+  const children2 = childNodes(block22);
+  if (holdsMarkBeforeNumber(children2)) unplanned(w, "caption number");
+  escapeBacktickKind(w, children2);
+  const content = planLeaf(w, children2, flags, writeContent(w, children2, flags), AS_CONTENT, AFTER_MARK);
+  const part = w.captionParts.get(block22);
+  if (part !== void 0) part.part = content;
   w.lead = `${w.lead ?? prefix}^ `;
-  emitLines(w, prefix, "  ", parts.join(" "));
+  emitLines(w, prefix, "  ", content);
 }
 function holdsMarkBeforeNumber(nodes) {
   for (const node of nodes) {
@@ -34731,31 +34947,17 @@ function childrenOnly2(w, node, prefix, flags) {
   const fallback = "fallback" in node ? node.fallback : void 0;
   writeBlocks(w, fallback ?? childNodes(node), prefix, flags, false);
 }
-function sourceLines(body2) {
-  const lines2 = body2.split("\n");
-  if (lines2.at(-1) === "") lines2.pop();
-  return lines2;
-}
 function extensionSpelling(node) {
-  const source = node.source;
-  if (source === void 0 || source.form === "inline") return null;
-  if (!isClaimableName(source.form, source.name, source.title !== void 0 || source.groupLabel !== void 0)) return null;
-  if (source.form === "leaf") return `::${source.name}[${source.body}]${braceBlock(node)}
+  const spelling2 = node.source === void 0 ? null : sourceSpelling(node.source);
+  return spelling2 === null || node.source?.form !== "leaf" ? spelling2 : `${spelling2.trimEnd()}${braceBlock(node)}
 `;
-  const lines2 = sourceLines(source.body);
-  const mark32 = source.form === "div" ? ":" : "`";
-  const run3 = mark32.repeat(Math.max(MIN_RUN2, longestBareRun(lines2, mark32.charCodeAt(0)) + 1));
-  const title = source.title === void 0 ? "" : ` ${quoted2(source.title)}`;
-  const label = source.groupLabel === void 0 ? "" : ` [${source.groupLabel}]`;
-  const opener = source.form === "div" ? `${run3} ${source.name}${title}${label}` : `${run3}${source.name}${title}${label}`;
-  return [opener, ...lines2, run3].join("\n") + "\n";
 }
 function blockExtension(w, node, prefix, flags) {
   const spelling2 = extensionSpelling(node);
   if (spelling2 !== null) {
     let source = w.extensionSources.get(node);
     if (source === void 0) {
-      source = { canonical: canonicalExtensionBody(node, w.linkKeys) };
+      source = { canonical: canonicalExtensionBody(node, w) };
       w.extensionSources.set(node, source);
     }
     if (source.canonical && (source.readsBack ??= sourceFormReadsBack(w, node, spelling2))) {
@@ -34774,9 +34976,9 @@ function sourceFormReadsBack(w, node, spelling2) {
     const attrs = node.source?.form === "leaf" ? "" : braceBlock(node);
     const probe = attrs === "" ? spelling2 : `${attrs}
 ${spelling2}`;
-    const parsed = parseChunk(w, probe, w.extensions.length === 0 ? null : w.linkKeys).children[0];
+    const parsed = parseChunk(w, probe).children[0];
     const expected = (w.lineFeedValues ? withSpelledValues(node) : void 0) ?? node;
-    return w.extensions.length === 0 ? sourceCoreEquivalent(expected, parsed) : parsed !== void 0 && treesEqual(expected, parsed);
+    return w.extensions.length === 0 ? sourceCoreEquivalent(expected, parsed, w) : parsed !== void 0 && treesEqual(expected, parsed);
   } catch {
     return false;
   }
@@ -34891,14 +35093,19 @@ function commentLinesEnd(nodes, at) {
   return next;
 }
 function blankLinesBeforeComment(w, before2, node) {
+  if (isReadIntoContainer(w, before2, node)) loseReadComment(w, node);
+  return commentBlankLines(w, before2, node);
+}
+function isReadIntoContainer(w, before2, node) {
+  if (before2.type === "code_block" && hasCaption(before2) && node.type === "comment" && node.form === "line") return false;
+  if (isRegionMarker(node) && isOpenContainer(w, before2)) return false;
+  if (isCommentLine(node) && isOpenContainer(w, before2)) return lastFence(w, before2) === null;
+  return followsReadComment(w, before2, node);
+}
+function commentBlankLines(w, before2, node) {
   if (before2.type === "code_block" && hasCaption(before2) && node.type === "comment" && node.form === "line") return 0;
   if (isRegionMarker(node) && isOpenContainer(w, before2)) return 1;
-  if (isCommentLine(node) && isOpenContainer(w, before2)) {
-    if (lastFence(w, before2) !== null) return 0;
-    loseReadComment(w, node);
-    return 1;
-  }
-  if (followsReadComment(w, before2, node)) loseReadComment(w, node);
+  if (isCommentLine(node) && isOpenContainer(w, before2)) return lastFence(w, before2) !== null ? 0 : 1;
   return takesLineBelow(w, before2) || (w.forms.get(node) ?? 0) > 0 ? 1 : 0;
 }
 function topPredecessors(w, nodes) {
@@ -34935,17 +35142,17 @@ function followingAttributes(w, node) {
   if (node?.type === "table") return tableAttribute(w, node) || "{footer-rows=0}";
   return node === void 0 ? "" : braceBlock(node);
 }
-var BLOCKS2 = 0;
+var BLOCKS3 = 0;
 var TIGHT_ITEM = 1;
 var ENTRIES = 2;
-function blankLinesBetween(w, before2, list4, node, nested2) {
+function blankLinesBetween(w, before2, list4, node, nested22) {
   if (node.type === "comment") return blankLinesBeforeComment(w, before2, node);
   if (followsContainerDirectly(w, before2, node)) return 0;
   if (list4 !== null && sameListKind(w, list4, node)) return LIST_BOUNDARY_BLANKS2;
   if (list4?.type === "list" && node.type === "list" && list4.marker.kind === "ordered" && node.marker.kind === "ordered" && list4.marker.style !== node.marker.style && list4.marker.delimiter === node.marker.delimiter) {
     return listAttributes(node, listMarkers(w, node).start) !== "" && takesLineBelow(w, list4) ? 1 : 0;
   }
-  return nested2 ? 0 : 1;
+  return nested22 ? 0 : 1;
 }
 function isNestedList(w, before2, node, at) {
   if (at !== 1 || node.type !== "list" || before2.type !== "paragraph") return false;
@@ -34964,8 +35171,8 @@ function beforeSibling(w, nodes, at, before2, list4, prefix, layout, following) 
   const node = nodes[at];
   const attributes2 = isCommentLine(node) && before2 !== null && isOpenContainer(w, before2) && w.prewrittenAttributes !== following ? followingAttributes(w, following) : "";
   if (before2 !== null) {
-    const nested2 = layout === ENTRIES || layout === TIGHT_ITEM && isNestedList(w, before2, node, at);
-    const blanks = attributes2 !== "" ? 1 : w.prewrittenAttributes === node ? 0 : blankLinesBetween(w, before2, list4, node, nested2);
+    const nested22 = layout === ENTRIES || layout === TIGHT_ITEM && isNestedList(w, before2, node, at);
+    const blanks = attributes2 !== "" ? 1 : w.prewrittenAttributes === node ? 0 : blankLinesBetween(w, before2, list4, node, nested22);
     for (let blank = blanks; blank > 0; blank--) emit(w, prefix, "");
   }
   if (attributes2 !== "" && following !== void 0) {
@@ -35010,7 +35217,7 @@ function writeSiblings(w, nodes, prefix, flags, layout) {
   }
 }
 function writeBlocks(w, nodes, prefix, flags, tight) {
-  writeSiblings(w, nodes, prefix, flags, tight ? TIGHT_ITEM : BLOCKS2);
+  writeSiblings(w, nodes, prefix, flags, tight ? TIGHT_ITEM : BLOCKS3);
 }
 var INLINE_ONLY = new Set(INLINE_PARENTS);
 function hasCounts(table32) {
@@ -35126,6 +35333,164 @@ function addSpanMarks(document) {
   return { covering, unspelled, restore: () => {
     for (const [row, cells2] of undo) row.children = cells2;
   } };
+}
+var INLINE_ONLY2 = new Set(INLINE_PARENTS);
+var NEEDS_CONTENT = /* @__PURE__ */ new Set([
+  "emphasis",
+  "strong",
+  "underline",
+  "strike",
+  "highlight",
+  "superscript",
+  "subscript",
+  "insert",
+  "delete"
+]);
+function made(run3, node, origin) {
+  run3.origins.set(node, origin);
+  return node;
+}
+function oneLine(value2) {
+  return value2.replace(/[ \t\r\n]+/gu, " ").replace(/^ | $/gu, "");
+}
+function endsLine(node) {
+  return isBreak(node) || node.type === "comment" && node.form !== "braced";
+}
+function join(run3, parts2) {
+  const out = [];
+  for (const part of parts2) {
+    if (part.every((node) => node.type === "text" && node.value === "")) continue;
+    const last = out.at(-1);
+    if (last !== void 0 && !isBreak(last)) {
+      out.push(endsLine(last) ? made(run3, { type: "soft_break" }, null) : { type: "text", value: " " });
+    }
+    for (const node of part) out.push(node);
+  }
+  return out;
+}
+function verbatim(run3, node) {
+  if (node.type === "code_block") return [{ type: "text", value: oneLine(node.value) }];
+  if (node.type === "raw_block") return [made(run3, { type: "raw_inline", format: node.format, value: oneLine(node.value) }, node)];
+  return [];
+}
+function parts(run3, node) {
+  const out = [];
+  if ("groupLabel" in node && node.groupLabel !== void 0) out.push([{ type: "text", value: node.groupLabel }]);
+  if ("title" in node && node.title !== void 0) out.push(node.title);
+  const caption3 = "caption" in node ? node.caption : void 0;
+  if (caption3 !== void 0 && node.type === "table") out.push(nested(run3, caption3));
+  if (INLINE_ONLY2.has(node.type)) out.push(childNodes(node));
+  else out.push(verbatim(run3, node), join(run3, blocksOf(node).map((child) => nested(run3, child))));
+  if (caption3 !== void 0 && node.type !== "table") out.push(nested(run3, caption3));
+  return out;
+}
+function blocksOf(node) {
+  return node.type === "block_extension" ? node.fallback : childNodes(node);
+}
+function nested(run3, node) {
+  if (isInlineNode(node) && (node.type !== "comment" || node.form === "braced")) return [node];
+  run3.lost.push([node, null]);
+  return node.type === "comment" ? [] : join(run3, parts(run3, node));
+}
+function isBlank6(node) {
+  if (node.type === "text") return node.attrs === void 0 && /^[ \t\r\n]*$/u.test(node.value);
+  if (node.type === "soft_break") return node.attrs === void 0;
+  if (node.type === "small_caps") return node.children.every(isBlank6);
+  return NEEDS_CONTENT.has(node.type) && childNodes(node).length === 0 && braceBlock(node) === "";
+}
+function isSpelled(slot) {
+  if (slot.children.length !== 1) return slot.children.length === 0;
+  const block22 = slot.children[0];
+  if (slot.type === "table_cell") return block22.type === "cell_paragraph";
+  return block22.type === "paragraph" && block22.caption === void 0 && !block22.children.every(isBlank6);
+}
+function flatten3(run3, slot) {
+  const blocks3 = slot.children;
+  const sole = blocks3.length === 1;
+  if (slot.type === "table_cell" || !sole) run3.lost.push([slot, null]);
+  if (slot.type === "caption") {
+    for (const block22 of blocks3) {
+      if (block22.type !== "paragraph") run3.lost.push([block22, null]);
+      else if (sole && block22.role !== void 0) run3.lost.push([block22, "role"]);
+    }
+  }
+  return join(run3, blocks3.map((block22) => join(run3, parts(run3, block22))));
+}
+function lineEndValue(run3, node, text) {
+  if (!isBreak(node)) run3.lost.push([node, null]);
+  else if (node.attrs !== void 0) run3.lost.push([node, "attrs"]);
+  return text?.value.endsWith(" ") === true ? "" : " ";
+}
+function asParsed(run3, nodes, inCell) {
+  const out = [];
+  let text = null;
+  for (const node of nodes) {
+    const plain2 = node.type === "text" && node.attrs === void 0 ? node.value : null;
+    const value2 = inCell && endsLine(node) ? lineEndValue(run3, node, text) : plain2;
+    if (value2 !== null && text !== null) text.value += value2;
+    else if (value2 !== null) out.push(text = made(run3, { type: "text", value: value2 }, null));
+    else {
+      text = null;
+      out.push(isInlineParent(node) ? made(run3, { ...node, children: asParsed(run3, node.children, inCell) }, node) : node);
+    }
+  }
+  return out;
+}
+function trimEdges(run3, content) {
+  const first = content[0];
+  if (first?.type === "text" && run3.origins.has(first)) first.value = first.value.replace(/^[ \t]+/u, "");
+  const last = content.at(-1);
+  if (last?.type === "text" && run3.origins.has(last)) last.value = last.value.replace(/[ \t]+$/u, "");
+  return content.filter((node) => node.type !== "text" || node.value !== "");
+}
+function captionContent(run3, content) {
+  if (!content.every(isBlank6)) return content;
+  for (const node of content) {
+    if (node.type !== "text" && node.type !== "soft_break") run3.lost.push([run3.origins.get(node) ?? node, null]);
+  }
+  return [];
+}
+function replaceBlocks(w, run3, slot) {
+  const inline3 = trimEdges(run3, asParsed(run3, flatten3(run3, slot), slot.type === "table_cell"));
+  const content = slot.type === "caption" ? captionContent(run3, inline3) : inline3;
+  const { children: children2 } = slot;
+  run3.undo.push(() => {
+    slot.children = children2;
+  });
+  if (content.length === 0) slot.children = [];
+  else if (slot.type === "table_cell") slot.children = [made(run3, { type: "cell_paragraph", children: content }, slot)];
+  else {
+    const paragraph4 = made(run3, { type: "paragraph", children: content }, children2[0]);
+    slot.children = [paragraph4];
+    if (children2.length === 1 && children2[0].type !== "paragraph") w.captionParts.set(paragraph4, { block: children2[0], part: "" });
+  }
+}
+function flattenSlots(w, document) {
+  const run3 = { origins: /* @__PURE__ */ new Map(), lost: [], undo: [] };
+  const stack = [document];
+  const push62 = (nodes) => {
+    for (const node of nodes) {
+      if (node.type === "caption" || node.type === "table_cell") {
+        if (!isSpelled(node)) replaceBlocks(w, run3, node);
+      } else if (!INLINE_ONLY2.has(node.type) || node.type === "paragraph" && node.caption !== void 0) stack.push(node);
+    }
+  };
+  for (let node = stack.pop(); node !== void 0; node = stack.pop()) {
+    if (node.type === "paragraph") push62([node.caption]);
+    else forEachSlot(node, push62);
+  }
+  if (run3.undo.length === 0) return null;
+  return () => {
+    for (const put of run3.undo) put();
+    relocateLosses(w, run3.origins);
+    for (const [node, field] of run3.lost) lose(w, node, field);
+  };
+}
+function relocateLosses(w, origins) {
+  const { losses } = w;
+  const nodes = losses.nodes.map((node) => node === null ? null : origins.get(node) ?? (origins.has(node) ? void 0 : node));
+  losses.entries = losses.entries.filter((_, at) => nodes[at] !== void 0);
+  losses.nodes = nodes.filter((node) => node !== void 0);
 }
 var LINE_HOLDERS = /* @__PURE__ */ new Set([
   "paragraph",
@@ -35261,84 +35626,6 @@ function trimLineEnds2(document, delimited2) {
     restore2(run3);
     restoreLists(run3.coalesced);
   };
-}
-var WORD = /[\p{L}\p{N}]/u;
-var BLANK = /[\p{Zs}\t\n\r]/u;
-var EDGE = /[\p{Zs}\t\n\r\f\v]/u;
-function isWord(ch) {
-  if (ch === void 0) return false;
-  const code3 = ch.charCodeAt(0);
-  if (code3 < 128) return code3 >= 48 && code3 <= 57 || (code3 | 32) >= 97 && (code3 | 32) <= 122;
-  return WORD.test(ch);
-}
-function isBlankAt(text, at) {
-  const code3 = text.charCodeAt(at);
-  if (code3 < 128) return code3 === 32 || code3 === 9 || code3 === 10 || code3 === 13;
-  return BLANK.test(text[at]);
-}
-function isEdgeSpaceAt(text, at) {
-  const code3 = text.charCodeAt(at);
-  if (code3 < 128) return code3 === 32 || code3 >= 9 && code3 <= 13;
-  return EDGE.test(text[at]);
-}
-function escaped2(text, at) {
-  let slashes = 0;
-  while (text[at - 1 - slashes] === "\\") slashes++;
-  return slashes % 2 === 1;
-}
-var JOINED = /^[\p{M}\u200D\uFE00-\uFE0F\u{E0100}-\u{E01EF}]/u;
-function joined2(text, mark32, bare, at) {
-  if (!bare || !(text.charCodeAt(at + mark32.length) >= 768)) return false;
-  return JOINED.test(text.slice(at + mark32.length, at + mark32.length + 2));
-}
-function canOpen2(text, mark32, bare, at) {
-  if (!bare) return true;
-  const after = at + mark32.length;
-  return !joined2(text, mark32, bare, at) && !escaped2(text, at) && text[at - 1] !== mark32[0] && after < text.length && !isEdgeSpaceAt(text, after) && text[after] !== mark32[0] && (mark32.length === 2 || !isWord(text[at - 1]));
-}
-function nextCloser(text, mark32, bare, from) {
-  let end = text.indexOf(mark32, from);
-  while (end >= 0 && (end > 0 && isBlankAt(text, end - 1) || escaped2(text, end) || joined2(text, mark32, bare, end))) {
-    end = text.indexOf(mark32, end + mark32.length);
-  }
-  return end;
-}
-function validDjotPair(text, mark32, start, end) {
-  return text[start - 1] !== "{" && text[end + mark32.length] !== "}" && text[start - 1] !== mark32 && text[start + 1] !== mark32;
-}
-function hasStar(text, from, to) {
-  const at = text.indexOf("*", from);
-  return at >= 0 && at < to;
-}
-function validPair(text, mark32, id, start, end) {
-  const first = start + mark32.length;
-  if (escaped2(text, start) || first >= end || isEdgeSpaceAt(text, first) || isEdgeSpaceAt(text, end - 1)) return false;
-  if (text[first] === mark32[0] || text[end - 1] === mark32[0]) return false;
-  if (mark32 === "**" && hasStar(text, first, end)) return false;
-  if (id === "djot-subscript-tilde" || id === "djot-superscript-caret") return validDjotPair(text, mark32, start, end);
-  if (id === "markdown-strong-double-star" || id === "markdown-strikethrough-double-tilde") return true;
-  return !isWord(text[start - 1]) && !isWord(text[end + mark32.length]);
-}
-var pairEnd = 0;
-function nextPair(text, mark32, id, from) {
-  const bare = id.startsWith("deprecated-bare-");
-  let at = from;
-  while (at < text.length) {
-    const start = text.indexOf(mark32, at);
-    if (start < 0) return -1;
-    if (!canOpen2(text, mark32, bare, start)) {
-      at = start + mark32.length;
-      continue;
-    }
-    const end = nextCloser(text, mark32, bare, start + mark32.length + 1);
-    if (end < 0) return -1;
-    at = end + mark32.length;
-    if (validPair(text, mark32, id, start, end)) {
-      pairEnd = at;
-      return start;
-    }
-  }
-  return -1;
 }
 var PAIR_RULES = [
   ["_", "deprecated-bare-underline"],
@@ -35568,6 +35855,8 @@ function pairEscapes(group, escapes) {
   const stack = [...group];
   for (let node = stack.pop(); node !== void 0; node = stack.pop()) {
     if (PARENTS.has(node.type) && "children" in node) testChildren(node.children, escapes, found2);
+    const title = inlineTitleOf(node);
+    if (title !== void 0) testChildren(title, escapes, found2);
     forEachSlot(node, (nodes) => {
       for (const child of nodes) stack.push(child);
     });
@@ -36160,10 +36449,12 @@ function readLayout(w, facts, document, entries22) {
     if (entry.wraps !== void 0 && entry.wraps.length > 0) readWraps(w, facts, document, node, entry);
   }
 }
-function readAbbreviations(w, document) {
+function readAbbreviations(document) {
+  const terms = /* @__PURE__ */ new Map();
   for (const child of document.children) {
-    if (child.type === "abbreviation_def" && !w.abbreviations.has(child.key)) w.abbreviations.set(child.key, child.expansion);
+    if (child.type === "abbreviation_def" && !terms.has(child.key)) terms.set(child.key, child.expansion);
   }
+  return terms;
 }
 function addEscapes2(w, added) {
   const byNode = /* @__PURE__ */ new Map();
@@ -36834,14 +37125,14 @@ function scanRewrites(tree) {
   for (let value2 = pending.pop(); value2 !== void 0; value2 = pending.pop()) {
     if (!Array.isArray(value2)) {
       const record2 = value2;
-      if (record2["type"] === "inline_extension" || isRecord(record2["data"])) return true;
+      if (record2["type"] === "inline_extension" || record2["type"] === "block_extension" || isRecord(record2["data"])) return true;
     }
     for (const item of Object.values(value2)) if (typeof item === "object" && item !== null) pending.push(item);
   }
   return false;
 }
 function writerEqual(w, expected, actual) {
-  if (treesEqual(expected, actual) || sourceCoreEquivalent(expected, actual)) return true;
+  if (treesEqual(expected, actual) || sourceCoreEquivalent(expected, actual, w)) return true;
   const bare = withoutAtomAttributes(expected);
   if (bare !== expected) return writerEqual(w, bare, actual);
   const spelled2 = w.lineFeedValues ? withSpelledValues(expected) : void 0;
@@ -36849,7 +37140,7 @@ function writerEqual(w, expected, actual) {
   if (!holdsRewrites(expected)) return false;
   const plain2 = withoutStandardData(expected);
   if (treesEqual(plain2, actual)) return true;
-  const cores = withCoreInlines(plain2);
+  const cores = withCoreSources(plain2, w);
   return cores !== void 0 && treesEqual(cores, actual);
 }
 var ATOM_ATTRIBUTE_FIELDS = ["attrs", "lang", "dir"];
@@ -37361,10 +37652,10 @@ function paragraphTree(w, paragraphs, paragraph4) {
   let tree = paragraphs.tree.get(paragraph4);
   if (tree !== void 0) return tree;
   const held = paragraphs.held.get(paragraph4);
-  const verbatim = held.filter((node) => !w.treeReferences.has(node));
-  for (const node of verbatim) w.treeReferences.add(node);
+  const verbatim2 = held.filter((node) => !w.treeReferences.has(node));
+  for (const node of verbatim2) w.treeReferences.add(node);
   tree = writeParagraph(w, paragraph4);
-  for (const node of verbatim) w.treeReferences.delete(node);
+  for (const node of verbatim2) w.treeReferences.delete(node);
   paragraphs.tree.set(paragraph4, tree);
   return tree;
 }
@@ -38297,18 +38588,18 @@ function pruneCandidates(w, source, protectedStars) {
   return found2;
 }
 function withoutBackslashes(source, drop) {
-  const parts = [];
+  const parts2 = [];
   const bytes = [];
   let from = 0;
   let byte = 0;
   for (const at of drop) {
-    parts.push(source.slice(from, at));
+    parts2.push(source.slice(from, at));
     byte += utf8Length(source.slice(from, at));
     bytes.push(byte);
     from = at + 1;
   }
-  parts.push(source.slice(from));
-  return { text: parts.join(""), bytes };
+  parts2.push(source.slice(from));
+  return { text: parts2.join(""), bytes };
 }
 function firstAtLeast(values, least) {
   let low = 0;
@@ -38617,6 +38908,14 @@ function writeTrimmed(w, run3, document, original) {
   rewritesKnown = /* @__PURE__ */ new WeakMap();
   const restore3 = trimLineEnds2(document, (table32) => tableFormat(w, table32) !== "pipe");
   try {
+    return writeFlattened(w, run3, document, original);
+  } finally {
+    restore3?.();
+  }
+}
+function writeFlattened(w, run3, document, original) {
+  const restore3 = flattenSlots(w, document);
+  try {
     return writeWithSpanMarks(w, run3, document, original);
   } finally {
     restore3?.();
@@ -38900,8 +39199,8 @@ function captionParagraphReadsBack(w, paragraph4, part) {
 function survivingCaptionParagraphs(w) {
   const lost = new Set(w.losses.nodes.flatMap((node, at) => node !== null && w.losses.entries[at]?.code === "structure-unspellable" ? [node] : []));
   const surviving = /* @__PURE__ */ new Set();
-  for (const [block22, { part, sole }] of w.captionParts) {
-    if (!sole || part.trim() === "" || !lost.has(block22)) continue;
+  for (const { block: block22, part } of w.captionParts.values()) {
+    if (part.trim() === "" || !lost.has(block22)) continue;
     const paragraph4 = soleCaptionParagraph(block22);
     if (paragraph4 !== null && lost.has(paragraph4) && captionParagraphReadsBack(w, paragraph4, part)) surviving.add(paragraph4);
   }
@@ -38909,7 +39208,6 @@ function survivingCaptionParagraphs(w) {
 }
 function suppressSurvivingCaptionParagraphs(w) {
   if (w.captionParts.size === 0) return;
-  for (const block22 of w.captionParts.keys()) if (!w.lost.has(block22)) lose(w, block22, null);
   const surviving = survivingCaptionParagraphs(w);
   if (surviving.size === 0) return;
   const entries22 = [];
@@ -38948,11 +39246,11 @@ function locatedLosses(document, w, order) {
   rootMetadataLosses(document, diagnostics);
   return diagnostics;
 }
-function prepareDocumentWriter(w, document, layout) {
-  w.linkKeys = new Set(document.children.filter((node) => node.type === "link_reference_definition").map((node) => node.key));
+function prepareDocumentWriter(w, document, layout, linkKeys, abbreviations) {
+  w.linkKeys = linkKeys ?? new Set(document.children.filter((node) => node.type === "link_reference_definition").map((node) => node.key));
   w.lineFeedValues = holdsLineFeedValue(document);
   if (layout !== void 0 && w.facts !== null) readLayout(w, w.facts, document, layout.nodes);
-  readAbbreviations(w, document);
+  w.abbreviations = abbreviations ?? readAbbreviations(document);
   const lead = document.children[0];
   w.leadingFrontmatter = lead?.type === "frontmatter" && lead.attrs === void 0 ? lead : null;
   w.topBlocks = topPredecessors(w, document.children);
@@ -39134,7 +39432,7 @@ function sourceImage(w, fields) {
   }
   return image23;
 }
-function writeTreeWithStats(document, options, path4 = "plan", check = options?.check !== false, linkKeys, original = layoutSource(options?.layout), verifiedSourceBytes, budget) {
+function writeTreeWithStats(document, options, path4 = "plan", check = options?.check !== false, linkKeys, original = layoutSource(options?.layout), verifiedSourceBytes, budget, abbreviations) {
   const stats = { planned: 0, repaired: 0, differences: [], reasons: /* @__PURE__ */ new Map(), samples: /* @__PURE__ */ new Map(), parses: 0, work: [] };
   const run3 = { path: path4, check, stats };
   const layout = options?.layout;
@@ -39144,8 +39442,7 @@ function writeTreeWithStats(document, options, path4 = "plan", check = options?.
   const authored = layout === void 0 ? original : layoutSource(layout);
   if (authored !== null) w.authored = new TextEncoder().encode(authored);
   document = withSourceAlts(w, document);
-  prepareDocumentWriter(w, document, layout);
-  if (linkKeys !== void 0) w.linkKeys = linkKeys;
+  prepareDocumentWriter(w, document, layout, linkKeys, abbreviations);
   w.work.source = original?.length ?? 0;
   const source = writeTrimmed(w, run3, document, original);
   referenceHrefLosses(w, document, source, linkKeys);
@@ -39168,9 +39465,19 @@ function writeWithDiagnostics(document, options) {
   validateTree(document, void 0, void 0, options?.extensions);
   return writeTree(document, options);
 }
-function writeWithLinkKeys(document, linkKeys) {
+function writeWithLinkKeys(document, linkKeys, abbreviations) {
   validateTree(document);
-  const result = writeTreeWithStats(document, void 0, "plan", true, linkKeys).output;
+  const result = writeTreeWithStats(
+    document,
+    void 0,
+    "plan",
+    true,
+    linkKeys,
+    void 0,
+    void 0,
+    void 0,
+    abbreviations
+  ).output;
   if (writerHasLoss(result.diagnostics)) throw new CarveWriteError(result.diagnostics);
   return result.source;
 }
@@ -39204,9 +39511,9 @@ var NO_PARTS = {};
 function isPlain2(r, node) {
   return !carriesAttributes(r, node) && !r.settings.sourceLines;
 }
-function tag(r, node, parts = NO_PARTS) {
-  if (parts === NO_PARTS && !r.settings.sourceLines && (node === null || !carriesAttributes(r, node))) return "";
-  return attributes(r, node, { ...parts, block: true });
+function tag(r, node, parts2 = NO_PARTS) {
+  if (parts2 === NO_PARTS && !r.settings.sourceLines && (node === null || !carriesAttributes(r, node))) return "";
+  return attributes(r, node, { ...parts2, block: true });
 }
 function onlyComments(nodes) {
   let first = -1;
@@ -39271,7 +39578,7 @@ function isTextParagraph(node) {
 function writeBlock2(r, type, node, level) {
   const start = r.longDescriptions.length;
   if (isCaptionedBlock2(node)) captioned(r, node, level, NO_CLASSES);
-  else BLOCKS3[type]?.(r, node, level);
+  else BLOCKS4[type]?.(r, node, level);
   const descriptions = r.longDescriptions.splice(start);
   for (const blocks3 of descriptions) writeBlocks2(r, blocks3, level);
 }
@@ -39329,8 +39636,8 @@ function headingHtml(r, node, inSection) {
   const element22 = level <= MAX_HEADING_ELEMENT ? [] : [["role", "heading"], ["aria-level", String(level)]];
   const carriers = inSection ? [] : idCarriers(r, node);
   const structural = source === void 0 ? [...element22, ...carriers] : [...carriers, ["data-carve-source-level", String(source)], ...element22];
-  const parts = { structural, id: inSection ? null : headingId2(node) ?? null, alignStyle: true };
-  return `<${name}${tag(r, node, parts)}>${inlineHtml(r, node.children)}</${name}>`;
+  const parts2 = { structural, id: inSection ? null : headingId2(node) ?? null, alignStyle: true };
+  return `<${name}${tag(r, node, parts2)}>${inlineHtml(r, node.children)}</${name}>`;
 }
 function quote3(r, node, level) {
   const visible = visibleBlocks(r, node.children).filter((child) => child.type !== "raw_block" || child.format === "html");
@@ -39635,7 +39942,7 @@ function blockExtension2(r, node, level) {
 function isBlockNode(node) {
   return NODE_TABLE.BLOCKS.includes(node.type);
 }
-function isInlineNode(node) {
+function isInlineNode2(node) {
   return NODE_TABLE.INLINES.includes(node.type);
 }
 function rendererHost(r, blockDepth) {
@@ -39664,12 +39971,12 @@ function rendererHost(r, blockDepth) {
       const bidi = r.bidi;
       r.bidi = true;
       try {
-        return inlineHtml(r, nodes.filter(isInlineNode));
+        return inlineHtml(r, nodes.filter(isInlineNode2));
       } finally {
         r.bidi = bidi;
       }
     },
-    plainText: (nodes) => plainText(nodes.filter(isInlineNode)),
+    plainText: (nodes) => plainText(nodes.filter(isInlineNode2)),
     escapeText,
     escapeAttribute,
     attributes: (node, options) => attributes(r, node, options ?? {}),
@@ -39830,7 +40137,7 @@ function table2(r, node, level) {
 function leafExtension2(r, node, level) {
   line(r, level, `<div${tag(r, node, { base: [`ext-${node.name}`] })}>${inlineHtml(r, node.children)}</div>`);
 }
-var BLOCKS3 = {
+var BLOCKS4 = {
   paragraph: paragraph2,
   heading: (r, node, level) => line(r, level, headingHtml(r, node, false)),
   block_quote: quote3,
@@ -39958,8 +40265,8 @@ function writeSnippetTemplate(r, document, run3, level, own) {
   const written = writeTree({ type: "document", astVersion: document.astVersion, children: children2 }, void 0);
   for (const entry of written.diagnostics) loss(r, run3[0] ?? null, entry.code, entry.message);
   const source = written.source.endsWith("\n") ? written.source.slice(0, -1) : written.source;
-  const scope = own !== null && run3.some((node) => !own.has(node)) ? ' data-carve-snippet-scope="include"' : "";
-  line(r, level, `<template data-carve-snippets${scope}>${escapeCarrierText(source)}</template>`);
+  const scope2 = own !== null && run3.some((node) => !own.has(node)) ? ' data-carve-snippet-scope="include"' : "";
+  line(r, level, `<template data-carve-snippets${scope2}>${escapeCarrierText(source)}</template>`);
 }
 function runEnd3(children2, start, own) {
   let end = start;
@@ -41925,7 +42232,7 @@ var VOID_ELEMENTS = /* @__PURE__ */ new Set([
   TAG_NAMES.WBR
 ]);
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-CQU7U2LH.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-GK2BVL2E.js
 var TREATMENTS = new Map([
   ...["acronym", "bdi", "bdo", "big", "button", "cite", "data", "dfn", "font", "label", "output", "q", "samp", "small", "tt", "var"].map((name) => [name, "span"]),
   ...["address", "article", "center", "details", "dialog", "fieldset", "footer", "form", "header", "hgroup", "main", "nav", "search"].map((name) => [name, "div"]),
@@ -42020,7 +42327,7 @@ var SVG_SCOPE = /* @__PURE__ */ new Set([$2.DESC, $2.FOREIGN_OBJECT, $2.TITLE]);
 var SELECT_RULES = /* @__PURE__ */ new Set([$2.SELECT, $2.OPTION, $2.OPTGROUP, $2.HR, $2.INPUT]);
 var HEADINGS = /* @__PURE__ */ new Set([$2.H1, $2.H2, $2.H3, $2.H4, $2.H5, $2.H6]);
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-L7LBX2W2.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-X54466BH.js
 function isPlainObject2(value2) {
   if (typeof value2 !== "object" || value2 === null) return false;
   const prototype = Object.getPrototypeOf(value2);
@@ -42108,7 +42415,7 @@ function checkOptions2(options, kinds) {
   }
 }
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-DVQNEC6N.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-G7U5VWDA.js
 var RESERVED_WRITER_TARGETS = ["markdown", "plain", "ansi"];
 var EXPORT_WRITER = /* @__PURE__ */ Symbol.for("@markup-carve/carve.exportWriter");
 function isExportWriter(writer) {
@@ -42162,7 +42469,7 @@ function createWriterRegistry() {
 }
 var builtIn = createWriterRegistry();
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-VCX7AQAR.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-VYBW6VJD.js
 var INLINE_TYPES = new Set(NODE_TABLE.INLINES);
 var CarveLayoutError = class extends Error {
   path;
@@ -45159,7 +45466,7 @@ function substitutionArrow(node, path4, context) {
     if (range === null) continue;
     const source = raw(child, context);
     for (let at = source.indexOf("~>"); at >= 0; at = source.indexOf("~>", at + 2)) {
-      if (!escaped2(source, at)) return reportNode("deprecated-substitution-arrow", node, path4, context);
+      if (!escaped(source, at)) return reportNode("deprecated-substitution-arrow", node, path4, context);
     }
   }
 }
@@ -45289,37 +45596,37 @@ function commentInLabel(node, path4, context) {
 }
 function hasUnescapedClose(source) {
   for (let at = 0; at < source.length; at++) {
-    if (source[at] === "]" && !escaped2(source, at)) return true;
+    if (source[at] === "]" && !escaped(source, at)) return true;
   }
   return false;
 }
 function labelOpenerBeforeComment(before2) {
   let open = before2.lastIndexOf("[");
-  while (open >= 0 && escaped2(before2, open)) open = before2.lastIndexOf("[", open - 1);
+  while (open >= 0 && escaped(before2, open)) open = before2.lastIndexOf("[", open - 1);
   if (open < 0) return false;
   if (hasUnescapedClose(before2.slice(open + 1))) return false;
   const full = pairClosesBefore(before2, open);
-  const footnote2 = before2[open + 1] === "^" && (before2[open - 1] !== "^" || escaped2(before2, open - 1)) && !insideInlineFootnote(before2, open);
+  const footnote2 = before2[open + 1] === "^" && (before2[open - 1] !== "^" || escaped(before2, open - 1)) && !insideInlineFootnote(before2, open);
   return full || footnote2;
 }
 function insideInlineFootnote(before2, open) {
   const brackets = [];
   for (let at = 0; at < open; at++) {
-    if (escaped2(before2, at)) continue;
-    if (before2[at] === "[") brackets.push(before2[at - 1] === "^" && !escaped2(before2, at - 1));
+    if (escaped(before2, at)) continue;
+    if (before2[at] === "[") brackets.push(before2[at - 1] === "^" && !escaped(before2, at - 1));
     else if (before2[at] === "]") brackets.pop();
   }
   return brackets.includes(true);
 }
 function pairClosesBefore(before2, open) {
-  if (before2[open - 1] !== "]" || escaped2(before2, open - 1)) return false;
+  if (before2[open - 1] !== "]" || escaped(before2, open - 1)) return false;
   const brackets = [];
   for (let at = 0; at < open; at++) {
-    if (escaped2(before2, at)) continue;
+    if (escaped(before2, at)) continue;
     if (before2[at] === "[") brackets.push(at);
     else if (before2[at] === "]") {
       const start = brackets.pop();
-      if (at === open - 1) return start !== void 0 && (before2[start - 1] !== "^" || escaped2(before2, start - 1));
+      if (at === open - 1) return start !== void 0 && (before2[start - 1] !== "^" || escaped(before2, start - 1));
     }
   }
   return false;
@@ -45398,7 +45705,7 @@ function bracedSpanAsText(node, path4, context) {
   if (range !== null) collectOpeners(node, path4, range, scan22, context);
 }
 function collectOpeners(node, path4, range, scan22, context) {
-  const scope = scopeOf(path4, scan22);
+  const scope2 = scopeOf(path4, scan22);
   if (BRACKETS2.has(node.type)) {
     scan22.stack.push(scan22.scopes.length);
     scan22.scopes.push(`${path4}/`);
@@ -45406,30 +45713,30 @@ function collectOpeners(node, path4, range, scan22, context) {
   }
   if ((node.type === "strong" || node.type === "emphasis") && context.source[range[0]] !== "{") scan22.bare.add(path4);
   if (node.type === "text" && scan22.bare.has(path4.slice(0, path4.lastIndexOf("/children/")))) {
-    bracedOpeners(path4, range, scope, scan22, context);
+    bracedOpeners(path4, range, scope2, scan22, context);
   }
-  if (DELIMITED_SPANS.has(node.type)) return spanMarks(node, range, scope, scan22.pending, context);
+  if (DELIMITED_SPANS.has(node.type)) return spanMarks(node, range, scope2, scan22.pending, context);
   const leaf = scan22.leaf;
   if (leaf === null) return;
-  if (node.type === "text") textContent(range, scope, scan22, leaf, context.source);
-  else if (node.type === "smart_punctuation") leaf.content.push(range[0], range[1], scope);
+  if (node.type === "text") textContent(range, scope2, scan22, leaf, context.source);
+  else if (node.type === "smart_punctuation") leaf.content.push(range[0], range[1], scope2);
 }
-function textContent([start, end], scope, scan22, leaf, source) {
+function textContent([start, end], scope2, scan22, leaf, source) {
   let from = start;
   for (let at = start; at < end; at++) {
-    if (source.charCodeAt(at) !== 123 || escaped2(source, at)) continue;
+    if (source.charCodeAt(at) !== 123 || escaped(source, at)) continue;
     const after = readAttributeBlock(source, at, end, scan22.memo, null);
     if (after < 0) continue;
-    if (at > from) leaf.content.push(from, at, scope);
+    if (at > from) leaf.content.push(from, at, scope2);
     from = after;
     at = after - 1;
   }
-  if (end > from) leaf.content.push(from, end, scope);
+  if (end > from) leaf.content.push(from, end, scope2);
 }
-function bracedOpeners(path4, text, scope, scan22, context) {
+function bracedOpeners(path4, text, scope2, scan22, context) {
   const source = context.source;
   for (let at = text[0]; at + 1 < text[1]; at++) {
-    if (source.charCodeAt(at) !== 123 || escaped2(source, at)) continue;
+    if (source.charCodeAt(at) !== 123 || escaped(source, at)) continue;
     const block3 = readAttributeBlock(source, at, text[1], scan22.memo, null);
     if (block3 >= 0) {
       at = block3 - 1;
@@ -45441,20 +45748,20 @@ function bracedOpeners(path4, text, scope, scan22, context) {
       scan22.leaves.push(scan22.leaf);
     }
     scan22.leaf.openers.push(at);
-    scan22.leaf.openerScopes.push(scope);
+    scan22.leaf.openerScopes.push(scope2);
     scan22.leaf.openerPaths.push(path4);
   }
 }
-function spanMarks(node, range, scope, leaf, context) {
+function spanMarks(node, range, scope2, leaf, context) {
   if (!("children" in node) || node.children.length === 0) return;
   const width = context.source[range[0]] === "{" ? 2 : 1;
   if (width === 2) {
     leaf.formed.push(range[0]);
-    leaf.formedScopes.push(scope);
+    leaf.formedScopes.push(scope2);
   }
-  leaf.content.push(range[0], range[0] + width, scope);
+  leaf.content.push(range[0], range[0] + width, scope2);
   const last = bounds(node.children[node.children.length - 1], context);
-  if (last !== null) leaf.content.push(last[1], last[1] + width, scope);
+  if (last !== null) leaf.content.push(last[1], last[1] + width, scope2);
 }
 function closeNearest(stack, mark22) {
   if ((stack.counts.get(mark22) ?? 0) === 0) return -1;
@@ -45466,8 +45773,8 @@ function closeNearest(stack, mark22) {
     if (top === mark22) return text ? at : -1;
   }
 }
-function pushOpener(stacks, at, mark22, scope, text) {
-  const stack = stacks[scope] ??= { at: [], marks: [], text: [], counts: /* @__PURE__ */ new Map() };
+function pushOpener(stacks, at, mark22, scope2, text) {
+  const stack = stacks[scope2] ??= { at: [], marks: [], text: [], counts: /* @__PURE__ */ new Map() };
   stack.at.push(at);
   stack.marks.push(mark22);
   stack.text.push(text);
@@ -45501,9 +45808,9 @@ function pairedOpeners(leaf, context) {
     if (source.charCodeAt(at) !== 125) continue;
     openBefore(at - 1, cursor, leaf, source);
     const mark22 = source[at - 1];
-    const scope = inside[at - leaf.start];
-    if (scope === 0 || inside[at - 1 - leaf.start] !== scope || !BRACED_MARKS2.includes(mark22) || escapedInside(at - 1, leaf, inside, source)) continue;
-    const stack = cursor.stacks[scope - 1];
+    const scope2 = inside[at - leaf.start];
+    if (scope2 === 0 || inside[at - 1 - leaf.start] !== scope2 || !BRACED_MARKS2.includes(mark22) || escapedInside(at - 1, leaf, inside, source)) continue;
+    const stack = cursor.stacks[scope2 - 1];
     const taken = stack === void 0 ? -1 : closeNearest(stack, mark22);
     if (taken >= 0) paired3.add(taken);
   }
@@ -45525,12 +45832,29 @@ function finishBracedOpeners(context) {
     });
   }
 }
+var NON_DESCRIPTIVE_TEXT = /* @__PURE__ */ new Set(["here", "click here", "read more"]);
+function foldedLinkText(value2) {
+  return foldLabel(value2).toLowerCase();
+}
+function holdsImage(nodes) {
+  for (const node of nodes) {
+    if (node.type === "image") return true;
+    if (node.type === "ruby") {
+      if (node.pairs.some((pair2) => holdsImage(pair2.base) || holdsImage(pair2.annotation))) return true;
+    } else if (isInlineParent(node) && holdsImage(node.children)) return true;
+  }
+  return false;
+}
+function hasDescriptiveLabel(node) {
+  return node.attrs?.keyValues?.some(([key, value2]) => {
+    if (key.toLowerCase() !== "aria-label") return false;
+    const folded2 = foldedLinkText(value2);
+    return folded2 !== "" && !NON_DESCRIPTIVE_TEXT.has(folded2);
+  }) ?? false;
+}
 function nonDescriptiveLink(node, path4, context) {
-  if (node.type !== "link" || node.children.length !== 1) return;
-  const child = node.children[0];
-  if (child?.type !== "text") return;
-  const value2 = child.value.toLowerCase().trim().replace(/\s+/g, " ");
-  if (value2 === "here" || value2 === "click here" || value2 === "read more") {
+  if (node.type !== "link" || node.href === void 0 || holdsImage(node.children) || hasDescriptiveLabel(node)) return;
+  if (NON_DESCRIPTIVE_TEXT.has(foldedLinkText(plainText(node.children)))) {
     reportNode("non-descriptive-link-text", node, path4, context);
   }
 }
@@ -45604,15 +45928,15 @@ function findingKey(entry2) {
   ]);
 }
 function scopeOf2(children2, file, outer) {
-  const scope = { outer, links: /* @__PURE__ */ new Map(), notes: /* @__PURE__ */ new Map() };
+  const scope2 = { outer, links: /* @__PURE__ */ new Map(), notes: /* @__PURE__ */ new Map() };
   for (const node of children2) {
-    if (node.type === "link_reference_definition" && !scope.links.has(node.key)) scope.links.set(node.key, { node, file });
-    if (node.type === "footnote" && !scope.notes.has(node.key)) scope.notes.set(node.key, { node, file });
+    if (node.type === "link_reference_definition" && !scope2.links.has(node.key)) scope2.links.set(node.key, { node, file });
+    if (node.type === "footnote" && !scope2.notes.has(node.key)) scope2.notes.set(node.key, { node, file });
   }
-  return scope;
+  return scope2;
 }
-function definition(scope, key, kind) {
-  for (let at = scope; at !== null; at = at.outer) {
+function definition(scope2, key, kind) {
+  for (let at = scope2; at !== null; at = at.outer) {
     const found2 = at[kind].get(key);
     if (found2 !== void 0) return found2;
   }
@@ -45623,14 +45947,14 @@ function isResolved(node, inSnippet, target2) {
   if (node.type === "link") return node.href !== void 0;
   return node.type === "image" && node.src !== void 0;
 }
-function recordReference(node, file, inclusion, scope, found2, inSnippet) {
+function recordReference(node, file, inclusion, scope2, found2, inSnippet) {
   if (node.type !== "link" && node.type !== "image" && node.type !== "footnote_ref") return;
   const note = node.type === "footnote_ref";
   const location = referenceKey(file, node, note ? "unresolved-footnote" : "unresolved-reference-link");
   if (location === null) return;
   const occurrence = `${location}\0${inclusion}`;
   found2.observed.add(occurrence);
-  const target2 = node.key === void 0 ? void 0 : definition(scope, node.key, note ? "notes" : "links");
+  const target2 = node.key === void 0 ? void 0 : definition(scope2, node.key, note ? "notes" : "links");
   if (!isResolved(node, inSnippet, target2)) {
     found2.unresolved.add(occurrence);
     return;
@@ -45645,19 +45969,19 @@ function recordReference(node, file, inclusion, scope, found2, inSnippet) {
   );
   if (used !== null) found2.used.add(used);
 }
-function walkReferences(node, path4, file, inclusion, scope, found2, inSnippet = false) {
-  recordReference(node, file, inclusion, scope, found2, inSnippet);
+function walkReferences(node, path4, file, inclusion, scope2, found2, inSnippet = false) {
+  recordReference(node, file, inclusion, scope2, found2, inSnippet);
   const belowSnippet = inSnippet || node.type === "snippet_definition";
   if (node.type === "include" && node.children !== void 0) {
     const innerFile = node.file ?? file;
-    const inner = scopeOf2(node.children, innerFile, scope);
+    const inner = scopeOf2(node.children, innerFile, scope2);
     forEachSlot(node, (nodes, step, single) => {
       nodes.forEach((child, index) => walkReferences(
         child,
         `${path4}/${step}${single ? "" : `/${index}`}`,
         step === "children" ? innerFile : file,
         step === "children" ? path4 : inclusion,
-        step === "children" ? inner : scope,
+        step === "children" ? inner : scope2,
         found2,
         belowSnippet
       ));
@@ -45670,7 +45994,7 @@ function walkReferences(node, path4, file, inclusion, scope, found2, inSnippet =
       `${path4}/${step}${single ? "" : `/${index}`}`,
       file,
       inclusion,
-      scope,
+      scope2,
       found2,
       belowSnippet
     ));
@@ -51206,10 +51530,10 @@ function activeRules(active2, defaults) {
 function lineRuns(rules, leaf) {
   let runs = rules.byLeaf.get(leaf);
   if (runs !== void 0) return runs;
-  const verbatim = VERBATIM_LEAVES2.has(leaf);
+  const verbatim2 = VERBATIM_LEAVES2.has(leaf);
   runs = [];
   for (const rule of rules.lines) {
-    if (rule.over !== "line" || verbatim && !rule.verbatim.has(leaf) || rule.only?.has(leaf) === false) continue;
+    if (rule.over !== "line" || verbatim2 && !rule.verbatim.has(leaf) || rule.only?.has(leaf) === false) continue;
     runs.push(rule.run);
   }
   rules.byLeaf.set(leaf, runs);
@@ -51974,7 +52298,7 @@ var IMPLEMENTED_RULES = [
   ...Object.keys(CATALOG).filter((id) => "status" in CATALOG[id] && CATALOG[id].status === "void").map((id) => ({ id }))
 ];
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-M757LRYU.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-MIR6J76U.js
 function selectedTab(tabs) {
   const marked = tabs.findIndex((tab) => tab.attrs?.keyValues?.some(([key]) => key === "selected") === true);
   return marked < 0 ? 0 : marked;
@@ -52072,14 +52396,14 @@ function pair(open, close, replaceOpen, replaceClose, node) {
     };
   };
 }
-function isBlank6(byte) {
+function isBlank7(byte) {
   return byte === 32 || byte === 9;
 }
 var closingHashes = (bytes, start, end) => {
   let from = start;
-  while (isBlank6(bytes[from - 1])) from--;
+  while (isBlank7(bytes[from - 1])) from--;
   let to = end;
-  while (isBlank6(bytes[to])) to++;
+  while (isBlank7(bytes[to])) to++;
   if (from === start) return null;
   return { edits: [{ start: from, end: to, text: "" }], at: from, node: "heading", starts: false };
 };
@@ -52241,7 +52565,7 @@ var NODE_TYPES = Object.freeze({
 });
 var SMART_PUNCTUATION = Object.freeze(SMART_KIND_NAMES.map((kind, at) => Object.freeze({ kind, glyph: SMART_GLYPHS[at], source: SMART_SOURCES[at] })));
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-PWXWAIDX.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-AJCFKXQF.js
 var SVG_NS = "http://www.w3.org/2000/svg";
 var XLINK_NS = "http://www.w3.org/1999/xlink";
 var PREFIXED_NAMES = /* @__PURE__ */ new Set(["xlink:href", "xmlns:xlink", "xml:space"]);
@@ -52926,8 +53250,8 @@ function colorChannels(value2, hex) {
     return digits2.map((part) => Number.parseInt(part, 16));
   }
   const rgb = /^rgba?\((.*)\)$/.exec(value2)?.[1];
-  const parts = rgb?.trim().split(/[\s,/]+/).slice(0, 3);
-  return parts?.length === 3 && parts.every((part) => /^\d+$/.test(part)) ? parts.map(Number) : void 0;
+  const parts2 = rgb?.trim().split(/[\s,/]+/).slice(0, 3);
+  return parts2?.length === 3 && parts2.every((part) => /^\d+$/.test(part)) ? parts2.map(Number) : void 0;
 }
 function transform7(claim2) {
   if (claim2.form !== "inline") return null;
@@ -53241,7 +53565,7 @@ function loss2(x, node, code3, message2, severity = "warning") {
   x.losses.entries.push({ code: code3, severity, channel: "render-loss", message: message2 });
   x.losses.nodes.push(node);
 }
-function nested(x, run3) {
+function nested2(x, run3) {
   if (x.depth >= MAX_EXPORT_DEPTH) throw new CarveOptionError("document", `nested deeper than ${MAX_EXPORT_DEPTH} levels`);
   x.depth++;
   try {
@@ -53311,21 +53635,21 @@ function unexpandedInclude(x, node) {
 function noteNumber(x, node) {
   return x.resolution.noteOf.get(node)?.number;
 }
-function isBlank7(value2) {
+function isBlank8(value2) {
   return /^[ \t]*$/u.test(value2);
 }
-function isCommentOnlyLine2(nodes, from, step, atEnd2, nested2) {
+function isCommentOnlyLine2(nodes, from, step, atEnd2, nested22) {
   let comment2 = false;
   for (let at = from; at >= 0 && at < nodes.length; at += step) {
     const node = nodes[at];
     if (node.type === "comment") comment2 = true;
     else if (node.type === "soft_break" || node.type === "hard_break") return comment2 && !atEnd2;
-    else if (node.type !== "text" || !isBlank7(node.value)) return false;
+    else if (node.type !== "text" || !isBlank8(node.value)) return false;
   }
-  return comment2 && !nested2;
+  return comment2 && !nested22;
 }
-function isSkippedBreak2(nodes, at, nested2) {
-  return isCommentOnlyLine2(nodes, at - 1, -1, false, nested2) || isCommentOnlyLine2(nodes, at + 1, 1, true, nested2);
+function isSkippedBreak2(nodes, at, nested22) {
+  return isCommentOnlyLine2(nodes, at - 1, -1, false, nested22) || isCommentOnlyLine2(nodes, at + 1, 1, true, nested22);
 }
 function footnoteDefinitions(x) {
   const found2 = [];
@@ -53601,6 +53925,9 @@ function clean(text) {
 function escapeHtml(text) {
   return clean(text).replace(/&/gu, "&amp;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;");
 }
+function escapeRawHtml(text) {
+  return escapeText4(escapeHtml(text)).replace(/\\&/gu, "&");
+}
 function escapeAttribute3(text) {
   return escapeHtml(text).replace(/"/gu, "&quot;");
 }
@@ -53684,7 +54011,7 @@ function inlineUnderscorePairs(list32) {
   };
   const nonliteral = (node) => {
     if (node.type === "soft_break" || node.type === "hard_break") view += "\n";
-    else if (node.type === "raw_inline") view += node.format === "html" ? escapeHtml(node.value) : "";
+    else if (node.type === "raw_inline") view += node.format === "html" ? escapeRawHtml(node.value).replace(/\\_/gu, "~") : "";
     else if (node.type === "comment") return;
     else if ("children" in node && Array.isArray(node.children)) {
       const flattened2 = flattenedInlines(node) !== void 0;
@@ -53783,7 +54110,7 @@ function leaveAutolinkLine(m) {
   m.autolinks = void 0;
 }
 function inlines(m, list32) {
-  return nested(m.x, () => {
+  return nested2(m.x, () => {
     const inside = m.inlineLevel > 0;
     const leadText = lineLeadText(m, list32, inside);
     const previousPairs = m.underscorePairs;
@@ -54142,10 +54469,19 @@ var INLINES2 = {
     return `[^${key}]`;
   },
   inline_footnote: (node, m) => {
+    const written = m.inlineNotes.get(node);
+    if (written !== void 0) return `[^${written.key}]`;
+    while (m.reservedFootnoteKeys.has(String(m.nextInlineNote))) m.nextInlineNote++;
+    const key = String(m.nextInlineNote++);
+    m.reservedFootnoteKeys.add(key);
     const depth2 = m.x.linkDepth;
     m.x.linkDepth = 0;
     try {
-      return `^[${inlines(m, node.children)}]`;
+      const definition3 = withMarker(`[^${key}]: `, `${paragraphText(inlines(m, node.children))}
+
+`, 4);
+      m.inlineNotes.set(node, { key, definition: definition3 });
+      return `[^${key}]`;
     } finally {
       m.x.linkDepth = depth2;
     }
@@ -54165,7 +54501,7 @@ var INLINES2 = {
       return "";
     }
     loss2(m.x, node, "raw-html-escaped", "Escaped raw HTML in Markdown");
-    return escapeHtml(node.value);
+    return escapeRawHtml(node.value);
   },
   symbol: (node, m) => escapeText4(`:${node.name}:`, false, m.underscorePairs?.get(node), autolinksOf(m, node)),
   mention: (node, m) => social2(m, node, node.target, node.label ?? `@${node.target}`),
@@ -54187,14 +54523,30 @@ function protectLine(line2, first) {
   while (text[text.length - 1 - backslashes] === "\\") backslashes++;
   if (backslashes % 2 === 1) text = `${trimSpaceTabEnd(text.slice(0, -1))}\\`;
   if (text === "") return text;
-  text = text.replace(first ? /^([-+])(?=[ \t]|$)/u : /^([-+])(?=[ \t]+\S)/u, "\\$1").replace(/^(\d{1,9})([.)])(?=[ \t]|$)/u, "$1\\$2").replace(/^>/u, "\\>").replace(/^(#{1,6})(?=[ \t]|$)/u, "\\$1");
+  text = text.replace(/^\|/u, "\\|").replace(first ? /^([-+])(?=[ \t]|$)/u : /^([-+])(?=[ \t]+\S)/u, "\\$1").replace(/^(\d{1,9})([.)])(?=[ \t]|$)/u, "$1\\$2").replace(/^>/u, "\\>").replace(/^(#{1,6})(?=[ \t]|$)/u, "\\$1").replace(/^(\[\^(?:[^\]\\]|\\.)+\]):/u, "$1\\:");
   if (/^([-_*])(?:[ \t]*\1){2,}[ \t]*$/u.test(text)) text = `\\${text}`;
   else if (!first && /^(?:=+|-+)[ \t]*$/u.test(text)) text = `\\${text}`;
   return text;
 }
+function isDelimiterRow(line2, above) {
+  if (!/^[ \t|:-]+$/u.test(line2)) return false;
+  const cells2 = line2.trim().replace(/^\||\|$/gu, "").split("|");
+  return (cells2.length === 1 || above.includes("|")) && cells2.every((cell2) => /^:?-+:?$/u.test(cell2.trim()));
+}
+function protectLines(text) {
+  const lines2 = text.split("\n");
+  return lines2.map((line2, at) => {
+    const written = protectLine(line2, at === 0);
+    if (at === 0 || written.startsWith("\\") || !isDelimiterRow(line2, lines2[at - 1])) return written;
+    return written.includes("|") ? written.replace("|", "\\|") : `\\${written}`;
+  });
+}
+function rawParagraphs(text) {
+  return text.split(/(\n(?:[ \t]*\n)+)/u).map((part) => protectLines(part).join("\n")).join("");
+}
 function paragraphText(text) {
   const content = text.endsWith("\n") ? text.replace(/\n+$/u, "") : text;
-  return content.split("\n").map((line2, at) => protectLine(line2, at === 0)).filter((line2, at, lines2) => line2 !== "" || at === 0 || at === lines2.length - 1).join("\n");
+  return protectLines(content).filter((line2, at, lines2) => line2 !== "" || at === 0 || at === lines2.length - 1).join("\n");
 }
 function blocks(m, list32) {
   const run3 = { m, out: "", previous: void 0 };
@@ -54202,7 +54554,7 @@ function blocks(m, list32) {
   return run3.out;
 }
 function writeBlocks3(run3, list32) {
-  nested(run3.m.x, () => {
+  nested2(run3.m.x, () => {
     for (const node of list32) writeBlock3(run3, node);
   });
 }
@@ -54283,7 +54635,7 @@ function block(m, node, mark4) {
   }
   if (FLATTENED[node.type] !== void 0) return flattened(m, node);
   attributesLoss(m, node);
-  return dispatch(BLOCKS4, node, m) ?? "";
+  return dispatch(BLOCKS5, node, m) ?? "";
 }
 function flattened(m, node) {
   const run3 = { m, out: "", previous: void 0 };
@@ -54325,7 +54677,7 @@ function carriedFigure(m, node) {
   const markers = carrierMarkers(m, node);
   if (markers === void 0) {
     if (m.admonitionDepth > 0) loss2(m.x, node, "markdown-container-flattened", "Flattened a container in Markdown");
-    return dispatch(BLOCKS4, node, m) ?? "";
+    return dispatch(BLOCKS5, node, m) ?? "";
   }
   m.carrierDepth++;
   let body2 = "";
@@ -54339,7 +54691,7 @@ function carriedFigure(m, node) {
   return `${markers.head}${body2}${markers.tail}${caption3}`;
 }
 function carriedLineBlock(m, node) {
-  const body2 = dispatch(BLOCKS4, node, m) ?? "";
+  const body2 = dispatch(BLOCKS5, node, m) ?? "";
   const markers = carrierMarkers(m, node);
   if (markers === void 0 && m.admonitionDepth > 0) {
     loss2(m.x, node, "markdown-container-flattened", "Flattened a container in Markdown");
@@ -54384,7 +54736,7 @@ function titled(run3, title, groupLabel, children2) {
   writeText2(run3, titleLines(run3.m, title, groupLabel));
   writeBlocks3(run3, children2);
 }
-var BLOCKS4 = {
+var BLOCKS5 = {
   heading: (node, m) => heading3(m, node),
   paragraph: (node, m) => {
     const text = paragraphText(inlines(m, node.children));
@@ -54425,7 +54777,7 @@ var BLOCKS4 = {
       return "";
     }
     loss2(m.x, node, "raw-html-escaped", "Escaped raw HTML in Markdown");
-    const text = escapeHtml(node.value);
+    const text = rawParagraphs(escapeRawHtml(node.value));
     return `${m.quoteDepth > 0 ? text.replace(/\n$/u, "") : trimEndLine(text)}
 
 `;
@@ -54537,7 +54889,7 @@ function list3(m, node, mark4) {
     if (ordered3) prefix = `${counter++}${delimiter} `;
     else prefix = `${bullet2} `;
     const pad = prefix.length;
-    if (!ordered3 && item.task !== void 0) prefix += item.task.mark === "x" || item.task.mark === "X" ? "[x] " : "[ ] ";
+    if (item.task !== void 0) prefix += item.task.mark === "x" || item.task.mark === "X" ? "[x] " : "[ ] ";
     out += withMarker(prefix, itemContent(m, item.children, tight), pad);
   }
   return `${out}
@@ -54616,7 +54968,7 @@ function rowsOf22(node) {
   }
   return found2;
 }
-function tableRows3(m, node) {
+function tableRows4(m, node) {
   let header;
   const rows = [];
   for (const { row, isHeader } of rowsOf22(node)) {
@@ -54638,7 +54990,7 @@ function bodyAligns(node) {
 }
 var ALIGN_ROW = { left: ":---", center: ":---:", right: "---:" };
 function table3(m, node) {
-  const { header, rows } = tableRows3(m, node);
+  const { header, rows } = tableRows4(m, node);
   const width = maxOf(rows.map((row) => row.length), Math.max(node.columns.length, header?.length ?? 0));
   const pad = (cells2) => [...cells2, ...Array.from({ length: width - cells2.length }, () => "")];
   const line2 = (cells2) => `| ${pad(cells2).join(" | ")} |`;
@@ -54667,6 +55019,7 @@ function withoutCaption(node, write2) {
 function unwrapStrong(nodes) {
   return nodes.flatMap((node) => {
     if (node.type === "strong" && !hasAttributes(node.attrs)) return unwrapStrong(node.children);
+    if (node.type === "inline_footnote") return [node];
     if ("children" in node && Array.isArray(node.children)) {
       return [{ ...node, children: unwrapStrong(node.children) }];
     }
@@ -54674,15 +55027,26 @@ function unwrapStrong(nodes) {
   });
 }
 function footnoteSection(m) {
-  let out = "";
+  const definitions = /* @__PURE__ */ new Map();
   for (const child of footnoteDefinitions(m.x)) {
     const depth2 = m.x.linkDepth;
     m.x.linkDepth = 0;
     try {
-      out += withMarker(`[^${escapeHtml(child.key)}]: `, blocks(m, child.children), 4);
+      definitions.set(child, withMarker(`[^${escapeHtml(child.key)}]: `, blocks(m, child.children), 4));
     } finally {
       m.x.linkDepth = depth2;
     }
+  }
+  if (definitions.size === 0 && m.inlineNotes.size === 0) return "";
+  let out = "";
+  const pending = [m.x.document];
+  for (let node = pending.pop(); node !== void 0; node = pending.pop()) {
+    out += definitions.get(node) ?? (node.type === "inline_footnote" ? m.inlineNotes.get(node)?.definition ?? "" : "");
+    const children2 = [];
+    forEachSlot(node, (slot) => {
+      for (const child of slot) children2.push(child);
+    }, SOURCE_ORDER);
+    for (let at = children2.length - 1; at >= 0; at--) pending.push(children2[at]);
   }
   return out;
 }
@@ -54748,14 +55112,18 @@ function headingSlugs(x, document) {
 }
 function collectKeys2(document) {
   const footnotes = /* @__PURE__ */ new Set();
+  const reservedFootnoteKeys = /* @__PURE__ */ new Set();
   const referenced = /* @__PURE__ */ new Set();
   let autolinkCandidates = false;
   eachNode2(document, (node) => {
-    if (node.type === "footnote") footnotes.add(node.key);
+    if (node.type === "footnote") {
+      footnotes.add(node.key);
+      reservedFootnoteKeys.add(node.key);
+    } else if (node.type === "footnote_ref") reservedFootnoteKeys.add(node.key);
     else if ((node.type === "link" || node.type === "image") && node.key !== void 0 && !isUnresolved(node)) referenced.add(node.key);
     else if (!autolinkCandidates) autolinkCandidates = mayAutolink(node);
   });
-  return { footnotes, referenced, autolinkCandidates };
+  return { footnotes, reservedFootnoteKeys, referenced, autolinkCandidates };
 }
 function mayAutolink(node) {
   if (node.type === "text" || node.type === "literal_inline") return isCandidate(node.value);
@@ -54782,6 +55150,8 @@ function exportMarkdown(x, roundtrip = false) {
     autolinks: void 0,
     autolinkLine: false,
     verse: false,
+    inlineNotes: /* @__PURE__ */ new Map(),
+    nextInlineNote: 1,
     ...keys
   };
   const written = `${blocks(m, x.document.children)}${footnoteSection(m)}`;
@@ -54836,8 +55206,8 @@ var SUBSCRIPT2 = {
   x: "\u2093"
 };
 function mapOutsideSgr(text, map) {
-  const parts = text.split(/(\x1b\[[0-9;]*m)/u);
-  return parts.map((part, at) => at % 2 === 1 ? part : Array.from(part, (ch) => map[ch] ?? ch).join("")).join("");
+  const parts2 = text.split(/(\x1b\[[0-9;]*m)/u);
+  return parts2.map((part, at) => at % 2 === 1 ? part : Array.from(part, (ch) => map[ch] ?? ch).join("")).join("");
 }
 function toSuperscript(text) {
   return mapOutsideSgr(text, SUPERSCRIPT2);
@@ -54899,14 +55269,14 @@ function pairKey(term, expansion) {
   return `${term}\0${expansion}`;
 }
 function blocks2(s, list32) {
-  return nested(s.x, () => {
+  return nested2(s.x, () => {
     let out = "";
     for (const node of list32) out += block2(s, node);
     return out;
   });
 }
 function inlines2(s, list32) {
-  return nested(s.x, () => {
+  return nested2(s.x, () => {
     const inside = s.inlineLevel > 0;
     let out = "";
     s.inlineLevel++;
@@ -55080,11 +55450,17 @@ function blockQuote2(s, children2) {
 function isChecked(mark4) {
   return mark4 === "x" || mark4 === "X";
 }
-function itemMarker(s, ordered3, counter, task) {
-  if (ordered3) return s.ansi ? style(s, `${counter}.`, FG_YELLOW) : `${counter}.`;
-  if (!s.ansi) return "-";
-  if (task === void 0) return style(s, "\u2022", FG_CYAN);
+function taskBox(s, task) {
   return isChecked(task) ? style(s, "\u2611", FG_GREEN) : style(s, "\u2610", FG_BRIGHT_BLACK);
+}
+function itemMarker(s, ordered3, counter, task) {
+  if (ordered3) {
+    if (!s.ansi) return `${counter}.`;
+    const number = style(s, `${counter}.`, FG_YELLOW);
+    return task === void 0 ? number : `${number} ${taskBox(s, task)}`;
+  }
+  if (!s.ansi) return "-";
+  return task === void 0 ? style(s, "\u2022", FG_CYAN) : taskBox(s, task);
 }
 function itemRest(s, rest, tight, first) {
   let content = first;
@@ -55173,12 +55549,12 @@ function boxTable(s, rows) {
   let headed = false;
   for (const row of rows) {
     const header = row.length > 0 && row.every((cell2) => cell2.header);
-    const parts = widths.map((w, at) => {
+    const parts2 = widths.map((w, at) => {
       const text = row[at]?.text ?? "";
       const padded = text + " ".repeat(w - displayWidth2(stripAnsi(text)));
       return ` ${header ? style(s, padded, BOLD) : padded} `;
     });
-    out += `${bar}${parts.join(bar)}${bar}
+    out += `${bar}${parts2.join(bar)}${bar}
 `;
     if (header && !headed) {
       out += border("\u251C", "\u253C", "\u2524");
@@ -55599,7 +55975,7 @@ function footnoteEntries(doc) {
   }
   return out;
 }
-function tableRows4(table4) {
+function tableRows5(table4) {
   const rows = [];
   for (const group of table4.children ?? []) {
     if (group.type !== "table_head" && group.type !== "table_body" && group.type !== "table_foot")
@@ -55962,7 +56338,7 @@ function tableDiagnostics(source) {
   walkNodes(document, (node) => {
     if (node.type !== "table" || !node.pos?.startLine)
       return;
-    const rows = tableRows4(node);
+    const rows = tableRows5(node);
     const columns2 = Math.max(0, ...rows.map((row) => row.cells?.length ?? 0));
     for (let attrLine = node.pos.startLine - 1; attrLine < ownStartLine(node.pos, lines2); attrLine += 1) {
       for (const attr of positionalAttributes(lines2[attrLine] ?? "")) {
@@ -56044,13 +56420,13 @@ function colonFenceStructure(source) {
 function pairFences(lines2, openers, opaque, unclosed) {
   const pairs = [];
   const stack = [];
-  const verbatim = new Uint8Array(lines2.length);
+  const verbatim2 = new Uint8Array(lines2.length);
   for (const [from, to] of opaque) {
     for (let line2 = Math.max(0, from); line2 <= Math.min(lines2.length - 1, to); line2++)
-      verbatim[line2] = 1;
+      verbatim2[line2] = 1;
   }
   for (let line2 = 0; line2 < lines2.length; line2++) {
-    if (verbatim[line2])
+    if (verbatim2[line2])
       continue;
     const opener = openers.get(line2);
     if (opener) {
