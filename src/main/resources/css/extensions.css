@@ -1,6 +1,6 @@
 /*
  * VENDORED from markup-carve/carve-css src/extensions.css
- * version 0.1.10, commit ad402980774f107c239cc03afc13f8e18c634eb8
+ * version 0.1.10, commit b95e688b0659799952b2149ebd94ae3c8cea85c6
  *
  * Do not edit here. Change it upstream and re-copy, so the preview keeps
  * showing what every other Carve consumer sees.
@@ -20,6 +20,8 @@
  * tab body visible and separated as a readable fallback. */
 .carve .tabs > .tab {
   flex: 1 0 100%;
+  /* 100% plus padding would overflow the bordered tabs box. */
+  box-sizing: border-box;
   padding: var(--carve-space-3);
   border-block-start: var(--carve-border-width) solid var(--carve-rule);
 }
@@ -53,6 +55,8 @@
 }
 .carve .tabs > .tab-panel {
   flex: 1 0 100%;
+  /* 100% plus padding would overflow the bordered tabs box. */
+  box-sizing: border-box;
   padding: var(--carve-space-3);
   border-block-start: var(--carve-border-width) solid var(--carve-rule);
 }
