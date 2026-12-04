@@ -2,8 +2,8 @@
 #
 # Regenerates src/main/resources/js/carve.iife.js from @markup-carve/carve.
 #
-# Carve-js is not published to npm yet, so this bundles from a local checkout of
-# the carve-js repo (a sibling of this repo by default). It produces a single
+# Bundle from a local checkout of the published carve-js tag
+# (a sibling of this repo by default). It produces a single
 # IIFE that exposes a global `carve` with the Carve 0.2 API (see
 # tools/carve-bundle-entry.js), which the plugin runs on GraalJS for preview,
 # export, import and include expansion.

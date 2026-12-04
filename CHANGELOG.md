@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
 The plugin reads, previews and edits documents as Carve 0.2.
 
 ### Breaking
@@ -29,6 +30,9 @@ The plugin reads, previews and edits documents as Carve 0.2.
 - The Plugin Verifier also checks IntelliJ IDEA 2026.3.
 - Snippet definitions (`{$name}: value`) and uses (`{{ $name }}`) are highlighted (#333).
 - Leaf extension lines (`::youtube[ID]{width=640}`) and glued div names (`:::note`) are highlighted, and the preview renders them (#334, #335).
+
+
+**Full Changelog**: https://github.com/markup-carve/intellij-carve/compare/0.1.20...0.2.0
 
 ## [0.1.20] - 2026-11-26
 

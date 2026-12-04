@@ -92,12 +92,11 @@ launched as `node lsp/server.js --stdio`. Only a `node` binary is needed at
 runtime - no `node_modules` are shipped.
 
 The server bundle is built from the pins in `tools/lsp-bundle/package.json`:
-exact npm versions, or a commit (`github:markup-carve/carve-lsp#<sha>`),
-whose commit the build stamps directly. The lockfile and generated `server.js` and
-`VERSION` files are committed together. To bump the server and its engine:
+exact published npm versions, whose source commits the build stamps directly. The lockfile and generated `server.js` and
+`VERSION` files are committed together. To rebuild the 0.2.0 server and engine:
 
 ```bash
-tools/bump-lsp-bundle.sh 0.1.15 0.1.15
+tools/bump-lsp-bundle.sh 0.2.0 0.2.0
 ```
 
 The first argument pins `@markup-carve/carve-lsp`. The optional second argument
@@ -316,18 +315,17 @@ node tools/vendor-conformance.mjs spec
 
 ## Publishing
 
-Releases are automated via GitHub Actions. Pushing a `X.Y.Z` tag builds the
-plugin, publishes it to the JetBrains Marketplace, and creates a GitHub release.
+Releases are automated through the GitHub Actions Release workflow. Dispatch it from
+`main` with version `X.Y.Z`. Its build and release-note gates run first; the
+`release` environment approval precedes tag creation and Marketplace publication.
 
 ### Release checklist
 
-1. Bump `version` in `build.gradle.kts`, commit, and push.
-2. Tag and push:
-   ```bash
-   git tag X.Y.Z
-   git push origin X.Y.Z
-   ```
-3. GitHub Actions builds, publishes, and creates the release.
+1. Update `version` in `build.gradle.kts` and prepare a draft GitHub release
+   for `X.Y.Z`, then merge the release branch.
+2. Dispatch the Release workflow on `main` with `version` set to `X.Y.Z`.
+3. Review the gates and approve the `release` environment. The workflow creates
+   the tag, publishes the plugin, then publishes the release notes.
 
 The `PUBLISH_TOKEN` secret (a JetBrains Marketplace token from
 https://plugins.jetbrains.com/author/me/tokens) must be configured in the

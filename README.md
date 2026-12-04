@@ -5,11 +5,11 @@
 [![Build](https://img.shields.io/github/actions/workflow/status/markup-carve/intellij-carve/build.yml?branch=main)](https://github.com/markup-carve/intellij-carve/actions/workflows/build.yml)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-Carve support for JetBrains IDEs, with highlighting, preview, and optional language server features. Plugin version 0.1.20 targets JetBrains IDE 2025.1 and later. See the [Carve documentation](https://markup-carve.github.io/carve/) for the markup language.
+Carve support for JetBrains IDEs, with highlighting, preview, and optional language server features. Plugin version 0.2.0 targets JetBrains IDE 2025.1 and later. See the [Carve documentation](https://markup-carve.github.io/carve/) for the markup language.
 
 ## Features
 
-- Syntax highlighting and live preview. The TextMate grammar reads Carve 0.2 source (root scope `source.carve`), and preview, export, import and the bundled language server run on the unreleased Carve 0.2 engine (carve-js and carve-lsp `main`, pinned by commit).
+- Syntax highlighting and live preview. The TextMate grammar reads Carve 0.2 source (root scope `source.carve`), and preview, export, import and the bundled language server run on the Carve 0.2 engine (carve-js and carve-lsp).
 - The preview enables the standard 0.2 extensions it can draw (details, spoiler, tabs, code groups, list tables, math, mermaid, charts, `:cite[...]` citations with a `references` list, `:term[...]` glossary links, `:index[...]` entries and SVG `img` fences drawn as images) and links bare URLs. The `cwiki` template writes the 0.2 heading reference `[Heading][]`.
 - Import and export commands.
 - Optional diagnostics, completion, and navigation through LSP4IJ.
