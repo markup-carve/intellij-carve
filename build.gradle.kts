@@ -312,6 +312,10 @@ val upstreamRuleAliases =
 // shows upstream highlighting it.
 val localRulesGroupedUpstream =
     mapOf(
+        // The published VS Code grammar keeps the quoted form in #leaf-extension,
+        // while the IDE grammar has a separate rule behind the quote prefix.
+        "leaf-extension-behind-a-container-prefix" to
+            GroupedUpstream("leaf-extension", "quoted-leaf-extension.crv"),
         // Upstream highlights the composite figure inside #divs and its caption
         // rules rather than in a rule of its own.
         "figure-group" to GroupedUpstream("divs", "composite-figure.crv"),
