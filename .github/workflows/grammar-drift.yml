@@ -50,10 +50,11 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v5
 
+      # The release pin is stable; this scheduled job deliberately reads moving main.
       # GATED. A stale declaration is a claim about upstream that has stopped
       # being true, and fixing it is an edit to a list in build.gradle.kts.
       - name: The grammar declarations still describe vscode-carve
-        run: ./gradlew --no-daemon checkGrammarDeclarations
+        run: ./gradlew --no-daemon checkGrammarDeclarations -PupstreamGrammarRef=main
 
       # GATED, and the half a name comparison cannot do: each declaration is
       # measured over its fixture with both grammars through the same engine, so
@@ -61,7 +62,7 @@ jobs:
       # Runs even when the gate above failed - the two find different errors.
       - name: The grammar declarations still describe the CONSTRUCTS
         if: always()
-        run: ./gradlew --no-daemon checkGrammarConstructs
+        run: ./gradlew --no-daemon checkGrammarConstructs -PupstreamGrammarRef=main
 
       # REPORTED. Runs even when the gate above failed, because the two answers
       # are independent and a stale declaration should not hide the feature gap.
@@ -69,7 +70,7 @@ jobs:
         if: always()
         run: |
           set -o pipefail
-          if ./gradlew --no-daemon checkGrammarDrift 2>&1 | tee "$RUNNER_TEMP/drift.log"; then
+          if ./gradlew --no-daemon checkGrammarDrift -PupstreamGrammarRef=main 2>&1 | tee "$RUNNER_TEMP/drift.log"; then
             echo "no actionable grammar drift"
             exit 0
           fi
