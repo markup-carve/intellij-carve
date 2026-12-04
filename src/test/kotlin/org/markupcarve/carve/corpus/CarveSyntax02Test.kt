@@ -86,4 +86,63 @@ class CarveSyntax02Test {
         assertTrue(has("text\n***\n", thematicBreak))
         assertTrue(has("text\n```\nx\n```\n", code))
     }
+
+    private val leaf = "meta.extension.leaf.carve"
+    private val inlineExtension = "meta.extension.inline.carve"
+
+    @Test
+    fun aLeafExtensionLineIsOneBlock() {
+        // C2-B-238, C2-B-239 (carve#7274).
+        val src = "::youtube[dQw4w9WgXcQ]{title=\"Never gonna give you up\" width=640}\n"
+        assertTrue(covered(src, "entity.name.function.extension.carve") == "youtube")
+        assertTrue(covered(src, "meta.attributes.carve").startsWith("{title="))
+        for (ok in listOf(
+            "::embed[]\n",
+            "::embed[a [b] \\] c]  \n",
+            "::embed[a [b [c]]]\n",
+            "::embed[`a]b`]\n",
+            "::embed[``a]`b``]\n",
+            "::embed[x]{.a}{#b}{}\n",
+            "- a\n\n  ::embed[x]\n",
+            "- ::embed[x]\n",
+            "1. ::embed[x]\n",
+            "> ::embed[x]\n",
+        )) {
+            assertTrue("${label(ok)} is a leaf extension line", has(ok, leaf))
+        }
+        for (text in listOf(
+            "::embed[x] trailing\n",
+            "::embed[x] trailing]\n",
+            "::embed[x]{foo=}\n",
+            "::embed[```a]b``]\n",
+            "text\n::embed[x]\n",
+            "::a-[x]\n",
+            ":: term[x]\n",
+        )) {
+            assertFalse("${label(text)} is no leaf extension line", has(text, leaf))
+            assertFalse("${label(text)} opens no inline extension", has(text, inlineExtension))
+        }
+    }
+
+    @Test
+    fun aTypedMetadataBlockAfterLineOneNeedsABlankLine() {
+        // C2-B-232: a typed opener after line 1 opens metadata after a blank line only.
+        val frontmatter = "meta.frontmatter.carve"
+        assertTrue(has("Intro.\n\n---yaml\ntitle: x\n---\n", frontmatter))
+        assertFalse(has("Intro.\n---yaml\ntitle: x\n---\n", frontmatter))
+        assertFalse(has("- a\n\n  ---yaml\n  title: x\n  ---\n", frontmatter))
+    }
+
+    @Test
+    fun anInlineExtensionNameEndsInALetterOrDigit() {
+        // C2-I-094, C2-I-129.
+        for (text in listOf("a :a-[x] b\n", "a :a_[x] b\n", "a :_[x] b\n", "std::vec[0]\n")) {
+            assertFalse("${label(text)} opens no inline extension", has(text, inlineExtension))
+        }
+        assertTrue(covered("a :a-b[x] b\n", "entity.name.function.extension.carve") == "a-b")
+        assertTrue(covered("a :_b[x] b\n", "entity.name.function.extension.carve") == "_b")
+        assertTrue(covered("a \\::name[x] b\n", "entity.name.function.extension.carve") == "name")
+        assertTrue(covered("a \\\\\\::name[x] b\n", "entity.name.function.extension.carve") == "name")
+        assertFalse(has("a \\\\::name[x] b\n", inlineExtension))
+    }
 }

@@ -1,0 +1,12 @@
+std::vec[0] and ::name[x] and \\: -> source.carve
+: -> source.carve meta.extension.inline.carve keyword.control.extension.carve
+name -> source.carve meta.extension.inline.carve entity.name.function.extension.carve
+[ -> source.carve meta.extension.inline.carve keyword.control.extension.carve
+x -> source.carve meta.extension.inline.carve string.unquoted.extension.carve
+] -> source.carve meta.extension.inline.carve keyword.control.extension.carve
+ and :a-[x] and  -> source.carve
+: -> source.carve meta.extension.inline.carve keyword.control.extension.carve
+a_b -> source.carve meta.extension.inline.carve entity.name.function.extension.carve
+[ -> source.carve meta.extension.inline.carve keyword.control.extension.carve
+x -> source.carve meta.extension.inline.carve string.unquoted.extension.carve
+] -> source.carve meta.extension.inline.carve keyword.control.extension.carve

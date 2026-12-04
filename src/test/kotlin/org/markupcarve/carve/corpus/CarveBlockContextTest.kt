@@ -120,7 +120,8 @@ class CarveBlockContextTest {
     fun anAdmonitionOpenerWithAFreeTitleIsScoped() {
         assertTrue(scopesOf("::: note Title here\nx\n:::\n", "note").contains("entity.name.type.div.carve"))
         assertTrue(scopesOf("::: note Title here\nx\n:::\n", "Title").contains(div))
-        assertFalse(scopesOf("::: {.sidebar}\nx\n:::\n", "::: {").contains(div))
+        // C2-B-119: words after the spaces open an anonymous div; carve-js renders `<div>`.
+        assertTrue(scopesOf("::: {.sidebar}\nx\n:::\n", "::: {").contains(div))
     }
 
     @Test
