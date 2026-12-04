@@ -1,0 +1,8 @@
+> -> source.carve markup.quote.carve keyword.control.quote.carve
+  -> source.carve markup.quote.carve
+:: -> source.carve markup.quote.carve meta.extension.leaf.carve keyword.control.extension.carve
+embed -> source.carve markup.quote.carve meta.extension.leaf.carve entity.name.function.extension.carve
+[ -> source.carve markup.quote.carve meta.extension.leaf.carve keyword.control.extension.carve
+clip -> source.carve markup.quote.carve meta.extension.leaf.carve string.unquoted.extension.carve
+] -> source.carve markup.quote.carve meta.extension.leaf.carve keyword.control.extension.carve
+\n -> source.carve
