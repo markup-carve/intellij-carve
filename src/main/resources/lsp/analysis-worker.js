@@ -1319,7 +1319,7 @@ var Is;
   Is2.typedArray = typedArray;
 })(Is || (Is = {}));
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-K5D6UH4V.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-NR2DY4G4.js
 var OPTION_KINDS = /* @__PURE__ */ new Map([
   ["adapter", "import"],
   ["alignTables", "format"],
@@ -2997,6 +2997,23 @@ function inlineTitleOf(node) {
 function captionOf(node) {
   return node.caption;
 }
+function captionedFence(node) {
+  if (node.type !== "block_extension" || node.fallback.length !== 1) return void 0;
+  const fence3 = node.fallback[0];
+  if (fence3.type !== "code_block" || fence3.caption === void 0) return void 0;
+  const claimed = node.source === void 0 ? node.children.length === 0 && node.slots === void 0 : node.source.form === "fence";
+  return claimed ? fence3 : void 0;
+}
+function writtenCaption(node) {
+  return captionOf(node) ?? captionedFence(node)?.caption;
+}
+function withoutCaption(node) {
+  const fence3 = captionedFence(node);
+  const copy2 = { ...node };
+  if (fence3 !== void 0) Object.assign(copy2, { fallback: [withoutCaption(fence3)] });
+  else if ("caption" in copy2) delete copy2.caption;
+  return copy2;
+}
 function pointerKey(key) {
   return key.replaceAll("~", "~0").replaceAll("/", "~1");
 }
@@ -3225,7 +3242,7 @@ function includeSettings(value2, refuse3) {
   };
 }
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-7VBHG67W.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-FIPORBFX.js
 var TAB = 9;
 var LF = 10;
 var CR = 13;
@@ -15819,8 +15836,16 @@ var STEPS = new Map([
   on("block_extension", NOTHING, visitExtension),
   on("inline_extension", NOTHING, visitExtension)
 ]);
+function visitClaimedCaption(node, caption3, panel3, walk) {
+  walk.captions.push({ caption: caption3, host: node, panel: panel3 });
+  const line2 = walk.markupLine?.(node);
+  if (line2 !== void 0) walk.resolution.markupLines.set(node, line2);
+  visit(walk, caption3, node);
+}
 var ALL_ADMITTED = { block: true, inline: true };
 function visitExtension(node, walk) {
+  const fence3 = captionedFence(node);
+  const panel3 = walk.parent?.type === "figure_group";
   const renderer = walk.renderers[node.name];
   const admitted = node.type === "block_extension" ? walk.admitted.block : walk.admitted.inline;
   const rendered = walk.rendered || renderer !== void 0 && renderer.version === node.version && admitted;
@@ -15829,11 +15854,12 @@ function visitExtension(node, walk) {
   forEachSlot(node, (nodes, step) => {
     if (node.type === "inline_extension" && !node.name.includes(".")) {
       if (step !== "children") return;
-    } else if (step === "fallback" === rendered) return;
+    } else if (step === "fallback" === rendered || step === "fallback" && fence3 !== void 0) return;
     walk.rendered = rendered;
     for (const child of nodes) if (child.type !== "text") visit(walk, child, node);
     walk.rendered = outer;
   }, SOURCE_ORDER, walk.declarations);
+  if (fence3 !== void 0) visitClaimedCaption(node, fence3.caption, panel3, walk);
   walk.extensionDepth--;
 }
 function visitChildren(walk, node) {
@@ -16141,7 +16167,7 @@ function panelLetter(index) {
 function panelAnchors(group, text, anchors) {
   let index = 0;
   for (const child of group.children) {
-    if (child.type === "figure_group" || child.type !== "table" && captionOf(child) === void 0) continue;
+    if (child.type === "figure_group" || child.type !== "table" && (captionOf(child) ?? captionedFence(child)) === void 0) continue;
     const id = attributesAct(child) ? child.attrs?.id : void 0;
     if (id !== void 0 && !anchors.has(id)) anchors.set(id, `${text}${panelLetter(index)}`);
     index++;
@@ -17514,7 +17540,10 @@ function withoutLineEnd(value2) {
 function containerText(node) {
   const title = titleOf(node);
   const caption3 = captionOf(node);
-  const rest = ["children" in node ? joined(node.children, "") : "", caption3 === void 0 ? "" : blockText2(caption3)];
+  const rest = [
+    node.type === "block_extension" ? joined(node.fallback, "") : "children" in node ? joined(node.children, "") : "",
+    caption3 === void 0 ? "" : blockText2(caption3)
+  ];
   return [title === void 0 ? "" : inlinesText(title), ...rest].filter((part) => part !== "").join(" ");
 }
 function quoteText(node) {
@@ -18328,7 +18357,15 @@ function createPass(definitions, sourceNames, findings) {
     slots: Object.keys(entry.slots)
   }));
   const validate = fragmentValidator(declarations);
-  return { definitions, claimants, validate, slotRegistries: /* @__PURE__ */ new Map(), sourceNames, findings };
+  return {
+    definitions,
+    claimants,
+    validate,
+    slotRegistries: /* @__PURE__ */ new Map(),
+    sourceNames,
+    findings,
+    captioned: /* @__PURE__ */ new Map()
+  };
 }
 var NO_CLAIMANTS = [];
 function claimantsOf(node, pass) {
@@ -18441,6 +18478,7 @@ function replace(node, pass, parent) {
       });
       break;
     }
+    if (node.type === "code_block" && node.caption !== void 0) pass.captioned.set(transformed, node);
     replaceChildren(transformed, pass);
     return transformed;
   }
@@ -18508,15 +18546,19 @@ function applyExtensions(parsed, definitions) {
     scope = previous;
   }
   declareExtensions(document, definitions);
-  if (findings.entries.length === 0 || parsed.facts === null) return parsed;
-  const original = parsed.facts.addFindings;
-  return { document, facts: { ...parsed.facts, addFindings(target2) {
-    original(target2);
-    for (let at = 0; at < findings.entries.length; at++) {
-      const entry = findings.entries[at];
-      if (entry !== void 0) addFinding(target2, findings.nodes[at] ?? null, entry);
+  if (parsed.facts === null || findings.entries.length === 0 && pass.captioned.size === 0) return parsed;
+  const { addFindings: original, markupLine } = parsed.facts;
+  return { document, facts: {
+    ...parsed.facts,
+    markupLine: (node) => markupLine(pass.captioned.get(node) ?? node),
+    addFindings(target2) {
+      original(target2);
+      for (let at = 0; at < findings.entries.length; at++) {
+        const entry = findings.entries[at];
+        if (entry !== void 0) addFinding(target2, findings.nodes[at] ?? null, entry);
+      }
     }
-  } } };
+  } };
 }
 function longestBareRun(lines2, char) {
   let longest = 0;
@@ -18588,7 +18630,7 @@ function sourceCoreEquivalent(expected, actual, scope2 = NO_SCOPE) {
   if (expected.type === "inline_extension") return inlineSourceEquivalent(expected, actual, scope2);
   if (expected.type !== "block_extension") return false;
   const core = coreBlock(expected, scope2);
-  return core !== void 0 && sameCoreNode(core, actual, expected.source.name);
+  return core !== void 0 && sameCoreNode(core, actual, expected.source.name) && sameCaption(core, actual);
 }
 var Recent = class {
   known = /* @__PURE__ */ new Map();
@@ -18614,7 +18656,8 @@ function coreBlock(node, scope2) {
   });
   if (core === void 0) return void 0;
   const attrs = core.type === "div" ? { ...node.attrs, classes: [source.name, ...node.attrs?.classes ?? []] } : node.attrs;
-  return attrs === void 0 ? core : { ...core, attrs };
+  const caption3 = captionedFence(node)?.caption;
+  return { ...core, ...attrs === void 0 ? {} : { attrs }, ...caption3 === void 0 ? {} : { caption: caption3 } };
 }
 function inlineSourceEquivalent(expected, actual, scope2) {
   const core = coreInline(expected, scope2);
@@ -18662,6 +18705,11 @@ function sameCoreNode(core, actual, name) {
   const children2 = childNodes(core);
   const others = childNodes(actual);
   return children2.length === others.length && children2.every((child, at) => treesEqual(child, others[at]));
+}
+function sameCaption(core, actual) {
+  const caption3 = captionOf(core);
+  const read = captionOf(actual);
+  return caption3 === void 0 || read === void 0 ? caption3 === read : treesEqual(caption3, read);
 }
 function canonicalExtensionBody(node, scope2) {
   return node.source !== void 0 && isCanonical(node.source, scope2);
@@ -22139,7 +22187,7 @@ function openersBefore(w, group, [node, at]) {
 }
 function writtenNodes(node) {
   const title = inlineTitleOf(node);
-  const caption3 = captionOf(node);
+  const caption3 = writtenCaption(node);
   if (title === void 0 && caption3 === void 0) return childNodes(node);
   return [...title ?? [], ...childNodes(node), ...caption3 === void 0 ? [] : [caption3]];
 }
@@ -22160,7 +22208,7 @@ function kindBlocks(w, group) {
     const [node, bareBreaks] = item;
     const title = inlineTitleOf(node);
     if (title !== void 0) addKindBlock(owners2, title, bareBreaks);
-    const caption3 = captionOf(node);
+    const caption3 = writtenCaption(node);
     if (caption3 !== void 0) pending.push([caption3, bareBreaks]);
     if (isInlineParent(node)) {
       addKindBlock(owners2, childNodes(node), bareBreaks);
@@ -24857,8 +24905,19 @@ function compareChildren(c, e, a, absorbed) {
   if (e.type === "table" && a.type === "table" && compareRegrouped(c, e, a)) return;
   compareBlocks(c, childNodes(e), childNodes(a), e, absorbed);
 }
+function compareClaimedFence(c, e, a) {
+  const caption3 = captionedFence(e)?.caption;
+  if (caption3 === void 0) return false;
+  const fence3 = withoutCaption(e);
+  const read = withoutCaption(a);
+  if (!treesEqual(fence3, read) && !sourceCoreEquivalent(fence3, read, c.w)) return false;
+  const parsed = writtenCaption(a);
+  if (parsed === void 0) c.losses.push([caption3, null]);
+  else compareBlock(c, caption3, parsed);
+  return true;
+}
 function compareBlock(c, e, a, absorbed = false) {
-  if (c.w.lost.has(e)) return true;
+  if (c.w.lost.has(e) || compareClaimedFence(c, e, a)) return true;
   if (sourceCoreEquivalent(e, a, c.w)) return true;
   if (e.type !== a.type) {
     if (e.type === "line" && a.type === "comment") escapeLineStart(c, childNodes(e), 0, e);
@@ -25908,6 +25967,7 @@ function altSource(alt, bare = false, swap = true, every = false) {
   const raw2 = rawAtoms(alt, lone);
   if (every) everyBracket(alt, raw2, lone);
   else if (!bare) unpartnered(alt, raw2, lone, swap);
+  altListMarkers(alt, lone);
   let out = "";
   for (let at = 0; at < alt.length; at++) {
     const char = alt[at];
@@ -25916,6 +25976,19 @@ function altSource(alt, bare = false, swap = true, every = false) {
     out += char;
   }
   return out;
+}
+function altListMarkers(alt, lone) {
+  for (let start = alt.indexOf("\n") + 1; start > 0 && start < alt.length; start = alt.indexOf("\n", start) + 1) {
+    const end = alt.indexOf("\n", start);
+    const lineEnd2 = end < 0 ? alt.length : end;
+    if (!isListMarker(alt, start, lineEnd2)) {
+      if (end < 0) break;
+      continue;
+    }
+    const delimiter = orderedDelimiter(alt, start, lineEnd2);
+    lone.add(delimiter < 0 ? start : delimiter);
+    if (end < 0) break;
+  }
 }
 function everyBracket(alt, raw2, lone) {
   for (let at = 0; at < alt.length; at++) if (raw2[at] !== 1 && (alt[at] === "[" || alt[at] === "]")) lone.add(at);
@@ -34893,14 +34966,18 @@ function figureGroup(w, node, prefix, flags) {
 }
 function captionedCode(w, nodes, at, prefix, flags) {
   const node = nodes[at];
-  if (node.type !== "code_block") return at;
-  codeBlock(w, node, prefix);
+  if (node.type === "code_block") codeBlock(w, node, prefix);
+  else if (node.type !== "block_extension") return at;
+  else if (!extensionSource(w, node, prefix)) {
+    blockExtension(w, node, prefix, flags);
+    return at;
+  }
   let last = at;
   for (let next = nodes[last + 1]; next?.type === "comment" && next.form === "line"; next = nodes[last + 1]) {
     comment(w, next, prefix);
     last++;
   }
-  caption2(w, node.caption, prefix, flags);
+  caption2(w, writtenCaption(node), prefix, flags);
   return last;
 }
 function lineBlock(w, node, prefix, flags) {
@@ -34953,6 +35030,11 @@ function extensionSpelling(node) {
 `;
 }
 function blockExtension(w, node, prefix, flags) {
+  if (extensionSource(w, node, prefix)) return caption2(w, writtenCaption(node), prefix, flags);
+  lose(w, node, null);
+  writeBlocks(w, node.fallback, prefix, flags, false);
+}
+function extensionSource(w, node, prefix) {
   const spelling2 = extensionSpelling(node);
   if (spelling2 !== null) {
     let source = w.extensionSources.get(node);
@@ -34964,11 +35046,10 @@ function blockExtension(w, node, prefix, flags) {
       w.plan?.opaqueBlocks.add(node);
       if (node.source?.form !== "leaf") attributeLine2(w, node, prefix);
       for (const line2 of spelling2.trimEnd().split("\n")) emit(w, prefix, line2);
-      return;
+      return true;
     }
   }
-  lose(w, node, null);
-  writeBlocks(w, node.fallback, prefix, flags, false);
+  return false;
 }
 function sourceFormReadsBack(w, node, spelling2) {
   if (matchesVerifiedSource(w, node, spelling2)) return true;
@@ -34977,7 +35058,7 @@ function sourceFormReadsBack(w, node, spelling2) {
     const probe = attrs === "" ? spelling2 : `${attrs}
 ${spelling2}`;
     const parsed = parseChunk(w, probe).children[0];
-    const expected = (w.lineFeedValues ? withSpelledValues(node) : void 0) ?? node;
+    const expected = withoutCaption((w.lineFeedValues ? withSpelledValues(node) : void 0) ?? node);
     return w.extensions.length === 0 ? sourceCoreEquivalent(expected, parsed, w) : parsed !== void 0 && treesEqual(expected, parsed);
   } catch {
     return false;
@@ -35078,7 +35159,11 @@ function lastFence(w, node, colons = []) {
   return OPAQUE2.includes(at.type) || at.type === "comment" && at.form === "block" ? at : null;
 }
 function hasCaption(node) {
-  return "caption" in node && node.caption !== void 0 && node.caption.children.length > 0;
+  const own = writtenCaption(node);
+  return own !== void 0 && own.children.length > 0;
+}
+function isCaptionedFence(node) {
+  return (node.type === "code_block" || node.type === "block_extension") && hasCaption(node);
 }
 function isOpenColon(w, node) {
   if (hasCaption(node)) return false;
@@ -35097,13 +35182,13 @@ function blankLinesBeforeComment(w, before2, node) {
   return commentBlankLines(w, before2, node);
 }
 function isReadIntoContainer(w, before2, node) {
-  if (before2.type === "code_block" && hasCaption(before2) && node.type === "comment" && node.form === "line") return false;
+  if (isCaptionedFence(before2) && node.type === "comment" && node.form === "line") return false;
   if (isRegionMarker(node) && isOpenContainer(w, before2)) return false;
   if (isCommentLine(node) && isOpenContainer(w, before2)) return lastFence(w, before2) === null;
   return followsReadComment(w, before2, node);
 }
 function commentBlankLines(w, before2, node) {
-  if (before2.type === "code_block" && hasCaption(before2) && node.type === "comment" && node.form === "line") return 0;
+  if (isCaptionedFence(before2) && node.type === "comment" && node.form === "line") return 0;
   if (isRegionMarker(node) && isOpenContainer(w, before2)) return 1;
   if (isCommentLine(node) && isOpenContainer(w, before2)) return lastFence(w, before2) !== null ? 0 : 1;
   return takesLineBelow(w, before2) || (w.forms.get(node) ?? 0) > 0 ? 1 : 0;
@@ -35205,7 +35290,7 @@ function writeSiblings(w, nodes, prefix, flags, layout) {
     beforeSibling(w, nodes, at, before2, list4, prefix, layout, nodes[after]);
     markFenceBeforeComment(w, node, next);
     const written = w.lines.length;
-    if (node.type === "code_block" && hasCaption(node)) at = captionedCode(w, nodes, at, prefix, flags);
+    if (isCaptionedFence(node)) at = captionedCode(w, nodes, at, prefix, flags);
     else if (departures === null) writeBlock(w, node, prefix, flags);
     else writeTopBlock(w, node, prefix, flags, departures);
     if (w.lines.length === written) {
@@ -39494,6 +39579,7 @@ var GROUP_CLASSES = ["carve-figure-group"];
 var PANEL_CLASSES = ["carve-figure-panel"];
 var LINE_NUMBERS = "line-numbers";
 var LINE_KEYS = /* @__PURE__ */ new Set(["data-line-start", "data-highlight"]);
+var RENDERER_KEYS = /* @__PURE__ */ new Set([...LINE_KEYS, "alt", "inline"]);
 var CACHED_LEVELS = 64;
 var LINE_STARTS = Array.from({ length: CACHED_LEVELS }, (_, level) => `
 ${"  ".repeat(level)}`);
@@ -39795,6 +39881,7 @@ function figureGroup2(r, node, level) {
   const before2 = r.count;
   for (const child of node.children) {
     if (isCaptionedBlock2(child)) captioned(r, child, level + 1, PANEL_CLASSES);
+    else if (child.type === "block_extension") blockExtension2(r, child, level + 1, PANEL_CLASSES);
     else if (child.type === "table") tablePanel(r, child, level + 1);
     else writeBlock2(r, child.type, child, level + 1);
   }
@@ -39806,10 +39893,10 @@ function figureGroup2(r, node, level) {
 function isCaptionedBlock2(node) {
   return (node.type === "paragraph" || node.type === "code_block" || node.type === "block_quote") && node.caption !== void 0;
 }
-function captioned(r, node, level, base2) {
-  const [outer, kept2] = node.type === "code_block" ? splitLineOptions(node.attrs) : [node.attrs, void 0];
+function captioned(r, node, level, base2, origin = node) {
+  const [outer, kept2] = node.type === "code_block" ? splitAttrs(node.attrs, LINE_KEYS) : [node.attrs, void 0];
   const figure = outer === node.attrs ? node : withAttrs(node, outer);
-  line(r, level, `<figure${tag(r, figure, { base: base2, origin: node })}>`);
+  line(r, level, `<figure${tag(r, figure, { base: base2, origin })}>`);
   const inner = { ...node };
   delete inner.caption;
   delete inner.attrs;
@@ -39823,11 +39910,11 @@ function captioned(r, node, level, base2) {
   captionLine(r, node.caption, "figcaption", level + 1);
   line(r, level, "</figure>");
 }
-function splitLineOptions(attrs) {
+function splitAttrs(attrs, keys) {
   if (attrs === void 0) return [void 0, void 0];
   const classes = attrs.classes ?? [];
   const keyValues = attrs.keyValues ?? [];
-  const isLineKey = ([key]) => LINE_KEYS.has(key.replace(/[A-Z]/g, (c) => c.toLowerCase()));
+  const isLineKey = ([key]) => keys.has(key.replace(/[A-Z]/g, (c) => c.toLowerCase()));
   if (!classes.includes(LINE_NUMBERS) && !keyValues.some(isLineKey)) return [attrs, void 0];
   const outer = {};
   const kept2 = {};
@@ -39924,15 +40011,42 @@ function include2(r, node, level) {
   const text = caption3?.type === "paragraph" ? plainText(caption3.children) : "";
   if (text !== "") line(r, level, `<p>${escapeText(text)}</p>`);
 }
-function blockExtension2(r, node, level) {
+function reportFallback(r, node) {
+  if (r.failedExtension === node) return;
+  loss(r, node, "extension-fallback-rendered", `Rendered the fallback of the extension "${node.name}", which has no matching renderer`);
+}
+function captionedExtension(r, node, fence3, level, base2) {
+  const [outer, kept2] = splitAttrs(node.attrs, RENDERER_KEYS);
+  const { caption: caption3, ...code3 } = fence3;
+  const inner = withAttrs({ ...node, fallback: [code3] }, kept2);
+  delete inner.lang;
+  delete inner.dir;
+  const markup = r.resolution.markupLines.get(node);
+  if (node.pos !== void 0 && markup !== void 0) inner.pos = { ...node.pos, startLine: markup };
+  const rendered = r.renderExtension(inner, level + 1, node);
+  if (rendered === null) {
+    reportFallback(r, node);
+    const block22 = withAttrs({ ...fence3 }, node.attrs);
+    if (node.lang !== void 0) block22.lang = node.lang;
+    if (node.dir !== void 0) block22.dir = node.dir;
+    if (node.pos !== void 0) block22.pos = node.pos;
+    if (markup !== void 0) r.resolution.markupLines.set(block22, markup);
+    return captioned(r, block22, level, base2, node);
+  }
+  line(r, level, `<figure${tag(r, withAttrs(node, outer), { base: base2, origin: node })}>`);
+  line(r, level + 1, rendered);
+  captionLine(r, caption3, "figcaption", level + 1);
+  line(r, level, "</figure>");
+}
+function blockExtension2(r, node, level, base2 = NO_CLASSES) {
+  const fence3 = captionedFence(node);
+  if (fence3 !== void 0) return captionedExtension(r, node, fence3, level, base2);
   const rendered = r.renderExtension(node, level);
   if (rendered !== null) {
     line(r, level, rendered);
     return;
   }
-  if (r.failedExtension !== node) {
-    loss(r, node, "extension-fallback-rendered", `Rendered the fallback of the extension "${node.name}", which has no matching renderer`);
-  }
+  reportFallback(r, node);
   const tag2 = attributes(r, node, {});
   if (tag2 === "") return writeBlocks2(r, node.fallback, level);
   line(r, level, `<div${tag2}>`);
@@ -39945,7 +40059,7 @@ function isBlockNode(node) {
 function isInlineNode2(node) {
   return NODE_TABLE.INLINES.includes(node.type);
 }
-function rendererHost(r, blockDepth) {
+function rendererHost(r, blockDepth, captioned23) {
   return {
     blocks: (nodes, depth2 = 0) => {
       const previous = r.out;
@@ -39986,7 +40100,8 @@ function rendererHost(r, blockDepth) {
     mode: r.settings.mode,
     urlPolicy: r.settings.urlPolicy,
     sourceLines: r.settings.sourceLines,
-    blockDepth
+    blockDepth,
+    captioned: captioned23
   };
 }
 function useId(used, id) {
@@ -40364,7 +40479,7 @@ function renderDocument(document, settings, resolution, losses, bidi, source, ta
     r.derivedLeft = snippets.left;
     r.derivedReported = snippets.reported;
   }
-  r.renderExtension = (node, level = 0) => {
+  r.renderExtension = (node, level = 0, claimed) => {
     const renderer = settings.renderers[node.name];
     if (renderer === void 0 || renderer.version !== node.version) return null;
     const channel = settings.mode === "static" ? renderer.buildTime : renderer.render;
@@ -40385,7 +40500,7 @@ function renderDocument(document, settings, resolution, losses, bidi, source, ta
       longDescriptions: r.longDescriptions.slice()
     };
     try {
-      const result = channel(node, rendererHost(r, level));
+      const result = channel(node, rendererHost(r, level, claimed !== void 0));
       if (typeof result !== "string") throw new TypeError("renderer returned a value that is not a string");
       return result;
     } catch (error) {
@@ -40404,8 +40519,8 @@ function renderDocument(document, settings, resolution, losses, bidi, source, ta
       r.longDescriptions = before2.longDescriptions;
       const detail = error instanceof Error ? error.message : String(error);
       const message2 = `the extension ${node.name} renderer failed: ${detail}; its fallback is written unresolved`;
-      loss(r, node, "extension-renderer-failed", message2);
-      r.failedExtension = node;
+      loss(r, claimed ?? node, "extension-renderer-failed", message2);
+      r.failedExtension = claimed ?? node;
       return null;
     }
   };
@@ -42232,7 +42347,7 @@ var VOID_ELEMENTS = /* @__PURE__ */ new Set([
   TAG_NAMES.WBR
 ]);
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-GK2BVL2E.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-XLTK6H7W.js
 var TREATMENTS = new Map([
   ...["acronym", "bdi", "bdo", "big", "button", "cite", "data", "dfn", "font", "label", "output", "q", "samp", "small", "tt", "var"].map((name) => [name, "span"]),
   ...["address", "article", "center", "details", "dialog", "fieldset", "footer", "form", "header", "hgroup", "main", "nav", "search"].map((name) => [name, "div"]),
@@ -42327,7 +42442,7 @@ var SVG_SCOPE = /* @__PURE__ */ new Set([$2.DESC, $2.FOREIGN_OBJECT, $2.TITLE]);
 var SELECT_RULES = /* @__PURE__ */ new Set([$2.SELECT, $2.OPTION, $2.OPTGROUP, $2.HR, $2.INPUT]);
 var HEADINGS = /* @__PURE__ */ new Set([$2.H1, $2.H2, $2.H3, $2.H4, $2.H5, $2.H6]);
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-X54466BH.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-ORSNTCUT.js
 function isPlainObject2(value2) {
   if (typeof value2 !== "object" || value2 === null) return false;
   const prototype = Object.getPrototypeOf(value2);
@@ -42415,7 +42530,7 @@ function checkOptions2(options, kinds) {
   }
 }
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-G7U5VWDA.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-L7HMBKJ6.js
 var RESERVED_WRITER_TARGETS = ["markdown", "plain", "ansi"];
 var EXPORT_WRITER = /* @__PURE__ */ Symbol.for("@markup-carve/carve.exportWriter");
 function isExportWriter(writer) {
@@ -42469,7 +42584,7 @@ function createWriterRegistry() {
 }
 var builtIn = createWriterRegistry();
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-VYBW6VJD.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-USUB6J5H.js
 var INLINE_TYPES = new Set(NODE_TABLE.INLINES);
 var CarveLayoutError = class extends Error {
   path;
@@ -52298,7 +52413,7 @@ var IMPLEMENTED_RULES = [
   ...Object.keys(CATALOG).filter((id) => "status" in CATALOG[id] && CATALOG[id].status === "void").map((id) => ({ id }))
 ];
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-MIR6J76U.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-Q3OH2ISB.js
 function selectedTab(tabs) {
   const marked = tabs.findIndex((tab) => tab.attrs?.keyValues?.some(([key]) => key === "selected") === true);
   return marked < 0 ? 0 : marked;
@@ -52492,7 +52607,7 @@ var K = Uint32Array.from([
 ]);
 var SPEC_VERSION = Object.freeze({
   version: "0.2",
-  commit: "197a42ca8c04f5f26ca62e193288f652bfb48003"
+  commit: "8d4bd6530fece8d0ba2823f426faf373464f5ec9"
 });
 var NODE_TYPES = Object.freeze({
   block: Object.freeze([
@@ -52565,7 +52680,7 @@ var NODE_TYPES = Object.freeze({
 });
 var SMART_PUNCTUATION = Object.freeze(SMART_KIND_NAMES.map((kind, at) => Object.freeze({ kind, glyph: SMART_GLYPHS[at], source: SMART_SOURCES[at] })));
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-AJCFKXQF.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-WPQLLP4R.js
 var SVG_NS = "http://www.w3.org/2000/svg";
 var XLINK_NS = "http://www.w3.org/1999/xlink";
 var PREFIXED_NAMES = /* @__PURE__ */ new Set(["xlink:href", "xmlns:xlink", "xml:space"]);
@@ -53101,8 +53216,9 @@ function withClass(attrs, base2) {
 
 // node_modules/@markup-carve/carve/dist/extensions.js
 function bareFallback(node) {
-  const copy2 = structuredClone(node);
+  const copy2 = { ...node };
   delete copy2.attrs;
+  if (node.pos !== void 0) copy2.pos = { ...node.pos };
   return copy2;
 }
 var CODE2 = "carve.codeCallouts.code";
@@ -54822,7 +54938,7 @@ function panel(m, node) {
   if (caption3 === void 0) return block(m, node);
   loss2(m.x, node, "markdown-caption-flattened", "Flattened a caption in Markdown");
   const text = trimLine(delimited(captionText(m, caption3), "*", "em"));
-  return `${withoutCaption(node, () => block(m, node))}${text === "" ? "" : `${text}
+  return `${withoutCaption2(node, () => block(m, node))}${text === "" ? "" : `${text}
 
 `}`;
 }
@@ -55007,7 +55123,7 @@ function table3(m, node) {
   return captioned2(m, node, `${out}
 `, node.caption, "\n\n");
 }
-function withoutCaption(node, write2) {
+function withoutCaption2(node, write2) {
   const caption3 = node.caption;
   delete node.caption;
   try {
@@ -55400,7 +55516,7 @@ function panel2(s, node) {
   const caption3 = node.type === "paragraph" || node.type === "code_block" || node.type === "block_quote" ? node.caption : void 0;
   if (caption3 === void 0) return block2(s, node);
   const line2 = captionLine2(s, caption3);
-  const host = trim2(withoutCaption2(node, () => block2(s, node)));
+  const host = trim2(withoutCaption22(node, () => block2(s, node)));
   return `${s.ansi ? style(s, line2, ITALIC + DIM) : line2}
 ${host}
 
@@ -55682,7 +55798,7 @@ function span22(s, children2, abbr) {
   if (abbr === "" || !drawDerived(s.x, { type: "text", value: abbr }, abbr)) return inner;
   return `${inner}${style(s, ` (${clean2(s, abbr)})`, DIM)}`;
 }
-function withoutCaption2(node, write2) {
+function withoutCaption22(node, write2) {
   const caption3 = node.caption;
   delete node.caption;
   try {
