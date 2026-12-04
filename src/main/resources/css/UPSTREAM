@@ -1,16 +1,13 @@
 # What the vendored carve-css layers are a copy OF.
 #
-# Read by tools/check-carve-css-drift.sh (which checks the pinned main
-# commit and compares bytes) and by CarveCssResourcesTest (which compares the
-# SHA-256s offline, so a hand-edit fails the build without network).
-#
-# source: markup-carve/carve-css main
+# Read by tools/check-carve-css-drift.sh and by CarveCssResourcesTest.
+# source: markup-carve/carve-css tag 0.2.0
 # Lines are `key value` or `sha256 <digest> <bytes> <file>`.
 
-version 0.1.10
-commit b95e688b0659799952b2149ebd94ae3c8cea85c6
+version 0.2.0
+commit ea114062a52f9208b6bb6cfac8730b39c23850af
 
-sha256 8e85f488b1e2f6e3cf1a80e4834f29b1b547b3fb83f807178b842d4dc2df677d 5976 tokens.css
-sha256 24db78b4b79e72c907377b54b712a43b7d6ce629c32e6cd8d6da9c877eb25583 16885 recipes.css
-sha256 c7f2bc08462b4981d4da9950e0d3c4c4b2de18d68756b6dff07d406fa8587d3f 3669 contrast.css
-sha256 8cb3e886e6f364c456182a200e92f05f0dfbf1985ee9ba0ddba183b36a8797d1 17645 extensions.css
+sha256 e653620c90a3fc074976ed5ae4d23f7d6d26b977e66889c8be884ff5e315e355 5975 tokens.css
+sha256 8b636234c46596934b6e8759f3a673b8c97b5118cb2a93149bec4c55f6f0bcf2 16884 recipes.css
+sha256 769320222b2fb88908e0d52ad33a75f456c1d3738636171a85def8fe70622bd0 3668 contrast.css
+sha256 0500b62e9e8d59805dc1774eb05a561463715c08eb815cc90237e837b37f70a1 17644 extensions.css
