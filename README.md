@@ -3,7 +3,6 @@
 [![JetBrains Marketplace](https://img.shields.io/jetbrains/plugin/v/32204-carve.svg)](https://plugins.jetbrains.com/plugin/32204-carve)
 [![Downloads](https://img.shields.io/jetbrains/plugin/d/32204-carve.svg)](https://plugins.jetbrains.com/plugin/32204-carve)
 [![Build](https://img.shields.io/github/actions/workflow/status/markup-carve/intellij-carve/build.yml?branch=main)](https://github.com/markup-carve/intellij-carve/actions/workflows/build.yml)
-[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 Carve support for JetBrains IDEs, with highlighting, preview, and optional language server features. Plugin version 0.2.0 targets JetBrains IDE 2025.1 and later. See the [Carve documentation](https://markup-carve.github.io/carve/) for the markup language.
 
