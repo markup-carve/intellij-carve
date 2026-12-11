@@ -6,6 +6,7 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.util.concurrent.TimeUnit
 
 /**
  * Locates the bundled carve-lsp server (vendored under resources/lsp/server.js
@@ -90,6 +91,25 @@ object NodeLocator {
         }
         return null
     }
+
+    /** The floor of the bundled carve-lsp and carve-js (`engines.node`). */
+    const val MIN_MAJOR = 20
+
+    /** The major version `node --version` reports, or null if it cannot be read. */
+    fun majorVersion(nodePath: String): Int? = try {
+        val process = ProcessBuilder(nodePath, "--version").redirectErrorStream(true).start()
+        if (!process.waitFor(5, TimeUnit.SECONDS)) {
+            process.destroyForcibly()
+            null
+        } else {
+            parseMajor(process.inputStream.bufferedReader().readText())
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    fun parseMajor(versionOutput: String): Int? =
+        Regex("""^\s*v?(\d+)\.""").find(versionOutput)?.groupValues?.get(1)?.toIntOrNull()
 
     private fun isWindows(): Boolean =
         System.getProperty("os.name").orEmpty().lowercase().contains("win")

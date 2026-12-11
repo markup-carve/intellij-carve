@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixes
+
+- The language server no longer starts on Node.js older than 20, which the bundled carve-lsp needs; every file's analysis failed with `text.isWellFormed is not a function`. The plugin now names the found version and points to **Settings | Tools | Carve** instead.
+
 ## [0.2.0] - 2026-12-04
 The plugin reads, previews and edits documents as Carve 0.2.
 
