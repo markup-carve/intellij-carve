@@ -53,3 +53,28 @@ test('vendored preview grammar keeps operators and braced closers separate', () 
     assert.ok(!preview.hljs.highlight(source, { language: 'carve' }).value.includes('<span class="hljs-punctuation">+</span>'), source)
   }
 })
+
+test('shipped Carve grammar scopes exact arrows and leaves comparisons plain', () => {
+  const preview = vm.createContext({})
+  const assets = new URL('../src/main/resources/preview-assets/', import.meta.url)
+  for (const path of ['highlight/highlight.min.js', 'carve/highlightjs-carve.js']) {
+    vm.runInContext(readFileSync(new URL(path, assets), 'utf8'), preview)
+  }
+  preview.hljs.registerLanguage('carve', preview.carveHljs)
+  const highlight = source => preview.hljs.highlight(source, { language: 'carve' }).value
+
+  const arrows = [
+    '<--->', '<-->', '<---', '<--', '--->', '-->',
+    '<===>', '<==>', '<===', '<==', '===>', '==>',
+  ]
+  for (const arrow of arrows) {
+    const escaped = arrow.replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+    assert.ok(highlight(`a ${arrow} b`).includes(`<span class="hljs-literal">${escaped}</span>`), arrow)
+  }
+  for (const plain of ['<=>', '<->', '!==']) {
+    assert.equal(highlight(`a ${plain} b`), `a ${plain.replaceAll('<', '&lt;').replaceAll('>', '&gt;')} b`)
+  }
+  assert.ok(highlight('a >-- b').includes('&gt;<span class="hljs-literal">--</span>'))
+  assert.ok(highlight('a >--> b').includes('&gt;<span class="hljs-literal">--&gt;</span>'))
+  assert.ok(highlight('a -==> b').includes('-<span class="hljs-literal">==&gt;</span>'))
+})
