@@ -36,7 +36,7 @@ class CarveOperatorGrammarTest {
         for (input in listOf("{-a <=---} tail\n", "{=a <=--=} tail\n")) {
             val snapshot = CarveTextMateTokenizer.snapshot(input)
             assertTrue("comparison must be scoped: $snapshot", snapshot.contains("<= -> source.carve"))
-            assertTrue("dash must be scoped: $snapshot", snapshot.contains("constant.character.entity.typography.carve"))
+            assertTrue("dash must be scoped: $snapshot", Regex("(?m)^-- -> .*constant\\.character\\.entity\\.typography\\.carve$").containsMatchIn(snapshot))
             assertTrue("span must close: $snapshot", snapshot.contains(" tail") && !snapshot.contains(" tail -> source.carve markup"))
         }
     }

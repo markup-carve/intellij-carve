@@ -2936,6 +2936,10 @@
               "match": "\\{-"
             },
             {
+              "name": "constant.character.entity.typography.carve",
+              "match": "-{2,}(?=-\\})"
+            },
+            {
               "match": "-"
             },
             {
@@ -5356,6 +5360,10 @@
             },
             {
               "match": "\\{-"
+            },
+            {
+              "name": "constant.character.entity.typography.carve",
+              "match": "-{2,}(?=-\\})"
             },
             {
               "match": "-"
