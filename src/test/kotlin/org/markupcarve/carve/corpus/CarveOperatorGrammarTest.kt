@@ -48,6 +48,18 @@ class CarveOperatorGrammarTest {
     }
 
     @Test
+    fun loneOperatorCharactersLeaveDashRunsToTypography() {
+        for ((source, run) in listOf(
+            "a >-- b\n" to "--", "a=-- b\n" to "--",
+            "a !-- b\n" to "--", "a >--- b\n" to "---",
+        )) {
+            val snapshot = CarveTextMateTokenizer.snapshot(source)
+            assertTrue("dash after operator must be scoped: $snapshot",
+                Regex("(?m)^$run -> .*constant\\.character\\.entity\\.typography\\.carve$").containsMatchIn(snapshot))
+        }
+    }
+
+    @Test
     fun rejectedRunsStayPlain() {
         val refused = listOf("<->", "<=>", "---->", "<====", "!==", ">>=", "=>=")
         for (run in refused) {
