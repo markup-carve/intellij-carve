@@ -36,8 +36,16 @@ test('vendored preview grammar keeps operators and braced closers separate', () 
     ['{=x--=}', '{=x<span class="hljs-literal">--</span>=}'],
     ['{=x---=}', '{=x<span class="hljs-literal">---</span>=}'],
     ['{=x----=}', '{=x<span class="hljs-literal">----</span>=}'],
+    ['a--=b', 'a<span class="hljs-literal">--</span>=b'],
+    ['a---=b', 'a<span class="hljs-literal">---</span>=b'],
+    ['a-->!b', 'a<span class="hljs-literal">--&gt;</span>!b'],
+    ['a!-->b', 'a!<span class="hljs-literal">--&gt;</span>b'],
+    ['a<--!b', 'a<span class="hljs-literal">&lt;--</span>!b'],
   ]
   for (const [source, expected] of cases) {
     assert.ok(preview.hljs.highlight(source, { language: 'carve' }).value.includes(expected), source)
+  }
+  for (const source of ['>no space\n+', '-\titem\n+']) {
+    assert.ok(!preview.hljs.highlight(source, { language: 'carve' }).value.includes('<span class="hljs-punctuation">+</span>'), source)
   }
 })
