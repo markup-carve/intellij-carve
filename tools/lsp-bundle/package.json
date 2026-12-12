@@ -2,10 +2,10 @@
   "name": "intellij-carve-lsp-bundle",
   "private": true,
   "dependencies": {
-    "@markup-carve/carve-lsp": "0.2.0"
+    "@markup-carve/carve-lsp": "github:markup-carve/carve-lsp#2419532c1fa59ca2c219a38ee1a8cdac3db9e912"
   },
   "overrides": {
-    "@markup-carve/carve": "0.2.0"
+    "@markup-carve/carve": "github:markup-carve/carve-js#aec95fdc1edab4398e3c19a58909691befd2f04e"
   },
   "devDependencies": {
     "esbuild": "0.28.2"
