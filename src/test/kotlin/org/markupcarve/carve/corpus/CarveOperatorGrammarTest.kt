@@ -25,6 +25,13 @@ class CarveOperatorGrammarTest {
     }
 
     @Test
+    fun arrowBeforeDeletionCloserLeavesCloserAvailable() {
+        val snapshot = CarveTextMateTokenizer.snapshot("{-<---} and plain\n")
+        assertTrue("deletion must close: $snapshot", snapshot.contains("-} -> source.carve markup.deleted.critic.carve keyword.control.critic.carve"))
+        assertTrue("following text must be plain: $snapshot", snapshot.contains(" and plain") && !snapshot.contains(" and plain -> source.carve markup.deleted"))
+    }
+
+    @Test
     fun rejectedRunsStayPlain() {
         val refused = listOf("<->", "<=>", "---->", "<====", "!==", ">>=", "=>=")
         for (run in refused) {

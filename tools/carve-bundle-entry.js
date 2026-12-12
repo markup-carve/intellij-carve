@@ -7,7 +7,7 @@ export * from './public/index.ts'
 export { flatten } from './src/flatten.ts'
 export * as extensions from './public/extensions.ts'
 export * as exporters from './public/export.ts'
-export * as importers from './public/import.ts'
+export * as importers from './import/src/index.ts'
 import { renderWithDocumentTransforms } from './public/index.ts'
 
 // The preview render: the document transforms of the extension set (C2-X-053) run first.
