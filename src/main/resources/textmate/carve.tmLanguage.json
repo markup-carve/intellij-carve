@@ -3369,6 +3369,17 @@
               "include": "#mentions-tags"
             },
             {
+              "name": "constant.character.entity.typography.carve",
+              "match": "(?<![-<>=!])(?:<--->|<-->|<---|<--|--->|-->|<===>|<==>|<===|<==|===>|==>)(?==\\})"
+            },
+            {
+              "name": "constant.character.entity.typography.carve",
+              "match": "(?<![<>=!])(?:!=|<=|>=)(?==\\})"
+            },
+            {
+              "match": "(?<![<>=!])[-<>=!]+(?==\\})"
+            },
+            {
               "include": "#smart-typography"
             }
           ]
@@ -4492,6 +4503,14 @@
         {
           "name": "constant.character.escape.carve",
           "match": "\\\\[\\\\`*_{}\\[\\]()#+\\-.!~^/<>@%|=,]"
+        },
+        {
+          "match": "(<!)(--)(?=\\s)",
+          "captures": {
+            "2": {
+              "name": "constant.character.entity.typography.carve"
+            }
+          }
         },
         {
           "match": "(?<![-<>=!{])(?=[-<>=!]*[<>=!])(?!(?:[-<>=!]*?(?:(?<![<>=!])|(?<=\\{=))(?:!=|<=|>=)(?![<>=!])))(?!(?:<--->|<-->|<---|<--|--->|-->|<===>|<==>|<===|<==|===>|==>)(?![-<>=!]))[-<>=!]{2,}"
@@ -5706,6 +5725,17 @@
             },
             {
               "include": "#mentions-tags"
+            },
+            {
+              "name": "constant.character.entity.typography.carve",
+              "match": "(?<![-<>=!])(?:<--->|<-->|<---|<--|--->|-->|<===>|<==>|<===|<==|===>|==>)(?==\\})"
+            },
+            {
+              "name": "constant.character.entity.typography.carve",
+              "match": "(?<![<>=!])(?:!=|<=|>=)(?==\\})"
+            },
+            {
+              "match": "(?<![<>=!])[-<>=!]+(?==\\})"
             },
             {
               "include": "#smart-typography"

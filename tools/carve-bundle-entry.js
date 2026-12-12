@@ -1,14 +1,14 @@
 // Entry of src/main/resources/js/carve.iife.js, bundled by tools/build-carve-bundle.sh
-// from inside a carve-js checkout, so `./dist` is that checkout's build. The global
+// from inside a carve-js checkout, so the public and internal modules share one source graph. The global
 // `carve` holds the 0.2 root API and the standard extensions, the Markdown, plain
 // text and ANSI exports and the importers under their own names.
-export * from './dist/index.js'
+export * from './public/index.ts'
 // The editor's explicit flatten action remains an engine helper outside the public root API.
 export { flatten } from './src/flatten.ts'
-export * as extensions from './dist/extensions.js'
-export * as exporters from './dist/export.js'
-export * as importers from './dist/import.js'
-import { renderWithDocumentTransforms } from './dist/index.js'
+export * as extensions from './public/extensions.ts'
+export * as exporters from './public/export.ts'
+export * as importers from './public/import.ts'
+import { renderWithDocumentTransforms } from './public/index.ts'
 
 // The preview render: the document transforms of the extension set (C2-X-053) run first.
 export function renderPreview(document, options) {

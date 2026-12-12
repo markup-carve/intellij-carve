@@ -19,6 +19,12 @@ class CarveOperatorGrammarTest {
     }
 
     @Test
+    fun arrowBeforeBracedHighlightCloserIsTypography() {
+        val snapshot = CarveTextMateTokenizer.snapshot("{=a -->=}\n")
+        assertTrue("braced highlight arrow: $snapshot", snapshot.contains("--> -> source.carve markup.changed.carve constant.character.entity.typography.carve"))
+    }
+
+    @Test
     fun rejectedRunsStayPlain() {
         val refused = listOf("<->", "<=>", "---->", "<====", "!==", ">>=", "=>=")
         for (run in refused) {

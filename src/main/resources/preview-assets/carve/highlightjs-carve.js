@@ -4510,6 +4510,12 @@ function isolateResumeMatchers(mode) {
         const skip = nests ? `${sameKindAtoms(d)}|(?!${sameKindAtoms(d)})` : '';
         mode.contains = [
             ESCAPE, CRITIC_COMMENT, DELIMITED_COMMENT, ...unscoped,
+            ...(mode === DELETE ? [
+                { className: 'literal', begin: /(?<![-<>=!])(?:<--->|<-->|<---|<--|--->|-->|<===>|<==>|<===|<==|===>|==>)(?=-\})/, relevance: 0 },
+                { className: 'literal', begin: /(?<![<>=!])(?:!=|<=|>=)(?=-\})/, relevance: 0 },
+                { begin: /(?<![-<>=!])(?=[-<>=!]*[<>=!])[-<>=!]{2,}(?=-\})/, relevance: 0 },
+                { begin: /-(?=-\})/, relevance: 0 },
+            ] : []),
             ...(nests ? [{ begin: new RegExp(`\\{${d}${d}\\}`), relevance: 0 }] : []),
             { className: 'code', begin: /(?:\$\$?|!)?`+(?![^`\n]{0,4096}`)/, end: new RegExp(`(?=${closer})`) },
             {
@@ -4524,6 +4530,22 @@ function isolateResumeMatchers(mode) {
             OPAQUE_DESTINATION,
         ];
     }
+
+    // The `=` of a braced highlight's `=}` is a closer, not an operator
+    // neighbor. Claim an arrow at that edge before the whole-run text sink.
+    const arrowAtHighlightCloser = {
+        className: 'literal',
+        begin: /(?:(?<![-<>=!])|(?<=\{=))(?:<--->|<-->|<---|<--|--->|-->|<===>|<==>|<===|<==|===>|==>)(?==\})/,
+        relevance: 0,
+    };
+    const signAtHighlightCloser = {
+        className: 'literal',
+        begin: /(?<!-)(?:(?<![<>=!])|(?<=\{=))(?:!=|<=|>=)(?==\})/,
+        relevance: 0,
+    };
+    const dashAtHighlightCloser = { className: 'literal', begin: /-{2,}(?=[<!=]=?=\})/, relevance: 0 };
+    const invalidAtHighlightCloser = { begin: /(?<![<>=!])[-<>=!]+(?==\})/, relevance: 0 };
+    FORCED_HIGHLIGHT.contains.splice(FORCED_HIGHLIGHT.contains.indexOf(OPERATOR_TEXT), 0, arrowAtHighlightCloser, signAtHighlightCloser, dashAtHighlightCloser, invalidAtHighlightCloser);
 
     /*
      * A fence inside a container (an item, a description, a footnote or a

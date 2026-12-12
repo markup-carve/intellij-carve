@@ -21,7 +21,7 @@ HLJS_VERSION="11.9.0"
 CHARTJS_VERSION="4.5.1"
 MATHJAX_VERSION="3.2.2"
 MERMAID_VERSION="11.17.2"
-CARVE_GRAMMARS_TAG="f450a6577f0a0f8a90bbeebdc5261a1b83d4cd4d"
+CARVE_GRAMMARS_TAG="bc7f1c5a6ffa74d884b91373fdebad0426c25e0d"
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 dest="$repo_root/src/main/resources/preview-assets"

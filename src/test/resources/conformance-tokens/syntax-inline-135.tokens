@@ -1,0 +1,21 @@
+a  -> source.carve
+!== b, a  -> source.carve
+>>= b, x  -> source.carve
+<<= 1, f  -> source.carve
+>=> g, f  -> source.carve
+<=< g, x  -> source.carve
+=>= y, a  -> source.carve
+!=! b\n -> source.carve
+a  -> source.carve
+!= -> source.carve constant.character.entity.typography.carve
+ b, a -> source.carve
+!= -> source.carve constant.character.entity.typography.carve
+b, 0 -> source.carve
+<= -> source.carve constant.character.entity.typography.carve
+x -> source.carve
+<= -> source.carve constant.character.entity.typography.carve
+1, x  -> source.carve
+>= -> source.carve constant.character.entity.typography.carve
+ y, a -> source.carve
+<= -> source.carve constant.character.entity.typography.carve
+b -> source.carve
