@@ -76,6 +76,7 @@ class CarveOperatorGrammarTest {
             "a >---- b\n" to "----", "a <---- b\n" to "----",
             "a--=b\n" to "--", "a---=b\n" to "---",
             "a-->!b\n" to "-->", "a!-->b\n" to "-->",
+            "a --< b\n" to "--", "a -->- b\n" to "-->",
         )) {
             val snapshot = CarveTextMateTokenizer.snapshot(source)
             assertTrue("dash after operator must be scoped: $snapshot",
@@ -85,7 +86,7 @@ class CarveOperatorGrammarTest {
 
     @Test
     fun rejectedRunsStayPlain() {
-        val refused = listOf("<->", "<=>", "---->", "<====", "!==", ">>=", "=>=")
+        val refused = listOf("<->", "<=>", "---->", "-------->", "<====", "!==", ">>=", "=>=")
         for (run in refused) {
             val snapshot = CarveTextMateTokenizer.snapshot("a $run b\n")
             assertFalse("$run should stay plain: $snapshot", snapshot.contains("typography.carve"))

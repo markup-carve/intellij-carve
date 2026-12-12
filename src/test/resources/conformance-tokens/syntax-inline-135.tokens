@@ -1,11 +1,9 @@
-a  -> source.carve
-!== b, a  -> source.carve
+a !== b, a  -> source.carve
 >>= b, x  -> source.carve
 <<= 1, f  -> source.carve
 >=> g, f  -> source.carve
 <=< g, x  -> source.carve
-=>= y, a  -> source.carve
-!=! b\n -> source.carve
+=>= y, a !=! b\n -> source.carve
 a  -> source.carve
 != -> source.carve constant.character.entity.typography.carve
  b, a -> source.carve
