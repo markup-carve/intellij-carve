@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-12
+
+- Update the independent editor grammar and preview highlighter to the exact Carve 0.2.1 arrow and comparison runs. Invalid longer runs remain plain.
+
+**Full Changelog**: https://github.com/markup-carve/intellij-carve/compare/0.2.0...0.2.1
+
 ### Fixes
 
 - The language server no longer starts on Node.js older than 20, which the bundled carve-lsp needs; every file's analysis failed with `text.isWellFormed is not a function`. The plugin now names the found version and points to **Settings | Tools | Carve** instead.
