@@ -48,6 +48,15 @@ class CarveOperatorGrammarTest {
     }
 
     @Test
+    fun longDashBeforeDeletionCloserKeepsFollowingTextPlain() {
+        for (input in listOf("{-a ----} tail\n", "{-a -----} tail\n")) {
+            val snapshot = CarveTextMateTokenizer.snapshot(input)
+            assertTrue("deletion must close: $snapshot", snapshot.contains("-} -> source.carve markup.deleted.critic.carve keyword.control.critic.carve"))
+            assertTrue("following text must be plain: $snapshot", snapshot.contains(" tail") && !snapshot.contains(" tail -> source.carve markup.deleted"))
+        }
+    }
+
+    @Test
     fun loneOperatorCharactersLeaveDashRunsToTypography() {
         for ((source, run) in listOf(
             "a >-- b\n" to "--", "a=-- b\n" to "--",
