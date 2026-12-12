@@ -1,13 +1,13 @@
 # What the vendored carve-css layers are a copy OF.
 #
 # Read by tools/check-carve-css-drift.sh and by CarveCssResourcesTest.
-# source: markup-carve/carve-css tag 0.2.0
+# source: markup-carve/carve-css tag 0.2.1
 # Lines are `key value` or `sha256 <digest> <bytes> <file>`.
 
-version 0.2.0
-commit ea114062a52f9208b6bb6cfac8730b39c23850af
+version 0.2.1
+commit ae8fa4c414d43158e7f365896101cea293411ef9
 
-sha256 e653620c90a3fc074976ed5ae4d23f7d6d26b977e66889c8be884ff5e315e355 5975 tokens.css
-sha256 8b636234c46596934b6e8759f3a673b8c97b5118cb2a93149bec4c55f6f0bcf2 16884 recipes.css
-sha256 769320222b2fb88908e0d52ad33a75f456c1d3738636171a85def8fe70622bd0 3668 contrast.css
-sha256 0500b62e9e8d59805dc1774eb05a561463715c08eb815cc90237e837b37f70a1 17644 extensions.css
+sha256 ef4d88129efe3cd4a6818c7195fe634a91e90b360e23daa9c1e05817592c5322 5975 tokens.css
+sha256 2f559afbb78d489542db7b63ca3465a40ade301aeecbfe4529bc81b9f9b06717 16884 recipes.css
+sha256 0af673e87ae7d48a1b8e396c7175950826eacc7403b9db7fa016decfa7d1cea1 3668 contrast.css
+sha256 7fbccf3c84ff3489597a2ee20b2105d51b359d83b5d853d68d5539520dda167b 17644 extensions.css

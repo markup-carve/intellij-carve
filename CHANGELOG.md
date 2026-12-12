@@ -9,14 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.2.1] - 2026-12-12
 
-- Update the independent editor grammar and preview highlighter to the exact Carve 0.2.1 arrow and comparison runs. Invalid longer runs remain plain.
-- Bundle the 0.2.1 renderer, Markdown and HTML importers, and language server; refresh the pinned 0.2.1 spec examples and editor token snapshots.
-
-**Full Changelog**: https://github.com/markup-carve/intellij-carve/compare/0.2.0...0.2.1
+The preview, editor highlighting, and language server now follow Carve 0.2.1.
 
 ### Fixes
 
-- The language server no longer starts on Node.js older than 20, which the bundled carve-lsp needs; every file's analysis failed with `text.isWellFormed is not a function`. The plugin now names the found version and points to **Settings | Tools | Carve** instead.
+- The bundled language server now explains when Node.js is older than 20 and points to **Settings | Tools | Carve**. Previously, analysis failed with `text.isWellFormed is not a function` (#342).
+- Editor and preview highlighting recognize the exact 0.2.1 arrow and comparison runs. Invalid longer runs and `+` after an invalid quote stay plain; a dash after `>` retains its smart punctuation scope (#343).
+
+### Improvements
+
+- The preview and import commands use the Carve 0.2.1 renderer and importers. The bundled language server, spec examples, and token snapshots are refreshed for 0.2.1 (#343).
+- The preview includes the published Carve grammar and CSS updates (#343).
+
+**Full Changelog**: https://github.com/markup-carve/intellij-carve/compare/0.2.0...0.2.1
 
 ## [0.2.0] - 2026-12-04
 The plugin reads, previews and edits documents as Carve 0.2.
