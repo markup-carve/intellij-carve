@@ -15,3 +15,22 @@ test('the bundled renderer follows the pinned option-free render corpus', () => 
     assert.equal(String(render(input)).trim(), html.trim(), id)
   }
 })
+
+test('vendored preview grammar keeps operators and braced closers separate', () => {
+  const preview = vm.createContext({})
+  const assets = new URL('../src/main/resources/preview-assets/', import.meta.url)
+  for (const path of ['highlight/highlight.min.js', 'carve/highlightjs-carve.js']) {
+    vm.runInContext(readFileSync(new URL(path, assets), 'utf8'), preview)
+  }
+  preview.hljs.registerLanguage('carve', preview.carveHljs)
+  const cases = [
+    ['{=a -->=}', '<span class="hljs-literal">--&gt;</span>=}'],
+    ['{-a <=---} tail', '<span class="hljs-literal">&lt;=</span><span class="hljs-literal">--</span>-}</span> tail'],
+    ['{=a <=--=} tail', '<span class="hljs-literal">&lt;=</span><span class="hljs-literal">--</span>=}</span> tail'],
+    ['{-x !=--}', '<span class="hljs-literal">!=</span>--}'],
+    ['{=x !=-=}', '<span class="hljs-literal">!=</span>-=}'],
+  ]
+  for (const [source, expected] of cases) {
+    assert.ok(preview.hljs.highlight(source, { language: 'carve' }).value.includes(expected), source)
+  }
+})

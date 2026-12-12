@@ -3,11 +3,15 @@
 function adaptGrammar(grammar, hljs) {
     let paragraphCacheSource;
     const paragraphCache = new Map();
+    const metadataClosers = new Set();
+    function ensureSource(source) {
+        if (source === paragraphCacheSource) return;
+        paragraphCacheSource = source;
+        paragraphCache.clear();
+        metadataClosers.clear();
+    }
     function inParagraph(source, offset) {
-        if (source !== paragraphCacheSource) {
-            paragraphCacheSource = source;
-            paragraphCache.clear();
-        }
+        ensureSource(source);
         let end = offset;
         const visited = [];
         let result = false;
@@ -29,7 +33,8 @@ function adaptGrammar(grammar, hljs) {
                 end = start;
                 continue;
             }
-            result = !/^\*{3,}$|^`{3,}|^\|.*\||^%%[ \t]*#(?:region|endregion)\b|^%{3,}/.test(line);
+            result = !/^\*{3,}$|^`{3,}|^\|.*\||^%%[ \t]*#(?:region|endregion)\b|^%{3,}/.test(line)
+                && !metadataClosers.has(start);
             break;
         }
         for (const position of visited) paragraphCache.set(position, result);
@@ -89,6 +94,18 @@ function adaptGrammar(grammar, hljs) {
         }
     }
     adapt(grammar);
+    // Record only delimiters the grammar actually used to close metadata.
+    // A literal `---` in prose must not interrupt a following paragraph.
+    for (const mode of grammar.contains) {
+        if (mode?.className !== 'meta' || !mode.begin?.source.includes('---')) continue;
+        const closer = mode.starts ?? mode;
+        const prior = closer['on:end'];
+        closer['on:end'] = (match, response) => {
+            ensureSource(match.input);
+            metadataClosers.add(match.index);
+            prior?.(match, response);
+        };
+    }
     const hashHeading = grammar.contains.find(mode => mode?.className === 'section' && mode.begin?.source.includes('#{1,6}'));
     const markerLineHeading = hashHeading['on:begin'];
     hashHeading['on:begin'] = (match, response) => {
@@ -4513,8 +4530,9 @@ function isolateResumeMatchers(mode) {
             ...(mode === DELETE ? [
                 { className: 'literal', begin: /(?<![-<>=!])(?:<--->|<-->|<---|<--|--->|-->|<===>|<==>|<===|<==|===>|==>)(?=-\})/, relevance: 0 },
                 { className: 'literal', begin: /(?<![<>=!])(?:!=|<=|>=)(?=-\})/, relevance: 0 },
-                { begin: /(?<![-<>=!])(?=[-<>=!]*[<>=!])[-<>=!]{2,}(?=-\})/, relevance: 0 },
-                { begin: /-(?=-\})/, relevance: 0 },
+                { className: 'literal', begin: /(?<!-)-{2,}(?=[<!=]*-\})/, relevance: 0 },
+                { begin: /(?<![-<>=!])(?!(?:[-<>=!]*?(?:!=|<=|>=)(?![<>=!])[-<>=!]*-\}))(?!--)[-<>=!]{2,}(?=-\})/, relevance: 0 },
+                { begin: /[<>!=-](?=-\})/, relevance: 0 },
             ] : []),
             ...(nests ? [{ begin: new RegExp(`\\{${d}${d}\\}`), relevance: 0 }] : []),
             { className: 'code', begin: /(?:\$\$?|!)?`+(?![^`\n]{0,4096}`)/, end: new RegExp(`(?=${closer})`) },
@@ -4544,8 +4562,15 @@ function isolateResumeMatchers(mode) {
         relevance: 0,
     };
     const dashAtHighlightCloser = { className: 'literal', begin: /-{2,}(?=[<!=]=?=\})/, relevance: 0 };
-    const invalidAtHighlightCloser = { begin: /(?<![<>=!])[-<>=!]+(?==\})/, relevance: 0 };
-    FORCED_HIGHLIGHT.contains.splice(FORCED_HIGHLIGHT.contains.indexOf(OPERATOR_TEXT), 0, arrowAtHighlightCloser, signAtHighlightCloser, dashAtHighlightCloser, invalidAtHighlightCloser);
+    const longArrowTextAtHighlightCloser = { begin: /(?<![-<>=!])-{4,}>(?==\})/, relevance: 0 };
+    const invalidAtHighlightCloser = {
+        begin: /(?<![-<>=!])(?!(?:[-<>=!]*?(?:!=|<=|>=)(?!=\})(?![<>!]|=(?!\}))[-<>=!]*=\}))[-<>=!]+(?==\})/,
+        relevance: 0,
+    };
+    const terminalOperatorText = { begin: /[<>!](?==\})/, relevance: 0 };
+    FORCED_HIGHLIGHT.contains.splice(FORCED_HIGHLIGHT.contains.indexOf(OPERATOR_TEXT), 0,
+        arrowAtHighlightCloser, signAtHighlightCloser, dashAtHighlightCloser,
+        longArrowTextAtHighlightCloser, invalidAtHighlightCloser, terminalOperatorText);
 
     /*
      * A fence inside a container (an item, a description, a footnote or a

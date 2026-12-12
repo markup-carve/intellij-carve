@@ -25,6 +25,12 @@ class CarveOperatorGrammarTest {
     }
 
     @Test
+    fun longArrowBeforeLiteralBraceStaysTypography() {
+        val snapshot = CarveTextMateTokenizer.snapshot("a <---} b\n")
+        assertTrue("long arrow must keep typography scope: $snapshot", snapshot.contains("<--- -> source.carve constant.character.entity.typography.carve"))
+    }
+
+    @Test
     fun arrowBeforeDeletionCloserLeavesCloserAvailable() {
         val snapshot = CarveTextMateTokenizer.snapshot("{-<---} and plain\n")
         assertTrue("deletion must close: $snapshot", snapshot.contains("-} -> source.carve markup.deleted.critic.carve keyword.control.critic.carve"))
