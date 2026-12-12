@@ -1,3 +1,4 @@
 ==== -> source.carve markup.heading.carve keyword.control.heading.carve
   -> source.carve markup.heading.carve
-Title == -> source.carve markup.heading.carve entity.name.section.carve
+Title  -> source.carve markup.heading.carve entity.name.section.carve
+== -> source.carve markup.heading.carve entity.name.section.carve

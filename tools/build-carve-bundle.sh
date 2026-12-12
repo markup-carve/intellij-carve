@@ -24,9 +24,9 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 carve_js="${1:-$here/../carve-js}"
 out="${2:-$here/src/main/resources/js/carve.iife.js}"
 
-if [ ! -f "$carve_js/dist/index.js" ]; then
-  echo "carve-js dist not found at $carve_js/dist/index.js" >&2
-  echo "Pass the carve-js checkout path, and run 'npm ci && npm run build' there first." >&2
+if [ ! -f "$carve_js/public/index.ts" ]; then
+  echo "carve-js source not found at $carve_js/public/index.ts" >&2
+  echo "Pass the carve-js checkout path, and run 'npm ci' there first." >&2
   exit 1
 fi
 
@@ -36,7 +36,7 @@ mkdir -p "$(dirname "$out")"
 out="$(cd "$(dirname "$out")" && pwd)/$(basename "$out")"
 
 # Run esbuild from inside the carve-js checkout so the module path comments it
-# emits are checkout-relative (dist/...) instead of embedding machine-local
+# emits are checkout-relative (public/ and src/...) instead of embedding machine-local
 # paths from wherever the script happens to be invoked.
 # --target=es2020 keeps the output digestible for GraalJS, and the banner
 # polyfills TextEncoder/TextDecoder, which GraalJS does not provide.

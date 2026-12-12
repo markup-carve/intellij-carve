@@ -1,0 +1,36 @@
+a  -> source.carve
+<-> b, a  -> source.carve
+<--> -> source.carve constant.character.entity.typography.carve
+ b, a  -> source.carve
+<---> -> source.carve constant.character.entity.typography.carve
+ b, a  -> source.carve
+<=> b, a  -> source.carve
+<==> -> source.carve constant.character.entity.typography.carve
+ b, a  -> source.carve
+<===> -> source.carve constant.character.entity.typography.carve
+ b\n -> source.carve
+a  -> source.carve
+--> -> source.carve constant.character.entity.typography.carve
+ b, a  -> source.carve
+---> -> source.carve constant.character.entity.typography.carve
+ b, a  -> source.carve
+<-- -> source.carve constant.character.entity.typography.carve
+ b, a  -> source.carve
+<--- -> source.carve constant.character.entity.typography.carve
+ b, a  -> source.carve
+==> -> source.carve constant.character.entity.typography.carve
+ b, a  -> source.carve
+===> -> source.carve constant.character.entity.typography.carve
+ b, a  -> source.carve
+<== -> source.carve constant.character.entity.typography.carve
+ b, a  -> source.carve
+<=== -> source.carve constant.character.entity.typography.carve
+ b\n -> source.carve
+a  -> source.carve
+----> b, a  -> source.carve
+<==== b, a  -> source.carve
+-> b, a  -> source.carve
+<- b, a  -> source.carve
+=> b, a  -> source.carve
+<= -> source.carve constant.character.entity.typography.carve
+ b -> source.carve

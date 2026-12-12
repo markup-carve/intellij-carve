@@ -13,5 +13,4 @@ x  -> source.carve
  e  -> source.carve
 <== -> source.carve constant.character.entity.typography.carve
  f  -> source.carve
-<=> -> source.carve constant.character.entity.typography.carve
- g -> source.carve
+<=> g -> source.carve

@@ -15,3 +15,41 @@ test('the bundled renderer follows the pinned option-free render corpus', () => 
     assert.equal(String(render(input)).trim(), html.trim(), id)
   }
 })
+
+test('vendored preview grammar keeps operators and braced closers separate', () => {
+  const preview = vm.createContext({})
+  const assets = new URL('../src/main/resources/preview-assets/', import.meta.url)
+  for (const path of ['highlight/highlight.min.js', 'carve/highlightjs-carve.js']) {
+    vm.runInContext(readFileSync(new URL(path, assets), 'utf8'), preview)
+  }
+  preview.hljs.registerLanguage('carve', preview.carveHljs)
+  const cases = [
+    ['{=a -->=}', '<span class="hljs-literal">--&gt;</span>=}'],
+    ['{-a <=---} tail', '<span class="hljs-literal">&lt;=</span><span class="hljs-literal">--</span>-}</span> tail'],
+    ['{=a <=--=} tail', '<span class="hljs-literal">&lt;=</span><span class="hljs-literal">--</span>=}</span> tail'],
+    ['{-x !=--}', '<span class="hljs-literal">!=</span>--}'],
+    ['{=x !=-=}', '<span class="hljs-literal">!=</span>-=}'],
+    ['a >-- b', 'a &gt;<span class="hljs-literal">--</span> b'],
+    ['a=-- b', 'a=<span class="hljs-literal">--</span> b'],
+    ['a >---- b', 'a &gt;<span class="hljs-literal">----</span> b'],
+    ['a <---- b', 'a &lt;<span class="hljs-literal">----</span> b'],
+    ['{=x--=}', '{=x<span class="hljs-literal">--</span>=}'],
+    ['{=x---=}', '{=x<span class="hljs-literal">---</span>=}'],
+    ['{=x----=}', '{=x<span class="hljs-literal">----</span>=}'],
+    ['a -->> b', 'a <span class="hljs-literal">--&gt;</span>&gt; b'],
+    ['a -->< b', 'a <span class="hljs-literal">--&gt;</span>&lt; b'],
+    ['a --< b', 'a <span class="hljs-literal">--</span>&lt; b'],
+    ['a -->- b', 'a <span class="hljs-literal">--&gt;</span>- b'],
+    ['a--=b', 'a<span class="hljs-literal">--</span>=b'],
+    ['a---=b', 'a<span class="hljs-literal">---</span>=b'],
+    ['a-->!b', 'a<span class="hljs-literal">--&gt;</span>!b'],
+    ['a!-->b', 'a!<span class="hljs-literal">--&gt;</span>b'],
+    ['a<--!b', 'a<span class="hljs-literal">&lt;--</span>!b'],
+  ]
+  for (const [source, expected] of cases) {
+    assert.ok(preview.hljs.highlight(source, { language: 'carve' }).value.includes(expected), source)
+  }
+  for (const source of ['>no space\n+', '-\titem\n+']) {
+    assert.ok(!preview.hljs.highlight(source, { language: 'carve' }).value.includes('<span class="hljs-punctuation">+</span>'), source)
+  }
+})

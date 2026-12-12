@@ -124,7 +124,7 @@ object CarveIncludeExpansion {
               // An unread target is named by where it would be, the host's id (I11).
               touch(answer.id || request.path, false, answer.denial || null);
               var outside = answer.denial === 'outside-root' || answer.denial === 'absolute-denied' || answer.denial === 'remote-not-allowed';
-              return { error: outside ? 'outside_root' : 'not_found' };
+              return { error: outside ? 'outside-root' : 'not-found' };
             }
             touch(answer.id, true, null);
             return { text: String(answer.source).replace(/\r(?!\n)/g, '\n'), id: answer.id };
@@ -153,7 +153,7 @@ object CarveIncludeExpansion {
             var warnings = parsed.diagnostics
               .filter(function (d) { return d.code.indexOf('include') === 0; })
               .map(function (d) {
-                var where = place(anchor(parsed.document, d));
+                var where = place(anchor(parsed.tree, d));
                 return { rule: d.code, message: d.message, line: where.line, column: where.column };
               });
             return { warnings: warnings, dependencies: touched, suppressedWarnings: parsed.suppressedDiagnostics };
@@ -172,7 +172,7 @@ object CarveIncludeExpansion {
             includes: { resolver: resolver, file: sourcePath }
           });
           var result = report(parsed);
-          result.html = carve.renderPreview(carve.decorateLinks(parsed.document), options);
+          result.html = carve.renderPreview(carve.decorateLinks(parsed.tree), options);
           return result;
         })
     """.trimIndent()
@@ -193,7 +193,7 @@ object CarveIncludeExpansion {
             includes: { resolver: resolver, file: sourcePath }
           });
           var result = report(parsed);
-          result.carve = carve.flatten(parsed.document).source;
+          result.carve = carve.flatten(parsed.tree).source;
           return result;
         })
     """.trimIndent()

@@ -249,10 +249,10 @@ object CarveConverter {
           var set = e.withExtensions(
             e.details(), e.mermaid(), e.mathBlock(), e.spoiler(), e.chart(), e.codeGroup(), e.listTable(),
             e.citations(), e.glossary(), e.index(), e.imgFence(),
-            { extensions: carve.tabsExtensions, renderers: { 'carve.tabs': carve.tabsRenderer } }
+            e.tabs(), e.headingPermalinks(), e.headingReference()
           );
           return {
-            extensions: set.extensions.concat([e.headingPermalinks(), e.headingReference()]),
+            extensions: set.extensions,
             renderers: set.renderers,
             transforms: set.transforms || [],
             sourceLines: !!sourceLine,

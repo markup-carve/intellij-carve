@@ -71,12 +71,15 @@ Canonical:  -> source.carve
   -> source.carve
 ==> -> source.carve constant.character.entity.typography.carve
   -> source.carve
-<=> -> source.carve constant.character.entity.typography.carve
+<=>\n -> source.carve
 \n -> source.carve
+Deprecated but still rendered:  -> source.carve
+<-  -> source.carve
+->  -> source.carve
+<->\n -> source.carve
 \n -> source.carve
-Deprecated but still rendered: <- -> <->\n -> source.carve
-\n -> source.carve
-Not an arrow: key => value stays literal, and p  -> source.carve
+Not an arrow: key  -> source.carve
+=> value stays literal, and p  -> source.carve
 <= -> source.carve constant.character.entity.typography.carve
  q is a comparison.\n -> source.carve
 \n -> source.carve

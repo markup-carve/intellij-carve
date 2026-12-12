@@ -8,4 +8,6 @@ a  -> source.carve
 +- -> source.carve constant.character.entity.typography.carve
  1, Carve -> source.carve
 (tm) -> source.carve constant.character.entity.typography.carve
-, (c), x -> y, k => v -> source.carve
+, (c), x  -> source.carve
+-> y, k  -> source.carve
+=> v -> source.carve

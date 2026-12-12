@@ -3,11 +3,15 @@
 function adaptGrammar(grammar, hljs) {
     let paragraphCacheSource;
     const paragraphCache = new Map();
+    const metadataClosers = new Set();
+    function ensureSource(source) {
+        if (source === paragraphCacheSource) return;
+        paragraphCacheSource = source;
+        paragraphCache.clear();
+        metadataClosers.clear();
+    }
     function inParagraph(source, offset) {
-        if (source !== paragraphCacheSource) {
-            paragraphCacheSource = source;
-            paragraphCache.clear();
-        }
+        ensureSource(source);
         let end = offset;
         const visited = [];
         let result = false;
@@ -29,7 +33,8 @@ function adaptGrammar(grammar, hljs) {
                 end = start;
                 continue;
             }
-            result = !/^\*{3,}$|^`{3,}|^\|.*\||^%%[ \t]*#(?:region|endregion)\b|^%{3,}/.test(line);
+            result = !/^\*{3,}$|^`{3,}|^\|.*\||^%%[ \t]*#(?:region|endregion)\b|^%{3,}/.test(line)
+                && !metadataClosers.has(start);
             break;
         }
         for (const position of visited) paragraphCache.set(position, result);
@@ -89,6 +94,18 @@ function adaptGrammar(grammar, hljs) {
         }
     }
     adapt(grammar);
+    // Record only delimiters the grammar actually used to close metadata.
+    // A literal `---` in prose must not interrupt a following paragraph.
+    for (const mode of grammar.contains) {
+        if (mode?.className !== 'meta' || !mode.begin?.source.includes('---')) continue;
+        const closer = mode.starts ?? mode;
+        const prior = closer['on:end'];
+        closer['on:end'] = (match, response) => {
+            ensureSource(match.input);
+            metadataClosers.add(match.index);
+            prior?.(match, response);
+        };
+    }
     const hashHeading = grammar.contains.find(mode => mode?.className === 'section' && mode.begin?.source.includes('#{1,6}'));
     const markerLineHeading = hashHeading['on:begin'];
     hashHeading['on:begin'] = (match, response) => {
@@ -2119,18 +2136,12 @@ function isolateResumeMatchers(mode) {
         relevance: 5,
     };
 
-    // Smart typography, the same set the Prism grammar carries. Not invented
-    // here: dashes, arrows, comparisons and the symbol trio.
-    //
-    // The doubled run is canonical in both arrow families (carve#1442), so
-    // `-->` `<--` `<-->` and `==>` `<==` `<=>` are listed BEFORE the single
-    // forms and before the dash rule - otherwise `-->` scopes as an en dash
-    // plus a stray `>`. `=>` alone is no longer an arrow and is gone from the
-    // set; `<=` stays, as the comparison it always was.
-    // A hyphen run becomes dashes wherever it stands, `--oneline` included (C2-I-111).
+    // C2-I-115 and C2-I-117: exact arrow and comparison runs only. The
+    // boundary guards keep longer operators as text, including their equals.
+    const OPERATOR_TEXT = { begin: /(?<![-<>=!{])(?!!(?=[-<>=]))(?=[-<>=!]*[<>=!])(?!-{2,}=)(?!-{2,}=\})(?![<>=!]-{2,}(?![-<>=!]))(?!(?:[-<>=!]*?(?:(?<![<>=!])|(?<=\{=))(?:!=|<=|>=)(?![<>=!])))(?!(?:<--->|<-->|<---|<--|--->|-->|<===>|<==>|<===|<==|===>|==>)(?!(?<=-)-)(?!(?<==)=)(?!=\}))(?!-{2,}(?!-)(?!>))[-<>=!]{2,}/, relevance: 0 };
     const TYPOGRAPHY = {
         className: 'literal',
-        begin: /\{--\}|\.\.\.|<-->|<--(?!-)|(?<!-)-->|<=>|<==|==>|---|--|!=|<=|>=|\+-|\(tm\)/,
+        begin: /(?:(?:(?<![-=<>])|(?<=\{[-=]))(?:<--->|<-->|<---|<--|--->|-->|<===>|<==>|<===|<==|===>|==>)(?!(?<=-)-(?!\}))(?!(?<==)=)(?!=[}])|(?:(?<![<>=!])|(?<=\{=))(?:!=|<=|>=)(?![<>=!])|(?:(?<!<)(?<!<-)(?<!<--)(?<!<---)|(?<=<)(?=-{4,}))-{2,}(?!-{0,3}>)|\{--\}|\.\.\.|(?:(?<![+-])|(?<=\{\+))\+-(?:(?![+-])|(?=\+\}))|\(tm\))/,
         relevance: 0,
     };
 
@@ -4369,7 +4380,7 @@ function isolateResumeMatchers(mode) {
         INLINE_FOOTNOTE, FOOTNOTE_REF, IMAGE, REFERENCE_IMAGE, SPAN, REFERENCE_LINK, CITATION, INLINE_EXTENSION,
         LINK, AUTOLINK, EMAIL_AUTOLINK, INSERT, DELETE, CRITIC_COMMENT, MENTION, CROSS_REF,
         HIGHLIGHT, SUBSCRIPT, SUPERSCRIPT, BOLD_ITALIC, STRONG, EMPHASIS, UNDERLINE, STRIKETHROUGH,
-        FORCED_STRONG, FORCED_EMPHASIS, FORCED_UNDERLINE, FORCED_STRIKE, FORCED_HIGHLIGHT, TYPOGRAPHY,
+        FORCED_STRONG, FORCED_EMPHASIS, FORCED_UNDERLINE, FORCED_STRIKE, FORCED_HIGHLIGHT, OPERATOR_TEXT, TYPOGRAPHY,
     ];
     // A block glued to an inline host is its attributes (`# *a b*{.q}`); a trailing `{#id}` stays text.
     HEADING.contains = [ESCAPE, ...ONE_LINE_VERBATIM, RAW_FORMAT, LINE_COMMENT, HEADING_TAG, ATTRIBUTE, ...LINE_INLINE];
@@ -4465,7 +4476,7 @@ function isolateResumeMatchers(mode) {
         FORCED_STRONG, FORCED_EMPHASIS, FORCED_UNDERLINE, FORCED_STRIKE, FORCED_HIGHLIGHT,
         // An emphasis opener whose closer lies only past the boundary is text.
         { begin: new RegExp(`([*/_=])(?!(?:(?!${boundary}).){0,4096}?\\1)`), relevance: 0 },
-        HIGHLIGHT, SUBSCRIPT, SUPERSCRIPT, BOLD_ITALIC, STRONG, EMPHASIS, UNDERLINE, TYPOGRAPHY,
+        HIGHLIGHT, SUBSCRIPT, SUPERSCRIPT, BOLD_ITALIC, STRONG, EMPHASIS, UNDERLINE, OPERATOR_TEXT, TYPOGRAPHY,
     ];
     // A bare run holds inline content. Inside it, a same-kind braced span nests
     // and `{**}` is text, and so is a bare opener whose closer lies only past
@@ -4516,8 +4527,14 @@ function isolateResumeMatchers(mode) {
         const skip = nests ? `${sameKindAtoms(d)}|(?!${sameKindAtoms(d)})` : '';
         mode.contains = [
             ESCAPE, CRITIC_COMMENT, DELIMITED_COMMENT, ...unscoped,
+            ...(mode === DELETE ? [
+                { className: 'literal', begin: /(?<![-<>=!])(?:<--->|<-->|<---|<--|--->|-->|<===>|<==>|<===|<==|===>|==>)(?=-\})/, relevance: 0 },
+                { className: 'literal', begin: /(?<![<>=!])(?:!=|<=|>=)(?=-\})/, relevance: 0 },
+                { className: 'literal', begin: /(?<!-)-{2,}(?=[<!=]*-\})/, relevance: 0 },
+                { begin: /(?<![-<>=!])(?!(?:[-<>=!]*?(?:!=|<=|>=)(?![<>=!])[-<>=!]*-\}))(?!--)[-<>=!]{2,}(?=-\})/, relevance: 0 },
+                { begin: /[<>!=-](?=-\})/, relevance: 0 },
+            ] : []),
             ...(nests ? [{ begin: new RegExp(`\\{${d}${d}\\}`), relevance: 0 }] : []),
-            { begin: new RegExp(`${d}(?!\\})`), relevance: 0 },
             { className: 'code', begin: /(?:\$\$?|!)?`+(?![^`\n]{0,4096}`)/, end: new RegExp(`(?=${closer})`) },
             {
                 begin: new RegExp(`([${['\\*', '/', '_', '~', '='].filter((c) => c !== d).join('')}])(?=[^\\n]*?${bareCloser('\\1')})(?=(?:${skip}(?!${bareCloser('\\1')})[^\\n])*?${closer})`),
@@ -4525,9 +4542,35 @@ function isolateResumeMatchers(mode) {
             },
             ...inlineContent('(?!)', []).slice(3).filter((m) => (nests || m !== mode) && !own.includes(m)
                 && m.begin?.source !== '([*/_=])(?!(?:(?!(?!)).){0,4096}?\\1)'),
+            // Give a smart run at the content edge its chance before a bare
+            // copy of this span's delimiter consumes its first character.
+            { begin: new RegExp(`${d}(?!\\})`), relevance: 0 },
             OPAQUE_DESTINATION,
         ];
     }
+
+    // The `=` of a braced highlight's `=}` is a closer, not an operator
+    // neighbor. Claim an arrow at that edge before the whole-run text sink.
+    const arrowAtHighlightCloser = {
+        className: 'literal',
+        begin: /(?:(?<![-<>=!])|(?<=\{=))(?:<--->|<-->|<---|<--|--->|-->|<===>|<==>|<===|<==|===>|==>)(?==\})/,
+        relevance: 0,
+    };
+    const signAtHighlightCloser = {
+        className: 'literal',
+        begin: /(?<!-)(?:(?<![<>=!])|(?<=\{=))(?:!=|<=|>=)(?==\})/,
+        relevance: 0,
+    };
+    const dashAtHighlightCloser = { className: 'literal', begin: /-{2,}(?==\}|[<!=]=?=\})/, relevance: 0 };
+    const longArrowTextAtHighlightCloser = { begin: /(?<![-<>=!])-{4,}>(?==\})/, relevance: 0 };
+    const invalidAtHighlightCloser = {
+        begin: /(?<![-<>=!])(?!(?:[-<>=!]*?(?:!=|<=|>=)(?!=\})(?![<>!]|=(?!\}))[-<>=!]*=\}))[-<>=!]+(?==\})/,
+        relevance: 0,
+    };
+    const terminalOperatorText = { begin: /[<>!](?==\})/, relevance: 0 };
+    FORCED_HIGHLIGHT.contains.splice(FORCED_HIGHLIGHT.contains.indexOf(OPERATOR_TEXT), 0,
+        arrowAtHighlightCloser, signAtHighlightCloser, dashAtHighlightCloser,
+        longArrowTextAtHighlightCloser, invalidAtHighlightCloser, terminalOperatorText);
 
     /*
      * A fence inside a container (an item, a description, a footnote or a
@@ -4663,8 +4706,33 @@ function isolateResumeMatchers(mode) {
         relevance: 0,
     };
 
+    // Keep these sources identical in prism/carve.js and highlightjs/carve.js.
+    const PLUS_ITEM_MARKER = '(?:[-*]|[0-9]{1,9}[.)]|(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)[.)]|\\.)(?:\\{[^}\\r\\n]{0,4096}\\})?';
+    const PLUS_HOST_LINE = '(?:\\uFEFF)?(?:[ \\t]*> [^\\n]*[^ \\t\\r\\n>][^\\n]*|[ \\t]*' + PLUS_ITEM_MARKER + ' [ \\t]*[^ \\t\\r\\n][^\\n]*)';
+    // A line that keeps the host open: an indented or quoted line, or a lazy
+    // text line. Blank and `>`-only lines, a lone `+` and a column-0 block
+    // opener end the run. (The break alternation is not spelled `-{3,}|...`
+    // first: the highlight.js 0.2 wrapper finds its break rule by that text.)
+    const PLUS_HOST_KEEP = '(?![ \\t]*(?:>[ \\t]*)*\\r?$)(?!\\+[ \\t]*\\r?$)(?![`~#|:%{]|(?:\\*{3,}|-{3,}|_{3,})[ \\t]*\\r?$)[^\\n]*';
+    // Lines before the host are read only back to the previous `+` or block end,
+    // so every line is read a bounded number of times.
+    const PLUS_ATTACH_LINE_SOURCE = '(?=\\+[ \\t]*\\r?$)(?<=(?<![^\\n])' + PLUS_HOST_LINE + '\\n(?:' + PLUS_HOST_KEEP + '\\n)*)(?<![^\\n])\\+';
+    // A marker under a paragraph line is that paragraph's text, not an item.
+    const PLUS_NOT_UNDER_TEXT = '(?<!(?<![^\\n])(?![ \\t]*' + PLUS_ITEM_MARKER + '[ \\t])[^ \\t\\r\\n>|`~#:{%][^\\n]*\\n)';
+    const PLUS_MARKER_LINE_SOURCE = '(?=\\+[ \\t]*\\r?$)(?<=(?<![^\\n])' + PLUS_NOT_UNDER_TEXT + '(?:\\uFEFF)?[ \\t]*(?:> ?)*(?:' + PLUS_ITEM_MARKER + ' +)+(?:\\[[ xX\\-_>/!?]\\] +)?)\\+';
+    // A `+` that attaches the next block to a list item or quote (C2-B-059,
+    // markup-carve/carve#7679): alone at column 0 directly under the host's
+    // lines, or as the whole content of an item's marker line. Whether it takes
+    // effect also turns on the next line, so it is scoped regardless of it.
+    const PLUS_ATTACH = [
+        { className: 'punctuation', begin: RegExp(PLUS_ATTACH_LINE_SOURCE, 'm'), relevance: 0 },
+        { className: 'punctuation', begin: RegExp(PLUS_MARKER_LINE_SOURCE, 'm'), relevance: 0 },
+    ];
+    // A quoted item's marker line is read inside the quote mode.
+    BLOCKQUOTE.contains.unshift(PLUS_ATTACH[1]);
     const CONTAINS = [
         // Block-level elements (order matters - more specific first)
+        ...PLUS_ATTACH,
         ...FRONT_MATTER,
         ...LATER_METADATA,
         HEADING,
@@ -4766,7 +4834,7 @@ function isolateResumeMatchers(mode) {
         ATTRIBUTE,
         ESCAPE,
         HARD_BREAK,
-        TYPOGRAPHY,        // dashes/arrows - after the structural rules
+        OPERATOR_TEXT, TYPOGRAPHY,        // dashes/arrows - after the structural rules
     ];
 
     // A term's lazy lines and a description's body read as a paragraph does;
