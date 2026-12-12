@@ -3,6 +3,8 @@
 // `carve` holds the 0.2 root API and the standard extensions, the Markdown, plain
 // text and ANSI exports and the importers under their own names.
 export * from './dist/index.js'
+// The editor's explicit flatten action remains an engine helper outside the public root API.
+export { flatten } from './src/flatten.ts'
 export * as extensions from './dist/extensions.js'
 export * as exporters from './dist/export.js'
 export * as importers from './dist/import.js'

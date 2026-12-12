@@ -1,0 +1,29 @@
+package org.markupcarve.carve.corpus
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CarveOperatorGrammarTest {
+    @Test
+    fun completeRunsHaveTypographyScope() {
+        val arrows = listOf(
+            "-->", "<--", "<-->", "--->", "<---", "<--->",
+            "==>", "<==", "<==>", "===>", "<===", "<===>",
+        )
+        val signs = listOf("!=", "<=", ">=", "-<=", ">=-")
+        for (run in arrows + signs) {
+            val snapshot = CarveTextMateTokenizer.snapshot("a $run b\n")
+            assertTrue("$run should have typography scope: $snapshot", snapshot.contains("typography.carve"))
+        }
+    }
+
+    @Test
+    fun rejectedRunsStayPlain() {
+        val refused = listOf("<->", "<=>", "---->", "<====", "!==", ">>=", "=>=")
+        for (run in refused) {
+            val snapshot = CarveTextMateTokenizer.snapshot("a $run b\n")
+            assertFalse("$run should stay plain: $snapshot", snapshot.contains("typography.carve"))
+        }
+    }
+}
