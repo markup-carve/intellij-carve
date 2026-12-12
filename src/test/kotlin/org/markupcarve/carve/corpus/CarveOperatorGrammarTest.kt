@@ -48,6 +48,18 @@ class CarveOperatorGrammarTest {
     }
 
     @Test
+    fun dashRunsBeforeHighlightCloserKeepTypography() {
+        for ((source, run) in listOf(
+            "{=x--=}\n" to "--", "{=x---=}\n" to "---", "{=x----=}\n" to "----",
+        )) {
+            val snapshot = CarveTextMateTokenizer.snapshot(source)
+            assertTrue("dash before highlight closer must be scoped: $snapshot",
+                Regex("(?m)^$run -> .*constant\\.character\\.entity\\.typography\\.carve$").containsMatchIn(snapshot))
+            assertTrue("highlight must close: $snapshot", snapshot.contains("=}"))
+        }
+    }
+
+    @Test
     fun longDashBeforeDeletionCloserKeepsFollowingTextPlain() {
         for (input in listOf("{-a ----} tail\n", "{-a -----} tail\n")) {
             val snapshot = CarveTextMateTokenizer.snapshot(input)
