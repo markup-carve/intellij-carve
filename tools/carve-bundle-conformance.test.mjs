@@ -36,6 +36,8 @@ test('vendored preview grammar keeps operators and braced closers separate', () 
     ['{=x--=}', '{=x<span class="hljs-literal">--</span>=}'],
     ['{=x---=}', '{=x<span class="hljs-literal">---</span>=}'],
     ['{=x----=}', '{=x<span class="hljs-literal">----</span>=}'],
+    ['a -->> b', 'a <span class="hljs-literal">--&gt;</span>&gt; b'],
+    ['a -->< b', 'a <span class="hljs-literal">--&gt;</span>&lt; b'],
     ['a --< b', 'a <span class="hljs-literal">--</span>&lt; b'],
     ['a -->- b', 'a <span class="hljs-literal">--&gt;</span>- b'],
     ['a--=b', 'a<span class="hljs-literal">--</span>=b'],
