@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Update the independent editor grammar and preview highlighter to the exact Carve 0.2.1 arrow and comparison runs. Invalid longer runs remain plain (#343).
 - Bundle the 0.2.1 renderer, Markdown and HTML importers, and language server; refresh the pinned 0.2.1 spec examples and editor token snapshots (#343).
+- Refresh the vendored preview highlighter to [carve-grammars v0.2.3](https://github.com/markup-carve/carve-grammars/releases/tag/v0.2.3). It scopes exact arrows beside operator characters and leaves refused long runs plain (markup-carve/carve-grammars#1090, markup-carve/carve-grammars#1091, markup-carve/carve-grammars#1092, markup-carve/carve-grammars#1094, markup-carve/carve-grammars#1095).
 
 **Full Changelog**: https://github.com/markup-carve/intellij-carve/compare/0.2.0...0.2.1
 
