@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.2.1] - 2026-12-12
+## [0.2.1] - 2026-12-13
 
 - Update the independent editor grammar and preview highlighter to the exact Carve 0.2.1 arrow and comparison runs. Invalid longer runs remain plain (#343).
 - Bundle the 0.2.1 renderer, Markdown and HTML importers, and language server; refresh the pinned 0.2.1 spec examples and editor token snapshots (#343).
