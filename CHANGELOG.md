@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- The guide no longer says flattening and include expansion in the preview are unavailable. Both have shipped since 0.1.9.
+
 - Attach the plugin zip to each GitHub release, as the installation guide's manual install expects. Releases up to 0.2.0 had none.
 
 ## [0.2.1] - 2026-12-13
