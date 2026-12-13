@@ -32,7 +32,7 @@ test('vendored preview grammar keeps operators and braced closers separate', () 
     ['a >-- b', 'a &gt;<span class="hljs-literal">--</span> b'],
     ['a=-- b', 'a=<span class="hljs-literal">--</span> b'],
     ['a >---- b', 'a &gt;<span class="hljs-literal">----</span> b'],
-    ['a <---- b', 'a &lt;<span class="hljs-literal">----</span> b'],
+    ['a <---- b', 'a &lt;---- b'],
     ['{=x--=}', '{=x<span class="hljs-literal">--</span>=}'],
     ['{=x---=}', '{=x<span class="hljs-literal">---</span>=}'],
     ['{=x----=}', '{=x<span class="hljs-literal">----</span>=}'],
@@ -77,4 +77,7 @@ test('shipped Carve grammar scopes exact arrows and leaves comparisons plain', (
   assert.ok(highlight('a >-- b').includes('&gt;<span class="hljs-literal">--</span>'))
   assert.ok(highlight('a >--> b').includes('&gt;<span class="hljs-literal">--&gt;</span>'))
   assert.ok(highlight('a -==> b').includes('-<span class="hljs-literal">==&gt;</span>'))
+  assert.equal(highlight('a !------> b'), 'a !------&gt; b')
+  assert.ok(highlight('{-a --->--}').includes('<span class="hljs-literal">---&gt;</span>--}'))
+  assert.ok(highlight('{*a --->=} b*}').includes('<span class="hljs-literal">---&gt;</span>=} b'))
 })
