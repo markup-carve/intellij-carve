@@ -141,6 +141,22 @@ jobs:
         env:
           PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
 
+      # The installation guide sends manual installs to the GitHub release, so
+      # the zip goes there too. Attached to the draft before it is published,
+      # so the release never appears without it.
+      - name: Attach the plugin zip to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip="build/distributions/intellij-carve-$RELEASE_TAG.zip"
+          test -f "$zip" || { echo "::error::$zip was not built"; exit 1; }
+          if ! gh release view "$RELEASE_TAG" --json tagName >/dev/null 2>&1; then
+            echo "No release for $RELEASE_TAG; nothing to attach to."
+            exit 0
+          fi
+          gh release upload "$RELEASE_TAG" "$zip" --clobber
+          gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name'
+
       # A registry publish is not finished until the release page exists. The
       # tag is pushed, CI publishes, the registry answers 200, and "released"
       # feels done - while `/releases` still shows a draft, so a reader has no

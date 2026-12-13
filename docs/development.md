@@ -325,7 +325,8 @@ Releases are automated through the GitHub Actions Release workflow. Dispatch it 
    for `X.Y.Z`, then merge the release branch.
 2. Dispatch the Release workflow on `main` with `version` set to `X.Y.Z`.
 3. Review the gates and approve the `release` environment. The workflow creates
-   the tag, publishes the plugin, then publishes the release notes.
+   the tag, publishes the plugin, attaches `intellij-carve-X.Y.Z.zip` to the
+   release, then publishes the release notes.
 
 The `PUBLISH_TOKEN` secret (a JetBrains Marketplace token from
 https://plugins.jetbrains.com/author/me/tokens) must be configured in the
