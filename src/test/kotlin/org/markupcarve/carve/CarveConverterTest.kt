@@ -1,13 +1,62 @@
 package org.markupcarve.carve
 
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Verifies the bundled carve.iife.js renders correctly on GraalJS - the same
  * path the preview and HTML export use. No external dependency required.
  */
 class CarveConverterTest {
+
+    @Test
+    fun testDisposedRuntimeCannotCreateEngine() {
+        val runtime = CarveJsRuntime()
+        runtime.dispose()
+        assertThrows(IllegalStateException::class.java) { runtime.engine }
+    }
+
+    @Test
+    fun testConsecutivePreviewRendersShareEngine() {
+        val carve = "# Preview\n\nA short paragraph."
+        val engine = CarveConverter.sharedEngineForTest()
+        val firstStart = System.nanoTime()
+        val first = CarveConverter.toHtml(carve, sourceLine = true)
+        val secondStart = System.nanoTime()
+        val second = CarveConverter.toHtml(carve, sourceLine = true)
+        val done = System.nanoTime()
+
+        assertEquals(first, second)
+        assertTrue(first.contains("<h1"))
+        assertSame(engine, CarveConverter.sharedEngineForTest())
+        System.err.println("Preview render timing: first=${(secondStart - firstStart) / 1_000_000} ms, second=${(done - secondStart) / 1_000_000} ms")
+    }
+
+    @Test
+    fun testConcurrentPreviewRenders() {
+        val document = "# Preview\n\nA short paragraph."
+        val expected = CarveConverter.toHtml(document, sourceLine = true)
+        val start = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(4)
+        try {
+            val renders = (1..4).map {
+                pool.submit<String> {
+                    start.await()
+                    CarveConverter.toHtml(document, sourceLine = true)
+                }
+            }
+            start.countDown()
+            renders.forEach { assertEquals(expected, it.get(30, TimeUnit.SECONDS)) }
+        } finally {
+            pool.shutdownNow()
+        }
+    }
 
     @Test
     fun testBasicConversion() {
