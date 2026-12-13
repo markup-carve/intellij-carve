@@ -204,7 +204,7 @@ kotlin {
 
 val textmateDir = "src/main/resources/textmate"
 // Release builds compare with a published tag; the scheduled drift job overrides this with main.
-val upstreamGrammarRef = providers.gradleProperty("upstreamGrammarRef").getOrElse("v0.2.1")
+val upstreamGrammarRef = providers.gradleProperty("upstreamGrammarRef").getOrElse("v0.2.2")
 val grammarUrl =
     "https://raw.githubusercontent.com/markup-carve/vscode-carve/$upstreamGrammarRef/syntaxes/carve.tmLanguage.json"
 
