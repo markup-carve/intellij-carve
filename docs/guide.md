@@ -281,10 +281,11 @@ This is the shape for "send it to a colleague who will keep editing it": the
 `{{ }}` directives survive, so what arrives is still a document rather than one
 long file.
 
-The files are copied, not merged. Flattening to one self-contained `.crv` file,
-its clipboard counterpart, and expanding includes in the preview are not yet
-available in this plugin. The bundled engine supports include expansion, but
-these editor commands have not been wired to it.
+The files are copied, not merged. To merge them, **Export Self-Contained Carve**
+writes the document as one `.crv` file with every include expanded, and
+**Copy as a Single Document** puts the same text on the clipboard. Both report
+the ids they renamed and the targets they could not read. The preview expands
+includes as well.
 
 ## About Carve
 
