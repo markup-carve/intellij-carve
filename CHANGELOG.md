@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Preview and import reuse a shared GraalJS engine and cached bundle source instead of recompiling the bundle on every call.
+
 - The guide no longer says flattening and include expansion in the preview are unavailable. Both have shipped since 0.1.9.
 
 - Attach the plugin zip to each GitHub release, as the installation guide's manual install expects. Releases up to 0.2.0 had none.

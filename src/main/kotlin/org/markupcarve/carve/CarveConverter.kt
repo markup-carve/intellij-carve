@@ -1,8 +1,10 @@
 package org.markupcarve.carve
 
+import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.project.Project
 import org.graalvm.polyglot.Context
+import org.graalvm.polyglot.Engine
 import org.graalvm.polyglot.Source
 import org.markupcarve.carve.includes.CarveIncludeExpansion
 import org.markupcarve.carve.settings.CarveRenderer
@@ -21,13 +23,28 @@ object CarveConverter {
 
     private val LOG = Logger.getInstance(CarveConverter::class.java)
 
-    /** The bundled carve.iife.js source, loaded once from plugin resources. */
-    private val carveJs: String by lazy {
-        CarveConverter::class.java.getResourceAsStream("/js/carve.iife.js")
-            ?.bufferedReader()
-            ?.use { it.readText() }
-            ?: ""
+    private val standaloneRuntime by lazy { CarveJsRuntime() }
+    private val runtime: CarveJsRuntime
+        get() {
+            val application = ApplicationManager.getApplication() ?: return standaloneRuntime
+            return checkNotNull(application.getService(CarveJsRuntime::class.java))
+        }
+
+    internal fun sharedEngineForTest(): Engine = runtime.engine
+
+    private val optionsSource by lazy { Source.newBuilder("js", CARVE_OPTIONS_JS, "carve-options.js").build() }
+    private val expandSource by lazy { Source.newBuilder("js", CarveIncludeExpansion.EXPAND_JS, "carve-includes.js").build() }
+    private val flattenSource by lazy { Source.newBuilder("js", CarveIncludeExpansion.FLATTEN_JS, "carve-flatten.js").build() }
+    private val htmlRenderSource by lazy { Source.newBuilder("js", RENDER_HTML_JS, "carve-render.js").build() }
+    private val markdownRenderSource by lazy { Source.newBuilder("js", RENDER_MARKDOWN_JS, "carve-render.js").build() }
+    private val importOptionsSource by lazy {
+        Source.newBuilder("js", "(function (from) { return { from: from }; })", "carve-import-options.js").build()
     }
+
+    private fun newContext(runtime: CarveJsRuntime) = Context.newBuilder("js")
+        .engine(runtime.engine)
+        .allowAllAccess(false)
+        .build()
 
     /**
      * @param sourceLine when true, carve-js stamps each top-level block with
@@ -61,7 +78,7 @@ object CarveConverter {
             return errorHtml("Carve PHP error", error)
         }
 
-        return renderWithJs(carve, RENDER_HTML_JS, sourceLine, allowRawHtml)
+        return renderWithJs(carve, htmlRenderSource, sourceLine, allowRawHtml)
     }
 
     /**
@@ -72,7 +89,7 @@ object CarveConverter {
      * through the bundled JS build. A `CarveRenderer.CARVE_PHP` project still
      * exports Markdown, from the bundle, rather than failing.
      */
-    fun toMarkdown(carve: String): String = renderWithJs(carve, RENDER_MARKDOWN_JS)
+    fun toMarkdown(carve: String): String = renderWithJs(carve, markdownRenderSource)
 
     /**
      * Render to HTML with `{{ path }}` includes expanded (spec PART 9 section 19).
@@ -92,19 +109,17 @@ object CarveConverter {
         sourceLine: Boolean = false,
         allowRawHtml: Boolean = true,
     ): CarveIncludeExpansion.Result? {
-        if (carveJs.isEmpty()) return null
         return try {
-            Context.newBuilder("js")
-                .allowAllAccess(false)
-                .option("engine.WarnInterpreterOnly", "false")
-                .build()
+            val runtime = runtime
+            val bundleSource = runtime.bundleSource ?: return null
+            newContext(runtime)
                 .use { context ->
-                    context.eval(Source.newBuilder("js", carveJs, "carve.iife.js").build())
+                    context.eval(bundleSource)
                     val optionsBuilder = context.eval(
-                        Source.newBuilder("js", CARVE_OPTIONS_JS, "carve-options.js").build(),
+                        optionsSource,
                     )
                     val expand = context.eval(
-                        Source.newBuilder("js", CarveIncludeExpansion.EXPAND_JS, "carve-includes.js").build(),
+                        expandSource,
                     )
                     CarveIncludeExpansion.read(
                         expand.execute(
@@ -134,16 +149,14 @@ object CarveConverter {
         root: Path,
         documentId: String,
     ): CarveIncludeExpansion.Flattened? {
-        if (carveJs.isEmpty()) return null
         return try {
-            Context.newBuilder("js")
-                .allowAllAccess(false)
-                .option("engine.WarnInterpreterOnly", "false")
-                .build()
+            val runtime = runtime
+            val bundleSource = runtime.bundleSource ?: return null
+            newContext(runtime)
                 .use { context ->
-                    context.eval(Source.newBuilder("js", carveJs, "carve.iife.js").build())
+                    context.eval(bundleSource)
                     val flatten = context.eval(
-                        Source.newBuilder("js", CarveIncludeExpansion.FLATTEN_JS, "carve-flatten.js").build(),
+                        flattenSource,
                     )
                     CarveIncludeExpansion.readFlattened(
                         flatten.execute(carve, CarveIncludeExpansion.resolver(root), documentId),
@@ -162,20 +175,17 @@ object CarveConverter {
      * lands in a `.crv` file.
      */
     fun importToCarve(source: String, format: CarveImportFormat): Result<String> {
-        if (carveJs.isEmpty()) {
-            return Result.failure(IllegalStateException("Bundled carve.iife.js is missing from the plugin."))
-        }
         return try {
-            Context.newBuilder("js")
-                .allowAllAccess(false)
-                .option("engine.WarnInterpreterOnly", "false")
-                .build()
+            val runtime = runtime
+            val bundleSource = runtime.bundleSource
+                ?: return Result.failure(IllegalStateException("Bundled carve.iife.js is missing from the plugin."))
+            newContext(runtime)
                 .use { context ->
-                    context.eval(Source.newBuilder("js", carveJs, "carve.iife.js").build())
+                    context.eval(bundleSource)
                     val engine = context.getBindings("js").getMember("carve")
                     val importers = engine?.getMember("importers")
                         ?: return Result.failure(IllegalStateException("'carve.importers' not found in bundle."))
-                    val options = context.eval("js", "(function (from) { return { from: from }; })").execute(format.from)
+                    val options = context.eval(importOptionsSource).execute(format.from)
                     // importDocument writes canonical Carve source already.
                     val result = importers.getMember("importDocument").execute(source, options)
                     Result.success(result.getMember("source").asString())
@@ -188,28 +198,24 @@ object CarveConverter {
 
     private fun renderWithJs(
         carve: String,
-        renderJs: String,
+        renderSource: Source,
         sourceLine: Boolean = false,
         allowRawHtml: Boolean = true,
     ): String {
-        if (carveJs.isEmpty()) {
-            return errorHtml("Carve renderer unavailable", "Bundled carve.iife.js is missing from the plugin.")
-        }
-
         return try {
-            Context.newBuilder("js")
-                .allowAllAccess(false)
-                .option("engine.WarnInterpreterOnly", "false")
-                .build()
+            val runtime = runtime
+            val bundleSource = runtime.bundleSource
+                ?: return errorHtml("Carve renderer unavailable", "Bundled carve.iife.js is missing from the plugin.")
+            newContext(runtime)
                 .use { context ->
-                    context.eval(Source.newBuilder("js", carveJs, "carve.iife.js").build())
+                    context.eval(bundleSource)
                     context.getBindings("js").getMember("carve")
                         ?: return errorHtml("Carve renderer error", "Global 'carve' not found in bundle.")
                     val optionsBuilder = context.eval(
-                        Source.newBuilder("js", CARVE_OPTIONS_JS, "carve-options.js").build(),
+                        optionsSource,
                     )
                     val options = optionsBuilder.execute(sourceLine, allowRawHtml)
-                    val render = context.eval(Source.newBuilder("js", renderJs, "carve-render.js").build())
+                    val render = context.eval(renderSource)
                     render.execute(carve, options).asString()
                 }
         } catch (e: Exception) {
