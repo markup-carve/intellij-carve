@@ -31,6 +31,10 @@ internal object CarveTextCounter {
                 if (tag == HTML.Tag.BR || tag == HTML.Tag.P || tag == HTML.Tag.LI) text.append(' ')
             }
 
+            override fun handleSimpleTag(tag: HTML.Tag, attributes: MutableAttributeSet, position: Int) {
+                if (hiddenDepth == 0 && tag == HTML.Tag.BR) text.append(' ')
+            }
+
             override fun handleEndTag(tag: HTML.Tag, position: Int) {
                 if (hiddenDepth > 0) {
                     hiddenDepth--
@@ -44,7 +48,7 @@ internal object CarveTextCounter {
             }
         }
         ParserDelegator().parse(StringReader(html), parser, true)
-        val rendered = text.toString().trim().replace(Regex("\\s+"), " ")
+        val rendered = text.toString().replace('\u00a0', ' ').trim().replace(Regex("\\s+"), " ")
         val words = Regex("\\S+").findAll(rendered).count()
         return CarveTextCount(words, rendered.codePointCount(0, rendered.length))
     }

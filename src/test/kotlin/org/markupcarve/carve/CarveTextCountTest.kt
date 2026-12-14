@@ -18,6 +18,12 @@ class CarveTextCountTest {
         assertEquals(18, result.characters)
     }
 
+    @Test fun separatesHardBreaksAndNonbreakingSpaces() {
+        val result = CarveTextCounter.countHtml("<p>a<br>b&nbsp;c</p>")
+        assertEquals(3, result.words)
+        assertEquals(5, result.characters)
+    }
+
     @Test fun ignoresNonRenderedElementsAndCountsUnicodeCharacters() {
         val result = CarveTextCounter.countHtml("<script>hidden</script><p>😀 word</p>")
         assertEquals(2, result.words)
