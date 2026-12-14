@@ -81,6 +81,7 @@ fi
   printf '// npm @markup-carve/carve-lsp@%s @markup-carve/carve@%s\n\n' "$lsp_version" "$carve_version"
   sed '1{/^#!/d;}' "$body"
 } > "$out"
+node "$here/tools/patch-lsp-copy.mjs" "$out"
 printf 'carve-lsp %s\ncarve-lsp-release v%s\ncarve-js commit %s\ncarve-js-release %s\n' \
   "$lsp_sha" "$lsp_version" "$carve_sha" "$carve_version" > "$(dirname "$out")/VERSION"
 node --check "$out"
