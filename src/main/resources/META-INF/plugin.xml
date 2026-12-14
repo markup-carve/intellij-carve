@@ -18,7 +18,7 @@
     <p>See inline diagnostics for Carve files up to 50 KB without Node.js. With LSP4IJ and Node.js 20+, get diagnostics on larger files and quick fixes for common markup mistakes.</p>
 
     <h3>Export and import</h3>
-    <p>Export to HTML or Markdown, or create a PDF with crv2pdf or an installed Chromium browser. Bundle or flatten documents with includes. Import Markdown or HTML files as Carve.</p>
+    <p>Export to HTML and to Markdown, or create a PDF with crv2pdf or an installed Chromium browser. Bundle or flatten documents with includes. Import Markdown or HTML files as Carve.</p>
 
     <p><a href="https://markup-carve.github.io/carve/">Carve documentation</a> | <a href="https://github.com/markup-carve/intellij-carve/issues">Report an issue</a> | <a href="https://github.com/markup-carve/intellij-carve">Source code</a></p>
     ]]></description>
