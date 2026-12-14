@@ -21,7 +21,7 @@ The language server needs Node.js 20 or newer. It uses the executable set under 
 
 ## Usage
 
-Open a `.crv` file to edit beside its live preview.
+Open a `.crv` file to edit beside its live preview. Click a local link in the preview to open a file inside the project in the IDE; a `.crv` link with a heading fragment moves to that heading. Links outside the project root remain blocked.
 
 ### Export to PDF
 

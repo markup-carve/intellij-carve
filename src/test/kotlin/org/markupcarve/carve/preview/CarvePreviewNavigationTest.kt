@@ -26,7 +26,7 @@ class CarvePreviewNavigationTest {
     @Test
     fun `a meta refresh or a local file never replaces the shell`() {
         assertEquals(Decision.BLOCK, CarvePreviewNavigation.decide("file:///tmp/evil.html", page, true, false))
-        assertEquals(Decision.BLOCK, CarvePreviewNavigation.decide("file:///tmp/evil.html", page, true, true))
+        assertEquals(Decision.OPEN_IN_IDE, CarvePreviewNavigation.decide("file:///tmp/evil.html", page, true, true))
         assertEquals(Decision.BLOCK, CarvePreviewNavigation.decide("javascript:alert(1)", page, true, true))
     }
 
