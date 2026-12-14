@@ -601,6 +601,7 @@ $carveCss
         // anchors (e.g. the carve-php renderer, which cannot emit them).
         window.carveScrollToLine = function (line) {
             programmaticScrollUntil = Date.now() + 350;
+            userScrollIntentUntil = 0;
             clearTimeout(scrollReportTimer);
             var nodes = root().querySelectorAll('[data-source-line]');
             if (!nodes.length) return;
