@@ -67,7 +67,7 @@ class ImportAsCarveAction : AnAction() {
         val format = file?.takeUnless { it.isDirectory }?.let { CarveImportFormat.forExtension(it.extension) }
         e.presentation.isEnabledAndVisible = format != null
         if (format != null) {
-            e.presentation.text = "Import ${format.label} as Carve"
+            e.presentation.text = "Import as Carve"
         }
     }
 

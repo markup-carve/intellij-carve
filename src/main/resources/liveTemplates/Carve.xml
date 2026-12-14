@@ -1,26 +1,26 @@
 <templateSet group="Carve">
     <!-- Headings -->
-    <template name="ch1" value="# $TEXT$&#10;$END$" description="Heading level 1" toReformat="false" toShortenFQNames="false">
+    <template name="ch1" value="= $TEXT$&#10;$END$" description="Heading level 1" toReformat="false" toShortenFQNames="false">
         <variable name="TEXT" expression="" defaultValue="&quot;Heading&quot;" alwaysStopAt="true"/>
         <context><option name="OTHER" value="true"/></context>
     </template>
-    <template name="ch2" value="## $TEXT$&#10;$END$" description="Heading level 2" toReformat="false" toShortenFQNames="false">
+    <template name="ch2" value="== $TEXT$&#10;$END$" description="Heading level 2" toReformat="false" toShortenFQNames="false">
         <variable name="TEXT" expression="" defaultValue="&quot;Heading&quot;" alwaysStopAt="true"/>
         <context><option name="OTHER" value="true"/></context>
     </template>
-    <template name="ch3" value="### $TEXT$&#10;$END$" description="Heading level 3" toReformat="false" toShortenFQNames="false">
+    <template name="ch3" value="=== $TEXT$&#10;$END$" description="Heading level 3" toReformat="false" toShortenFQNames="false">
         <variable name="TEXT" expression="" defaultValue="&quot;Heading&quot;" alwaysStopAt="true"/>
         <context><option name="OTHER" value="true"/></context>
     </template>
-    <template name="ch4" value="#### $TEXT$&#10;$END$" description="Heading level 4" toReformat="false" toShortenFQNames="false">
+    <template name="ch4" value="==== $TEXT$&#10;$END$" description="Heading level 4" toReformat="false" toShortenFQNames="false">
         <variable name="TEXT" expression="" defaultValue="&quot;Heading&quot;" alwaysStopAt="true"/>
         <context><option name="OTHER" value="true"/></context>
     </template>
-    <template name="ch5" value="##### $TEXT$&#10;$END$" description="Heading level 5" toReformat="false" toShortenFQNames="false">
+    <template name="ch5" value="===== $TEXT$&#10;$END$" description="Heading level 5" toReformat="false" toShortenFQNames="false">
         <variable name="TEXT" expression="" defaultValue="&quot;Heading&quot;" alwaysStopAt="true"/>
         <context><option name="OTHER" value="true"/></context>
     </template>
-    <template name="ch6" value="###### $TEXT$&#10;$END$" description="Heading level 6" toReformat="false" toShortenFQNames="false">
+    <template name="ch6" value="====== $TEXT$&#10;$END$" description="Heading level 6" toReformat="false" toShortenFQNames="false">
         <variable name="TEXT" expression="" defaultValue="&quot;Heading&quot;" alwaysStopAt="true"/>
         <context><option name="OTHER" value="true"/></context>
     </template>
