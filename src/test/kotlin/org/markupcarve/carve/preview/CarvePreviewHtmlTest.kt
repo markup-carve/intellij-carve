@@ -58,6 +58,23 @@ class CarvePreviewHtmlTest {
         Regex("""\b(?:src|href)\s*=\s*"([^"]*)"""").findAll(html).map { it.groupValues[1] }.toList()
 
     @Test
+    fun `scroll bridge reports source lines and suppresses programmatic feedback`() {
+        val html = CarvePreviewHtml.create(
+            initialHtml = "<p data-source-line=\"3\">example</p>",
+            isDark = false,
+            assetBase = CarvePreviewAssets.baseUrl(assetRoot),
+            scrollBridge = "sendLine(line);",
+        )
+        assertTrue(html.contains("var reportScrollLine = function (line) { sendLine(line); }"))
+        assertTrue(html.contains("getBoundingClientRect().top <= 1"))
+        assertTrue(html.contains("getClientRects().length"))
+        assertTrue(html.contains("userScrollIntentUntil"))
+        assertTrue(html.contains("fig.setAttribute('data-source-line', sourceLine)"))
+        assertTrue(html.contains("programmaticScrollUntil = Date.now() + 350"))
+        assertTrue(html.contains("setTimeout(function ()"))
+    }
+
+    @Test
     fun `the scaffold references no remote URL`() {
         for (dark in listOf(false, true)) {
             val html = page(isDark = dark)

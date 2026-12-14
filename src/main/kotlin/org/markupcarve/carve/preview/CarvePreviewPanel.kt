@@ -5,6 +5,7 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.editor.Editor
+import com.intellij.openapi.editor.LogicalPosition
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.colors.EditorColorsListener
 import com.intellij.openapi.editor.colors.EditorColorsManager
@@ -68,6 +69,7 @@ import javax.swing.Timer
 class CarvePreviewPanel(
     private val project: Project,
     private val file: VirtualFile,
+    private val sourceEditor: Editor?,
 ) : Disposable {
 
     private val panel = JPanel(BorderLayout())
@@ -85,6 +87,7 @@ class CarvePreviewPanel(
      * exported-HTML case where no bridge exists.
      */
     private val copyQuery: JBCefJSQuery = JBCefJSQuery.create(browser as JBCefBrowserBase)
+    private val scrollQuery: JBCefJSQuery = JBCefJSQuery.create(browser as JBCefBrowserBase)
 
     /**
      * Per-shell secret the copy bridge prefixes to every request. The bridge
@@ -141,6 +144,12 @@ class CarvePreviewPanel(
 
     /** Last line pushed to the preview, so an unchanged scroll does not re-run JS. */
     private var lastSyncedLine = -1
+    private var editorScrollSuppressedUntil = 0L
+    private var programmaticEditorTopLine = -1
+    private val editorSyncTimer = Timer(360) {
+        val editor = sourceEditor?.takeUnless { it.isDisposed }
+        if (!disposed && editor != null) scrollPreviewToLine(topVisibleLine(editor))
+    }.apply { isRepeats = false }
 
     /**
      * `loadHTML` is asynchronous, so `initialized` only means "we asked the browser to load" -
@@ -170,13 +179,16 @@ class CarvePreviewPanel(
      * The multicaster fires for every editor, so only events for *this* file's document are
      * acted on. The editor's top visible line maps onto the nearest preceding
      * `data-source-line` anchor in the rendered HTML (stamped by carve-js when
-     * `sourceLine` is on). One-way, editor -> preview: syncing back would need a scroll
-     * listener on the browser and risks a feedback loop for no real gain.
+     * `sourceLine` is on). A preview-originated scroll briefly suppresses this listener.
      */
     private val visibleAreaListener = VisibleAreaListener { event ->
         val editor = event.editor
-        if (editor.document != document) return@VisibleAreaListener
-        scrollPreviewToLine(topVisibleLine(editor))
+        if (editor !== sourceEditor) return@VisibleAreaListener
+        if (System.currentTimeMillis() < editorScrollSuppressedUntil) {
+            if (topVisibleLine(editor) != programmaticEditorTopLine) editorSyncTimer.restart()
+        } else {
+            scrollPreviewToLine(topVisibleLine(editor))
+        }
     }
 
     /** Line (0-based) whose bare list marker is holding back a render, or -1. */
@@ -214,6 +226,21 @@ class CarvePreviewPanel(
             }
             CopyPasteManager.getInstance().setContents(StringSelection(request.substring(prefix.length)))
             JBCefJSQuery.Response("ok")
+        }
+
+        scrollQuery.addHandler { request ->
+            val prefix = "$copyToken\n"
+            val line = if (copyToken.isNotEmpty() && request.startsWith(prefix)) {
+                request.substring(prefix.length).toIntOrNull()
+            } else null
+            if (line == null || line < 1) {
+                JBCefJSQuery.Response(null, 403, "denied")
+            } else {
+                ApplicationManager.getApplication().invokeLater {
+                    if (!disposed && pageReady) scrollEditorToLine(line)
+                }
+                JBCefJSQuery.Response("ok")
+            }
         }
 
         browser.jbCefClient.addRequestHandler(
@@ -312,11 +339,20 @@ class CarvePreviewPanel(
      * document that is already scrolled, and no visible-area event fires for a viewport that
      * never moves.
      */
-    private fun syncFromEditor() {
+    private fun scrollEditorToLine(line: Int) {
         val doc = document ?: return
-        val editor = ReadAction.compute<com.intellij.openapi.editor.Editor?, RuntimeException> {
-            EditorFactory.getInstance().getEditors(doc, project).firstOrNull()
-        } ?: return
+        if (includeDependencies.any { it.resolved }) return
+        val editor = sourceEditor?.takeUnless { it.isDisposed } ?: return
+        val target = (line - 1).coerceIn(0, doc.lineCount - 1)
+        editorScrollSuppressedUntil = System.currentTimeMillis() + 350
+        lastSyncedLine = line
+        editor.scrollingModel.scrollVertically(editor.logicalPositionToXY(LogicalPosition(target, 0)).y)
+        programmaticEditorTopLine = topVisibleLine(editor)
+    }
+
+    private fun syncFromEditor() {
+        if (document == null) return
+        val editor = sourceEditor?.takeUnless { it.isDisposed } ?: return
         scrollPreviewToLine(topVisibleLine(editor))
     }
 
@@ -446,6 +482,13 @@ class CarvePreviewPanel(
      * root follows a setting and the project's base directories, and both can
      * change while a preview is open.
      */
+    private fun scrollBridgeJs(token: String): String =
+        scrollQuery.inject(
+            "'$token\\n' + line",
+            "function(response) {}",
+            "function(errCode, errMsg) {}",
+        )
+
     private fun renderHtml(content: String): String {
         val allowRawHtml = rawHtmlAllowed()
         val documentPath = runCatching { Path.of(file.path) }.getOrNull()
@@ -509,6 +552,7 @@ class CarvePreviewPanel(
                     carveCss = carveStyles,
                     userCss = css,
                     copyBridge = copyBridgeJs(token),
+                    scrollBridge = scrollBridgeJs(token),
                     trustedHtml = trustedHtml,
                 )
                 pageUrl = null
@@ -651,7 +695,9 @@ class CarvePreviewPanel(
     override fun dispose() {
         disposed = true
         updateTimer.stop()
+        editorSyncTimer.stop()
         copyQuery.dispose()
+        scrollQuery.dispose()
         browser.dispose()
     }
 }

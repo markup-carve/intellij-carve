@@ -60,6 +60,7 @@ object CarvePreviewHtml {
         carveCss: String = "",
         userCss: String = "",
         copyBridge: String = "",
+        scrollBridge: String = "",
         nonce: String = newNonce(),
         trustedHtml: Boolean = false,
     ): String {
@@ -70,6 +71,7 @@ object CarvePreviewHtml {
         } else {
             "function (text, onDone) {\n                $copyBridge\n            }"
         }
+        val scrollFunction = if (scrollBridge.isBlank()) "null" else "function (line) { $scrollBridge }"
         val mermaidSecurity = if (trustedHtml) "loose" else "strict"
         return """
 <!DOCTYPE html>
@@ -571,6 +573,10 @@ $carveCss
     <div id="content" class="carve">$initialHtml</div>
     <script nonce="$nonce">
         var chartInstances = [];
+        var reportScrollLine = $scrollFunction;
+        var scrollReportTimer = null;
+        var programmaticScrollUntil = 0;
+        var userScrollIntentUntil = 0;
 
         // A single hydrate() pass, run BOTH on initial load AND after every
         // updateContentHtml() innerHTML swap. Anything done only once at page
@@ -594,6 +600,9 @@ $carveCss
         // line. Called from the editor's VisibleAreaListener. A no-op when the markup has no
         // anchors (e.g. the carve-php renderer, which cannot emit them).
         window.carveScrollToLine = function (line) {
+            programmaticScrollUntil = Date.now() + 350;
+            userScrollIntentUntil = 0;
+            clearTimeout(scrollReportTimer);
             var nodes = root().querySelectorAll('[data-source-line]');
             if (!nodes.length) return;
             var target = null;
@@ -610,6 +619,36 @@ $carveCss
                 window.scrollTo(0, 0);
             }
         };
+
+        // Find the last source anchor at or above the top edge. A paragraph can
+        // occupy more than one screen, so the first anchor below the edge is wrong.
+        function topSourceLine() {
+            var nodes = root().querySelectorAll('[data-source-line]');
+            var line = null;
+            for (var i = 0; i < nodes.length; i++) {
+                if (!nodes[i].getClientRects().length) continue;
+                var value = Number(nodes[i].getAttribute('data-source-line'));
+                if (!Number.isInteger(value) || value < 1) continue;
+                if (nodes[i].getBoundingClientRect().top <= 1) line = value;
+                else if (line === null) return value;
+            }
+            return line;
+        }
+
+        function markUserScrollIntent() { userScrollIntentUntil = Date.now() + 500; }
+        window.addEventListener('wheel', markUserScrollIntent, { passive: true });
+        window.addEventListener('touchstart', markUserScrollIntent, { passive: true });
+        window.addEventListener('pointerdown', markUserScrollIntent, { passive: true });
+        window.addEventListener('keydown', markUserScrollIntent);
+        window.addEventListener('scroll', function () {
+            if (!reportScrollLine) return;
+            if (Date.now() < programmaticScrollUntil && Date.now() > userScrollIntentUntil) return;
+            clearTimeout(scrollReportTimer);
+            scrollReportTimer = setTimeout(function () {
+                var line = topSourceLine();
+                if (line !== null) reportScrollLine(line);
+            }, 120);
+        }, { passive: true });
 
         function hydrate() {
             wrapCodeBlocks();
@@ -830,6 +869,8 @@ ${CarveCodeHighlight.SCRIPT}
                     mermaid.render('carve-mermaid-' + (mermaidSeq++), def).then(function (res) {
                         var fig = document.createElement('div');
                         fig.className = 'mermaid-rendered';
+                        var sourceLine = host.getAttribute('data-source-line') || pre.getAttribute('data-source-line');
+                        if (sourceLine) fig.setAttribute('data-source-line', sourceLine);
                         fig.innerHTML = res.svg;
                         if (host.parentNode) host.replaceWith(fig);
                     }).catch(function () {});

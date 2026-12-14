@@ -56,7 +56,9 @@ class CarvePreviewToolWindowFactory : ToolWindowFactory, DumbAware {
     private fun updatePreview(project: Project, toolWindow: ToolWindow, file: VirtualFile) {
         val contentManager = toolWindow.contentManager
         contentManager.removeAllContents(true)
-        val previewPanel = CarvePreviewPanel(project, file)
+        val editor = (FileEditorManager.getInstance(project).getSelectedEditor(file) as? CarveSplitEditor)
+            ?.getTextEditor()?.editor
+        val previewPanel = CarvePreviewPanel(project, file, editor)
         val content = ContentFactory.getInstance().createContent(previewPanel.component, file.name, false)
         // Removing the content (the next updatePreview, or the tool window closing) disposes the panel.
         content.setDisposer(previewPanel)
