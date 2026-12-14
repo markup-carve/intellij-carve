@@ -136748,7 +136748,7 @@ var lexicalRules = [
 var markupRules = [
   {
     pattern: /#{1,6}/g,
-    contents: "**Heading**\n\n`#` through `######` create section headings."
+    contents: "**Heading**\n\n`=` through `======` create section headings."
   },
   {
     pattern: /\*[^*\n]+\*/g,
@@ -136760,11 +136760,11 @@ var markupRules = [
   },
   {
     pattern: /_[^_\n]+_/g,
-    contents: "**Underline**\n\nCarve uses underscores for underline: `_underlined_`."
+    contents: "**Underline**\n\nCarve uses the braced form for underline: `{_underlined_}`."
   },
   {
     pattern: /~[^~\n]+~/g,
-    contents: "**Strikethrough**\n\nCarve uses tildes for strikethrough: `~removed~`."
+    contents: "**Strikethrough**\n\nCarve uses the braced form for strikethrough: `{~removed~}`."
   },
   {
     pattern: /\[[^\]\n]+\]\([^\s)]+(?:\s+"[^"]*")?\)/g,
@@ -136855,7 +136855,7 @@ function addMatch(matches3, pos, position, contents) {
 function blockContents(node) {
   switch (node.type) {
     case "heading":
-      return "**Heading**\n\n`#` through `######` create section headings.";
+      return "**Heading**\n\n`=` through `======` create section headings.";
     case "code_block":
       return "**Code Block**\n\nTriple backtick or tilde fences create verbatim code blocks.";
     case "raw_block":
@@ -136883,15 +136883,15 @@ function inlineContents(node, resolveRef) {
     case "emphasis":
       return "**Italic**\n\nCarve uses slashes for italic text: `/italic/`.";
     case "underline":
-      return "**Underline**\n\nCarve uses underscores for underline: `_underlined_`.";
+      return "**Underline**\n\nCarve uses the braced form for underline: `{_underlined_}`.";
     case "strike":
-      return "**Strikethrough**\n\nCarve uses tildes for strikethrough: `~removed~`.";
+      return "**Strikethrough**\n\nCarve uses the braced form for strikethrough: `{~removed~}`.";
     case "subscript":
       return "**Subscript**\n\nCarve subscript uses the braced form `{,text,}`, e.g. `H{,2,}O`. A bare comma is literal text.";
     case "superscript":
       return "**Superscript**\n\nCarve superscript uses the braced form `{^text^}`, e.g. `E=mc{^2^}`. A bare caret is literal text.";
     case "highlight":
-      return "**Highlight**\n\nCarve highlight is a single equals: `=marked=` (use the forced form `{=marked=}` intraword).";
+      return "**Highlight**\n\nCarve uses the braced form for highlight: `{=marked=}`.";
     case "code":
       return "**Inline Code**\n\nBackticks mark inline code spans.";
     case "literal_inline":

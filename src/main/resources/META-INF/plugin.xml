@@ -161,7 +161,7 @@
 
         <action id="Carve.ImportAsCarve"
                 class="org.markupcarve.carve.actions.ImportAsCarveAction"
-                text="Import Markdown as Carve"
+                text="Import as Carve"
                 description="Convert this Markdown or HTML file to a .crv file beside it">
             <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
             <add-to-group group-id="ToolsMenu" anchor="last"/>
