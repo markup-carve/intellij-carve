@@ -601,7 +601,6 @@ $carveCss
         // anchors (e.g. the carve-php renderer, which cannot emit them).
         window.carveScrollToLine = function (line) {
             programmaticScrollUntil = Date.now() + 350;
-            programmaticTargetLine = line;
             clearTimeout(scrollReportTimer);
             var nodes = root().querySelectorAll('[data-source-line]');
             if (!nodes.length) return;
@@ -613,6 +612,8 @@ $carveCss
                     break;
                 }
             }
+            programmaticTargetLine = target
+                ? Number(target.getAttribute('data-source-line')) : null;
             if (target) {
                 target.scrollIntoView({ block: 'start' });
             } else {

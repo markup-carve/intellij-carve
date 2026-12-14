@@ -145,6 +145,7 @@ class CarvePreviewPanel(
     /** Last line pushed to the preview, so an unchanged scroll does not re-run JS. */
     private var lastSyncedLine = -1
     private var editorScrollSuppressedUntil = 0L
+    private var programmaticEditorTopLine = -1
     private val editorSyncTimer = Timer(360) {
         val editor = sourceEditor
         if (!disposed && editor != null) scrollPreviewToLine(topVisibleLine(editor))
@@ -184,7 +185,7 @@ class CarvePreviewPanel(
         val editor = event.editor
         if (editor !== sourceEditor) return@VisibleAreaListener
         if (System.currentTimeMillis() < editorScrollSuppressedUntil) {
-            editorSyncTimer.restart()
+            if (topVisibleLine(editor) != programmaticEditorTopLine) editorSyncTimer.restart()
         } else {
             scrollPreviewToLine(topVisibleLine(editor))
         }
@@ -346,6 +347,7 @@ class CarvePreviewPanel(
         editorScrollSuppressedUntil = System.currentTimeMillis() + 350
         lastSyncedLine = line
         editor.scrollingModel.scrollVertically(editor.logicalPositionToXY(LogicalPosition(target, 0)).y)
+        programmaticEditorTopLine = topVisibleLine(editor)
     }
 
     private fun syncFromEditor() {
