@@ -576,6 +576,7 @@ $carveCss
         var reportScrollLine = $scrollFunction;
         var scrollReportTimer = null;
         var programmaticScrollUntil = 0;
+        var programmaticTargetLine = null;
 
         // A single hydrate() pass, run BOTH on initial load AND after every
         // updateContentHtml() innerHTML swap. Anything done only once at page
@@ -600,6 +601,7 @@ $carveCss
         // anchors (e.g. the carve-php renderer, which cannot emit them).
         window.carveScrollToLine = function (line) {
             programmaticScrollUntil = Date.now() + 350;
+            programmaticTargetLine = line;
             clearTimeout(scrollReportTimer);
             var nodes = root().querySelectorAll('[data-source-line]');
             if (!nodes.length) return;
@@ -624,6 +626,7 @@ $carveCss
             var nodes = root().querySelectorAll('[data-source-line]');
             var line = null;
             for (var i = 0; i < nodes.length; i++) {
+                if (!nodes[i].getClientRects().length) continue;
                 var value = Number(nodes[i].getAttribute('data-source-line'));
                 if (!Number.isInteger(value) || value < 1) continue;
                 if (nodes[i].getBoundingClientRect().top <= 1) line = value;
@@ -633,14 +636,22 @@ $carveCss
         }
 
         window.addEventListener('scroll', function () {
-            if (!reportScrollLine || Date.now() < programmaticScrollUntil) return;
+            if (!reportScrollLine) return;
             clearTimeout(scrollReportTimer);
             scrollReportTimer = setTimeout(function () {
-                if (Date.now() < programmaticScrollUntil) return;
-                var line = topSourceLine();
-                if (line !== null) reportScrollLine(line);
+                if (Date.now() < programmaticScrollUntil) {
+                    scrollReportTimer = setTimeout(reportTopSourceLine, programmaticScrollUntil - Date.now() + 1);
+                } else {
+                    reportTopSourceLine();
+                }
             }, 120);
         }, { passive: true });
+
+        function reportTopSourceLine() {
+            var line = topSourceLine();
+            if (line !== null && line !== programmaticTargetLine) reportScrollLine(line);
+            programmaticTargetLine = null;
+        }
 
         function hydrate() {
             wrapCodeBlocks();

@@ -67,6 +67,8 @@ class CarvePreviewHtmlTest {
         )
         assertTrue(html.contains("var reportScrollLine = function (line) { sendLine(line); }"))
         assertTrue(html.contains("getBoundingClientRect().top <= 1"))
+        assertTrue(html.contains("getClientRects().length"))
+        assertTrue(html.contains("programmaticTargetLine"))
         assertTrue(html.contains("programmaticScrollUntil = Date.now() + 350"))
         assertTrue(html.contains("setTimeout(function ()"))
     }

@@ -69,6 +69,7 @@ import javax.swing.Timer
 class CarvePreviewPanel(
     private val project: Project,
     private val file: VirtualFile,
+    private val sourceEditor: Editor?,
 ) : Disposable {
 
     private val panel = JPanel(BorderLayout())
@@ -177,7 +178,7 @@ class CarvePreviewPanel(
      */
     private val visibleAreaListener = VisibleAreaListener { event ->
         val editor = event.editor
-        if (editor.document != document || System.currentTimeMillis() < editorScrollSuppressedUntil) return@VisibleAreaListener
+        if (editor !== sourceEditor || System.currentTimeMillis() < editorScrollSuppressedUntil) return@VisibleAreaListener
         scrollPreviewToLine(topVisibleLine(editor))
     }
 
@@ -331,7 +332,8 @@ class CarvePreviewPanel(
      */
     private fun scrollEditorToLine(line: Int) {
         val doc = document ?: return
-        val editor = EditorFactory.getInstance().getEditors(doc, project).firstOrNull() ?: return
+        if (includeDependencies.any { it.resolved }) return
+        val editor = sourceEditor ?: return
         val target = (line - 1).coerceIn(0, doc.lineCount - 1)
         editorScrollSuppressedUntil = System.currentTimeMillis() + 350
         lastSyncedLine = line
@@ -339,10 +341,8 @@ class CarvePreviewPanel(
     }
 
     private fun syncFromEditor() {
-        val doc = document ?: return
-        val editor = ReadAction.compute<com.intellij.openapi.editor.Editor?, RuntimeException> {
-            EditorFactory.getInstance().getEditors(doc, project).firstOrNull()
-        } ?: return
+        if (document == null) return
+        val editor = sourceEditor ?: return
         scrollPreviewToLine(topVisibleLine(editor))
     }
 

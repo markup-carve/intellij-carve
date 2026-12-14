@@ -26,10 +26,8 @@ class CarvePreviewEditorProvider : FileEditorProvider, DumbAware {
         CarveFileType.matches(file.extension) && CarveJcefSupport.isSupported()
 
     override fun createEditor(project: Project, file: VirtualFile): FileEditor {
-        return CarveSplitEditor(
-            TextEditorProvider.getInstance().createEditor(project, file) as TextEditor,
-            CarvePreviewFileEditor(project, file),
-        )
+        val textEditor = TextEditorProvider.getInstance().createEditor(project, file) as TextEditor
+        return CarveSplitEditor(textEditor, CarvePreviewFileEditor(project, file, textEditor.editor))
     }
 
     override fun getEditorTypeId(): String = "carve-preview-editor"
@@ -40,9 +38,10 @@ class CarvePreviewEditorProvider : FileEditorProvider, DumbAware {
 class CarvePreviewFileEditor(
     project: Project,
     private val file: VirtualFile,
+    editor: com.intellij.openapi.editor.Editor,
 ) : FileEditor {
 
-    private val previewPanel = CarvePreviewPanel(project, file)
+    private val previewPanel = CarvePreviewPanel(project, file, editor)
     private val userData = UserDataHolderBase()
 
     init {

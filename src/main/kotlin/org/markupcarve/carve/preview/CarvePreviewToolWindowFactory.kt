@@ -1,5 +1,7 @@
 package org.markupcarve.carve.preview
 
+import com.intellij.openapi.application.ReadAction
+import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.FileEditorManagerEvent
 import com.intellij.openapi.fileEditor.FileEditorManagerListener
@@ -56,7 +58,13 @@ class CarvePreviewToolWindowFactory : ToolWindowFactory, DumbAware {
     private fun updatePreview(project: Project, toolWindow: ToolWindow, file: VirtualFile) {
         val contentManager = toolWindow.contentManager
         contentManager.removeAllContents(true)
-        val previewPanel = CarvePreviewPanel(project, file)
+        val editor = FileEditorManager.getInstance(project).selectedTextEditor
+            ?.takeIf { candidate ->
+                ReadAction.compute<Boolean, RuntimeException> {
+                    candidate.document == FileDocumentManager.getInstance().getDocument(file)
+                }
+            }
+        val previewPanel = CarvePreviewPanel(project, file, editor)
         val content = ContentFactory.getInstance().createContent(previewPanel.component, file.name, false)
         // Removing the content (the next updatePreview, or the tool window closing) disposes the panel.
         content.setDisposer(previewPanel)
