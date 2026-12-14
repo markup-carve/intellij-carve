@@ -95,6 +95,7 @@
         <lang.parserDefinition
                 language="Carve"
                 implementationClass="org.markupcarve.carve.lang.CarveParserDefinition"/>
+        <externalAnnotator language="Carve" implementationClass="org.markupcarve.carve.diagnostics.CarveDiagnosticsAnnotator"/>
         <annotator
                 language="Carve"
                 implementationClass="org.markupcarve.carve.highlight.CarveAnnotator"/>

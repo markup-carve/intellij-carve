@@ -84,8 +84,8 @@ The block itself still runs to its own closer - only the coloring stops early.
   install LSP4IJ alongside it.
 - **Node.js** 20 or newer on your `PATH` (or configured in **Settings | Tools | Carve**) for
   the language-server features (diagnostics, completion, folding, outline, code
-  actions) — these also require LSP4IJ. Syntax highlighting and preview work
-  without Node.js or LSP4IJ; if Node.js is missing or older than 20, the plugin
+  actions) — these also require LSP4IJ. Syntax highlighting, preview, and in-process diagnostics for files up to 50 KB
+  work without Node.js or LSP4IJ; if Node.js is missing or older than 20, the plugin
   shows a notification and the LSP features stay disabled instead of failing.
 
 ## Installation
