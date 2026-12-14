@@ -419,14 +419,23 @@ class CarvePreviewPanel(
             ?: return
         val target = CarveLocalLink.resolve(url, documentPath, root) ?: return
         val virtual = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(target.path) ?: return
-        val line = if (virtual.extension == "crv") {
-            target.fragment?.let { fragment ->
-                val text = runCatching { target.path.toFile().readText() }.getOrNull()
-                text?.let { CarveLocalLink.headingLine(it, fragment) }
+        val fragment = target.fragment
+        if (virtual.extension != "crv" || fragment == null) {
+            FileEditorManager.getInstance(project).openFile(virtual, true)
+            return
+        }
+        val text = ReadAction.compute<String?, RuntimeException> {
+            FileDocumentManager.getInstance().getDocument(virtual)?.text
+        } ?: return
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val html = CarveConverter.toHtml(text, project, sourceLine = true, allowRawHtml = false)
+            val line = CarveLocalLink.headingLine(html, fragment)
+            ApplicationManager.getApplication().invokeLater {
+                if (disposed || project.isDisposed) return@invokeLater
+                if (line != null) OpenFileDescriptor(project, virtual, line, 0).navigate(true)
+                else FileEditorManager.getInstance(project).openFile(virtual, true)
             }
-        } else null
-        if (line != null) OpenFileDescriptor(project, virtual, line, 0).navigate(true)
-        else FileEditorManager.getInstance(project).openFile(virtual, true)
+        }
     }
 
     /**
