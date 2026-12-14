@@ -145,6 +145,10 @@ class CarvePreviewPanel(
     /** Last line pushed to the preview, so an unchanged scroll does not re-run JS. */
     private var lastSyncedLine = -1
     private var editorScrollSuppressedUntil = 0L
+    private val editorSyncTimer = Timer(360) {
+        val editor = sourceEditor
+        if (!disposed && editor != null) scrollPreviewToLine(topVisibleLine(editor))
+    }.apply { isRepeats = false }
 
     /**
      * `loadHTML` is asynchronous, so `initialized` only means "we asked the browser to load" -
@@ -178,8 +182,12 @@ class CarvePreviewPanel(
      */
     private val visibleAreaListener = VisibleAreaListener { event ->
         val editor = event.editor
-        if (editor !== sourceEditor || System.currentTimeMillis() < editorScrollSuppressedUntil) return@VisibleAreaListener
-        scrollPreviewToLine(topVisibleLine(editor))
+        if (editor !== sourceEditor) return@VisibleAreaListener
+        if (System.currentTimeMillis() < editorScrollSuppressedUntil) {
+            editorSyncTimer.restart()
+        } else {
+            scrollPreviewToLine(topVisibleLine(editor))
+        }
     }
 
     /** Line (0-based) whose bare list marker is holding back a render, or -1. */
@@ -685,6 +693,7 @@ class CarvePreviewPanel(
     override fun dispose() {
         disposed = true
         updateTimer.stop()
+        editorSyncTimer.stop()
         copyQuery.dispose()
         scrollQuery.dispose()
         browser.dispose()
