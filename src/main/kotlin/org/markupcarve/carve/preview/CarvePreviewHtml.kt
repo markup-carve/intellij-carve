@@ -60,6 +60,7 @@ object CarvePreviewHtml {
         carveCss: String = "",
         userCss: String = "",
         copyBridge: String = "",
+        scrollBridge: String = "",
         nonce: String = newNonce(),
         trustedHtml: Boolean = false,
     ): String {
@@ -70,6 +71,7 @@ object CarvePreviewHtml {
         } else {
             "function (text, onDone) {\n                $copyBridge\n            }"
         }
+        val scrollFunction = if (scrollBridge.isBlank()) "null" else "function (line) { $scrollBridge }"
         val mermaidSecurity = if (trustedHtml) "loose" else "strict"
         return """
 <!DOCTYPE html>
@@ -571,6 +573,9 @@ $carveCss
     <div id="content" class="carve">$initialHtml</div>
     <script nonce="$nonce">
         var chartInstances = [];
+        var reportScrollLine = $scrollFunction;
+        var scrollReportTimer = null;
+        var programmaticScrollUntil = 0;
 
         // A single hydrate() pass, run BOTH on initial load AND after every
         // updateContentHtml() innerHTML swap. Anything done only once at page
@@ -594,6 +599,8 @@ $carveCss
         // line. Called from the editor's VisibleAreaListener. A no-op when the markup has no
         // anchors (e.g. the carve-php renderer, which cannot emit them).
         window.carveScrollToLine = function (line) {
+            programmaticScrollUntil = Date.now() + 350;
+            clearTimeout(scrollReportTimer);
             var nodes = root().querySelectorAll('[data-source-line]');
             if (!nodes.length) return;
             var target = null;
@@ -610,6 +617,30 @@ $carveCss
                 window.scrollTo(0, 0);
             }
         };
+
+        // Find the last source anchor at or above the top edge. A paragraph can
+        // occupy more than one screen, so the first anchor below the edge is wrong.
+        function topSourceLine() {
+            var nodes = root().querySelectorAll('[data-source-line]');
+            var line = null;
+            for (var i = 0; i < nodes.length; i++) {
+                var value = Number(nodes[i].getAttribute('data-source-line'));
+                if (!Number.isInteger(value) || value < 1) continue;
+                if (nodes[i].getBoundingClientRect().top <= 1) line = value;
+                else if (line === null) return value;
+            }
+            return line;
+        }
+
+        window.addEventListener('scroll', function () {
+            if (!reportScrollLine || Date.now() < programmaticScrollUntil) return;
+            clearTimeout(scrollReportTimer);
+            scrollReportTimer = setTimeout(function () {
+                if (Date.now() < programmaticScrollUntil) return;
+                var line = topSourceLine();
+                if (line !== null) reportScrollLine(line);
+            }, 120);
+        }, { passive: true });
 
         function hydrate() {
             wrapCodeBlocks();

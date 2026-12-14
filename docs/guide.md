@@ -33,7 +33,7 @@ WebStorm, PyCharm, GoLand, RubyMine, Rider, and the rest of the family).
     server's `carve.listIndent` command, as one undo step. Elsewhere, and while
     the language server is not running, the keys keep their default indent and
     unindent.
-- **Live preview** panel (split editor view)
+- **Live preview** panel (split editor view), with scrolling in either pane synchronized to source lines
 - **IDE theme sync** - preview follows dark/light mode
 - **Code highlighting** in preview code blocks (highlight.js), with a copy button on each
 - **Works offline** - the preview makes no network request of any kind
