@@ -17,10 +17,13 @@ import com.intellij.openapi.editor.event.VisibleAreaListener
 import com.intellij.openapi.editor.ex.EditorEx
 import com.intellij.openapi.editor.ex.FocusChangeListener
 import com.intellij.ide.impl.isTrusted
+import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.BaseProjectDirectories
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFileManager
 import com.intellij.openapi.vfs.newvfs.BulkFileListener
 import com.intellij.openapi.vfs.newvfs.events.VFileEvent
@@ -34,6 +37,7 @@ import org.cef.handler.CefLoadHandlerAdapter
 import org.cef.handler.CefRequestHandlerAdapter
 import org.cef.network.CefRequest
 import org.markupcarve.carve.CarveConverter
+import org.markupcarve.carve.includes.CarveIncludeRoot
 import org.markupcarve.carve.includes.CarveIncludeExpansion
 import org.markupcarve.carve.includes.CarvePreviewIncludes
 import org.markupcarve.carve.settings.CarveSettings
@@ -234,6 +238,10 @@ class CarvePreviewPanel(
                             BrowserUtil.browse(url)
                             true
                         }
+                        CarvePreviewNavigation.Decision.OPEN_IN_IDE -> {
+                            ApplicationManager.getApplication().invokeLater { openLocalLink(url) }
+                            true
+                        }
                         CarvePreviewNavigation.Decision.BLOCK -> true
                     }
                 }
@@ -401,6 +409,25 @@ class CarvePreviewPanel(
             "function(response) { onDone(true); }",
             "function(errCode, errMsg) { onDone(false); }",
         )
+
+    private fun openLocalLink(url: String) {
+        if (disposed || project.isDisposed) return
+        val documentPath = runCatching { Path.of(file.path) }.getOrNull() ?: return
+        val base = BaseProjectDirectories.getInstance(project).getBaseDirectoryFor(file)
+        val bases = listOfNotNull(base?.path?.let { runCatching { Path.of(it) }.getOrNull() })
+        val root = CarveIncludeRoot.of(CarveSettings.getInstance(project).includeRoot, bases, documentPath)
+            ?: return
+        val target = CarveLocalLink.resolve(url, documentPath, root) ?: return
+        val virtual = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(target.path) ?: return
+        val line = if (virtual.extension == "crv") {
+            target.fragment?.let { fragment ->
+                val text = runCatching { target.path.toFile().readText() }.getOrNull()
+                text?.let { CarveLocalLink.headingLine(it, fragment) }
+            }
+        } else null
+        if (line != null) OpenFileDescriptor(project, virtual, line, 0).navigate(true)
+        else FileEditorManager.getInstance(project).openFile(virtual, true)
+    }
 
     /**
      * The document's includes expanded when the host is allowed to resolve them
