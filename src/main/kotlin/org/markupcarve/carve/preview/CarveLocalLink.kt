@@ -25,16 +25,29 @@ object CarveLocalLink {
         return Target(canonical, fragment)
     }
 
-    /** Source headings are matched by explicit id or by their common slug spelling. */
+    /** Match explicit IDs and the renderer's default keep-case heading slugs. */
     fun headingLine(source: String, fragment: String): Int? {
-        val id = fragment.removePrefix("#")
-        return source.lineSequence().indexOfFirst { line ->
-            val heading = Regex("^\\s{0,3}(?:=+|#{1,6})\\s+(.+)").find(line) ?: return@indexOfFirst false
+        val suffixes = mutableMapOf<String, Int>()
+        val taken = mutableSetOf<String>()
+        source.lineSequence().forEachIndexed { index, line ->
+            val heading = Regex("^\\s{0,3}(?:=+|#{1,6})\\s+(.+)").find(line) ?: return@forEachIndexed
             val title = heading.groupValues[1]
             val explicit = Regex("\\{#([^}]+)}").find(title)?.groupValues?.get(1)
-            val slug = title.replace(Regex("\\{#.*?}"), "").trim().lowercase()
-                .replace(Regex("[^\\p{L}\\p{N} -]"), "").replace(Regex("\\s+"), "-")
-            id == explicit || id == slug
-        }.takeIf { it >= 0 }
+            if (explicit != null) {
+                taken += explicit
+                if (fragment == explicit) return index
+                return@forEachIndexed
+            }
+            val slug = title.replace(Regex("\\{#.*?}"), "").trim()
+                .replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-')
+                .let { if (it.firstOrNull()?.isDigit() == true) "s-$it" else it.ifEmpty { "s" } }
+            var suffix = suffixes[slug] ?: 1
+            var id = slug
+            while (id in taken) id = "$slug-${++suffix}"
+            suffixes[slug] = suffix
+            taken += id
+            if (fragment == id) return index
+        }
+        return null
     }
 }

@@ -33,9 +33,10 @@ class CarveLocalLinkTest {
 
     @Test
     fun `heading fragment locates explicit and generated ids`() {
-        val source = "= Introduction\n\n== Custom title {#chosen}\n"
-        assertEquals(0, CarveLocalLink.headingLine(source, "introduction"))
+        val source = "= Introduction\n\n== Custom title {#chosen}\n\n= Introduction\n"
+        assertEquals(0, CarveLocalLink.headingLine(source, "Introduction"))
         assertEquals(2, CarveLocalLink.headingLine(source, "chosen"))
+        assertEquals(4, CarveLocalLink.headingLine(source, "Introduction-2"))
         assertNull(CarveLocalLink.headingLine(source, "missing"))
     }
 }
