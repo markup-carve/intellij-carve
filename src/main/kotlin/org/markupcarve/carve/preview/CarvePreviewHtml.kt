@@ -869,6 +869,8 @@ ${CarveCodeHighlight.SCRIPT}
                     mermaid.render('carve-mermaid-' + (mermaidSeq++), def).then(function (res) {
                         var fig = document.createElement('div');
                         fig.className = 'mermaid-rendered';
+                        var sourceLine = host.getAttribute('data-source-line') || pre.getAttribute('data-source-line');
+                        if (sourceLine) fig.setAttribute('data-source-line', sourceLine);
                         fig.innerHTML = res.svg;
                         if (host.parentNode) host.replaceWith(fig);
                     }).catch(function () {});

@@ -69,6 +69,7 @@ class CarvePreviewHtmlTest {
         assertTrue(html.contains("getBoundingClientRect().top <= 1"))
         assertTrue(html.contains("getClientRects().length"))
         assertTrue(html.contains("userScrollIntentUntil"))
+        assertTrue(html.contains("fig.setAttribute('data-source-line', sourceLine)"))
         assertTrue(html.contains("programmaticScrollUntil = Date.now() + 350"))
         assertTrue(html.contains("setTimeout(function ()"))
     }
