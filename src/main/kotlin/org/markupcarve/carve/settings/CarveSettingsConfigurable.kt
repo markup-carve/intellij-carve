@@ -89,7 +89,7 @@ class CarveSettingsConfigurable(private val project: Project) : BoundConfigurabl
                         .comment(
                             "Path to the Node.js binary that runs the bundled Carve language " +
                                 "server (diagnostics, completion, folding, outline, code actions). " +
-                                "Leave empty to use <code>node</code> from your PATH.",
+                                "Leave empty to use the IDE's configured local Node.js interpreter, then <code>node</code> from PATH.",
                         )
                 }
                 row {

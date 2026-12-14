@@ -3,8 +3,23 @@ package org.markupcarve.carve.lsp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.nio.file.Files
 
 class NodeLocatorTest {
+
+    @Test
+    fun `explicit interpreter precedes IDE interpreter and PATH`() {
+        val dir = Files.createTempDirectory("carve-node-order")
+        val explicit = Files.createFile(dir.resolve("explicit"))
+        val ide = Files.createFile(dir.resolve("ide"))
+        val pathNode = Files.createFile(dir.resolve("node"))
+        listOf(explicit, ide, pathNode).forEach { it.toFile().setExecutable(true) }
+        assertEquals(explicit.toString(), NodeLocator.select(explicit.toString(), ide.toString(), dir.toString()))
+        assertEquals(ide.toString(), NodeLocator.select(null, ide.toString(), dir.toString()))
+        assertEquals(ide.toString(), NodeLocator.select("/missing/node", ide.toString(), dir.toString()))
+        assertEquals(pathNode.toString(), NodeLocator.select(null, "/missing/node", dir.toString()))
+        assertNull(NodeLocator.select(null, "/missing/node", null))
+    }
 
     @Test
     fun `reads the major from node --version output`() {

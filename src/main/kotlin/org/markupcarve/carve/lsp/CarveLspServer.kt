@@ -13,7 +13,7 @@ import org.markupcarve.carve.settings.CarveSettings
  * Launches the bundled carve-lsp Node server over stdio for lsp4ij.
  *
  * The command is `node <extractedServerDir>/server.js --stdio`. `node` is taken
- * from the Carve settings node-path override, falling back to the system PATH.
+ * from the Carve settings override, the IDE's local Node interpreter, or PATH.
  * When neither the bundle nor `node` is available the provider stays
  * unconfigured (empty command line) and the user is told what to do via a
  * notification, rather than the IDE throwing on a missing process.
@@ -41,10 +41,10 @@ class CarveLspServer(private val project: Project) : OSProcessStreamConnectionPr
             return
         }
 
-        val nodePath = NodeLocator.find(CarveSettings.getInstance(project).nodePath)
+        val nodePath = NodeLocator.find(CarveSettings.getInstance(project).nodePath, project)
         if (nodePath == null) {
             disable(
-                "Node.js was not found on your PATH, so the Carve language server " +
+                "Node.js was not found in Carve settings, the IDE's Node interpreter, or PATH, so the Carve language server " +
                     "(diagnostics, completion, folding, outline, code actions) is disabled. " +
                     "Install Node.js, or set its path in Settings | Tools | Carve.",
             )

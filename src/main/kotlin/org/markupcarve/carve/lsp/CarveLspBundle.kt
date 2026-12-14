@@ -2,6 +2,7 @@ package org.markupcarve.carve.lsp
 
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.diagnostic.logger
+import com.intellij.openapi.project.Project
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
@@ -70,18 +71,25 @@ object CarveLspBundle {
 }
 
 /**
- * Resolves a `node` executable. Prefers an explicit path from settings, then a
- * `node`/`node.exe` on the system PATH. Returns null when none is found so the
+ * Resolves a `node` executable. Prefers an explicit path from settings, then the
+ * IDE's local Node interpreter, then `node`/`node.exe` on PATH. Returns null so the
  * caller can surface an actionable notification instead of crashing.
  */
 object NodeLocator {
-    fun find(explicitPath: String?): String? {
+    fun find(explicitPath: String?, project: Project? = null): String? =
+        select(explicitPath, project?.let(::ideInterpreterPath), System.getenv("PATH"))
+
+    internal fun select(explicitPath: String?, idePath: String?, pathEnv: String?): String? {
         if (!explicitPath.isNullOrBlank()) {
             val file = File(explicitPath)
             if (file.canExecute()) return file.absolutePath
         }
+        if (!idePath.isNullOrBlank()) {
+            val file = File(idePath)
+            if (file.canExecute()) return file.absolutePath
+        }
         val names = if (isWindows()) listOf("node.exe", "node") else listOf("node")
-        val pathEnv = System.getenv("PATH") ?: return null
+        if (pathEnv == null) return null
         for (dir in pathEnv.split(File.pathSeparatorChar)) {
             if (dir.isBlank()) continue
             for (name in names) {
@@ -90,6 +98,24 @@ object NodeLocator {
             }
         }
         return null
+    }
+
+    /** JavaScript is optional in Community IDEs. Remote interpreters cannot run this local stdio server. */
+    private fun ideInterpreterPath(project: Project): String? {
+        return try {
+        val loader = NodeLocator::class.java.classLoader
+        val manager = loader.loadClass("com.intellij.javascript.nodejs.interpreter.NodeJsInterpreterManager")
+        val interpreter = manager.getMethod("getInstance", Project::class.java)
+            .invoke(null, project).let { manager.getMethod("getInterpreter").invoke(it) }
+            ?: return null
+        val local = loader.loadClass("com.intellij.javascript.nodejs.interpreter.local.NodeJsLocalInterpreter")
+        if (!local.isInstance(interpreter)) return null
+        local.getMethod("getInterpreterSystemDependentPath").invoke(interpreter) as? String
+        } catch (_: ReflectiveOperationException) {
+            null
+        } catch (_: LinkageError) {
+            null
+        }
     }
 
     /** The floor of the bundled carve-lsp and carve-js (`engines.node`). */
