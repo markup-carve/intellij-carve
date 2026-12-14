@@ -58,11 +58,11 @@ class ExportBundleAction : AnAction() {
             return
         }
 
-        val node = NodeLocator.find(settings.nodePath)
+        val node = NodeLocator.find(settings.nodePath, project)
         if (node == null) {
             Messages.showWarningDialog(
                 project,
-                "Node.js was not found on your PATH, so the Carve language server cannot resolve " +
+                "Node.js was not found in Carve settings, the IDE's Node interpreter, or PATH, so the Carve language server cannot resolve " +
                     "this document's includes. Install Node.js, or set its path in " +
                     "Settings | Tools | Carve.",
                 "Carve Bundle",

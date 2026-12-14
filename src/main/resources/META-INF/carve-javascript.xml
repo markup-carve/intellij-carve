@@ -1,0 +1,3 @@
+<idea-plugin>
+    <!-- The Node interpreter lookup is optional; no extension points are needed. -->
+</idea-plugin>
