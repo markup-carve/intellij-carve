@@ -1,39 +1,24 @@
-# Screenshots
+# Marketplace screenshots
 
-Listing screenshots, referenced from the root `README.md` and reused on the
-JetBrains Marketplace listing.
+The checked-in images are captures from a running sandbox IDE. Use these captions
+when uploading them under **Media** on the JetBrains Marketplace listing:
 
-| File | Content |
+| File | Caption |
 |------|---------|
-| `live-preview.png` | Split view (light): highlighted Carve source next to the rendered HTML preview |
-| `theme-dark.png` | Same split in dark theme (preview follows IDE theme) |
-| `highlighting.png` | Full `examples/sample.crv` with Carve syntax highlighting |
+| `live-preview.png` | Write Carve beside a live HTML preview. |
+| `theme-dark.png` | Preview follows the IDE's dark theme. |
+| `highlighting.png` | Syntax highlighting covers Carve documents. |
 
-All three show `examples/sample.crv` in a running sandbox IDE (`./gradlew
-runIde`, then open the file), so they stay faithful to the plugin. Size the
-window and grab it 1:1 - never scale a capture down, the text goes soft. Grab
-the window itself (`xwd -id <window>`), not a screen region: a region grab picks
-up whatever happens to be on top.
+Additional feature captures needed for the listing:
 
-- **The two split shots** are 1450x940 and sit at the same document position;
-  only the IDE theme differs (Settings → Appearance → Theme). The preview
-  follows that theme by itself - `CarvePreviewPanel` listens on
-  `EditorColorsManager.TOPIC` and moves `data-theme` on the preview's root
-  element - so the theme is the only thing to change between the two. Give it a
-  second or two to repaint before grabbing.
-- **`highlighting.png`** is the whole file in one image, so it outgrows the
-  screen. Collapse the preview by dragging the editor splitter fully right, then
-  grab the window in four passes, scrolling exactly 48 lines between them (16
-  wheel notches at 3 lines each), and stack the passes. Align them on their
-  overlap rather than trusting the scroll to be exact; done that way the joins
-  do not show. The editor scrollbar column is painted out across the stacked
-  region - four scroll positions would otherwise leave four thumbs stacked down
-  the right edge.
+| Feature | Capture and caption |
+|---------|---------------------|
+| Diagnostics and quick fixes | Show an inline diagnostic and the quick-fix menu in a `.crv` editor. Caption: “Find markup problems and apply quick fixes.” |
+| Completion | Show a Carve completion popup in the editor with LSP4IJ enabled. Caption: “Complete Carve syntax while writing.” |
+| HTML and PDF export | Show the editor context menu with both export commands. Caption: “Export documents to HTML or PDF.” |
+| Includes | Show an include in the source beside its rendered content, plus the bundle or flatten command. Caption: “Preview and package documents with includes.” |
+| Import | Show the Project view menu for a Markdown or HTML file with **Import as Carve**. Caption: “Convert Markdown and HTML into Carve.” |
 
-`CarvePreviewHtml.create(...)` builds the preview page, and `CarvePreviewHtmlTest`
-writes a real one to `build/preview-probe/index.html`. That is handy for checking
-the preview's own styling, but a preview-only page is not a substitute for the
-split shots: it has neither the source pane nor the IDE chrome.
-
-An optional `settings.png` (Settings → Carve panel) can be added with a manual
-capture from a running IDE.
+Capture each from the running sandbox IDE (`./gradlew runIde`) with the named
+feature visible. Upload the real captures through the Marketplace Media editor.
+Do not substitute a rendered preview page for an IDE screenshot.

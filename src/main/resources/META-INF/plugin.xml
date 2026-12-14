@@ -4,38 +4,23 @@
     <vendor email="dereuromark@users.noreply.github.com" url="https://github.com/markup-carve">markup-carve</vendor>
 
     <description><![CDATA[
-    <p>Carve markup language support for JetBrains IDEs.</p>
+    <p>Write, preview, check, and export Carve documents in JetBrains IDEs. Carve is a free, open-source markup language for documents and the web. The editor, preview, and built-in checks work offline.</p>
 
     <p><b>Requires a 2025.1 or newer JetBrains IDE.</b></p>
 
-    <h3>Features</h3>
-    <ul>
-        <li>Syntax highlighting via TextMate grammar, with its own page under
-            Settings &rarr; Editor &rarr; Color Scheme</li>
-        <li>Inline validation of the constructs that render wrong, with no
-            Node.js or extra plugin needed</li>
-        <li>Language Server features via the bundled carve-lsp server (optional -
-            install the LSP4IJ plugin to enable; requires Node.js): diagnostics,
-            completion, code folding, structure/outline, hover, quick
-            fixes/intentions, rename, formatting, and semantic highlighting</li>
-        <li>Live preview panel (split editor view), styled for the container
-            recipes - admonitions, sidebars and the rest of the family</li>
-        <li>IDE theme sync - preview follows dark/light mode</li>
-        <li>Export to HTML and to Markdown</li>
-        <li>Export to PDF through crv2pdf or a Chromium browser</li>
-        <li>Import Markdown or HTML files as Carve</li>
-        <li>Live templates for quick element insertion (type <code>c</code> + Tab to see all)</li>
-        <li>Line and block comments (<code>%%</code>, <code>{% %}</code>) and bracket matching</li>
-        <li>File type recognition for <code>.crv</code></li>
-        <li>Settings page under Settings &rarr; Tools &rarr; Carve</li>
-    </ul>
+    <h3>Write</h3>
+    <p>Open a <code>.crv</code> file for syntax highlighting, matching brackets, comments, and live templates. Add the optional LSP4IJ plugin and Node.js 20+ for completion, folding, navigation, rename, and formatting.</p>
 
-    <h3>About Carve</h3>
-    <p>Carve is a lightweight markup language for documents and the web that builds on Djot with
-    inline delimiters that look like their output (<code>/italic/</code>, <code>*bold*</code>, <code>{_underline_}</code>,
-    <code>{~strike~}</code>, <code>{=highlight=}</code>) and a Markdown-like reading flow.</p>
+    <h3>Preview</h3>
+    <p>Edit beside a live HTML preview that follows the IDE theme. Open project-local links in the IDE, and preview tables, admonitions, diagrams, math, and other Carve extensions without a network connection.</p>
 
-    <p>More info: <a href="https://markup-carve.github.io/carve/">markup-carve.github.io/carve/</a></p>
+    <h3>Check</h3>
+    <p>See inline diagnostics for Carve files up to 50 KB without Node.js. With LSP4IJ and Node.js 20+, get diagnostics on larger files and quick fixes for common markup mistakes.</p>
+
+    <h3>Export and import</h3>
+    <p>Export to HTML and to Markdown, or create a PDF with crv2pdf or an installed Chromium browser. Bundle or flatten documents with includes. Import Markdown or HTML files as Carve.</p>
+
+    <p><a href="https://markup-carve.github.io/carve/">Carve documentation</a> | <a href="https://github.com/markup-carve/intellij-carve/issues">Report an issue</a> | <a href="https://github.com/markup-carve/intellij-carve">Source code</a></p>
     ]]></description>
 
 

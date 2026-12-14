@@ -5,7 +5,7 @@
 [![Build](https://img.shields.io/github/actions/workflow/status/markup-carve/intellij-carve/build.yml?branch=main)](https://github.com/markup-carve/intellij-carve/actions/workflows/build.yml)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-Carve support for JetBrains IDEs, with highlighting, preview, and optional language server features. Plugin version 0.2.1 targets JetBrains IDE 2025.1 and later. See the [Carve documentation](https://markup-carve.github.io/carve/) for the markup language.
+Write, preview, check, and export Carve documents in JetBrains IDEs. The plugin is free, open source, and works offline for editing, preview, and built-in checks. Plugin version 0.2.1 targets JetBrains IDE 2025.1 and later. See the [Carve documentation](https://markup-carve.github.io/carve/) for the markup language.
 
 ## Features
 
@@ -27,6 +27,10 @@ Open a `.crv` file to edit beside its live preview. Click a local link in the pr
 ### Export to PDF
 
 Right-click a Carve file in the editor and choose **Export to PDF**. The plugin uses `crv2pdf` when installed, preserving its print layout. If `crv2pdf` is unavailable, it renders the same standalone page as **Export to HTML** and prints it with an installed Chrome, Chromium, or Edge browser. Set either executable path under **Settings | Tools | Carve | PDF Export** if automatic discovery does not find it. The export reports command failures and missing tools in an IDE notification.
+
+## Marketplace listing
+
+The [Marketplace listing](https://plugins.jetbrains.com/plugin/32204-carve) should link to the [Carve documentation](https://markup-carve.github.io/carve/) and the [issue tracker](https://github.com/markup-carve/intellij-carve/issues). Its tags are **Formatting**, **Editor**, **Viewer**, and **Productivity**. The screenshot captions and source files are listed in [docs/screenshots/README.md](docs/screenshots/README.md). Marketplace links, tags, and media are edited in the listing administration page; the plugin archive does not publish those fields.
 
 ## Documentation
 
