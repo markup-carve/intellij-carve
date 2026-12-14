@@ -576,7 +576,7 @@ $carveCss
         var reportScrollLine = $scrollFunction;
         var scrollReportTimer = null;
         var programmaticScrollUntil = 0;
-        var programmaticTargetLine = null;
+        var userScrollIntentUntil = 0;
 
         // A single hydrate() pass, run BOTH on initial load AND after every
         // updateContentHtml() innerHTML swap. Anything done only once at page
@@ -612,8 +612,6 @@ $carveCss
                     break;
                 }
             }
-            programmaticTargetLine = target
-                ? Number(target.getAttribute('data-source-line')) : null;
             if (target) {
                 target.scrollIntoView({ block: 'start' });
             } else {
@@ -636,23 +634,20 @@ $carveCss
             return line;
         }
 
+        function markUserScrollIntent() { userScrollIntentUntil = Date.now() + 500; }
+        window.addEventListener('wheel', markUserScrollIntent, { passive: true });
+        window.addEventListener('touchstart', markUserScrollIntent, { passive: true });
+        window.addEventListener('pointerdown', markUserScrollIntent, { passive: true });
+        window.addEventListener('keydown', markUserScrollIntent);
         window.addEventListener('scroll', function () {
             if (!reportScrollLine) return;
+            if (Date.now() < programmaticScrollUntil && Date.now() > userScrollIntentUntil) return;
             clearTimeout(scrollReportTimer);
             scrollReportTimer = setTimeout(function () {
-                if (Date.now() < programmaticScrollUntil) {
-                    scrollReportTimer = setTimeout(reportTopSourceLine, programmaticScrollUntil - Date.now() + 1);
-                } else {
-                    reportTopSourceLine();
-                }
+                var line = topSourceLine();
+                if (line !== null) reportScrollLine(line);
             }, 120);
         }, { passive: true });
-
-        function reportTopSourceLine() {
-            var line = topSourceLine();
-            if (line !== null && line !== programmaticTargetLine) reportScrollLine(line);
-            programmaticTargetLine = null;
-        }
 
         function hydrate() {
             wrapCodeBlocks();

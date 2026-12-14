@@ -147,7 +147,7 @@ class CarvePreviewPanel(
     private var editorScrollSuppressedUntil = 0L
     private var programmaticEditorTopLine = -1
     private val editorSyncTimer = Timer(360) {
-        val editor = sourceEditor
+        val editor = sourceEditor?.takeUnless { it.isDisposed }
         if (!disposed && editor != null) scrollPreviewToLine(topVisibleLine(editor))
     }.apply { isRepeats = false }
 
@@ -342,7 +342,7 @@ class CarvePreviewPanel(
     private fun scrollEditorToLine(line: Int) {
         val doc = document ?: return
         if (includeDependencies.any { it.resolved }) return
-        val editor = sourceEditor ?: return
+        val editor = sourceEditor?.takeUnless { it.isDisposed } ?: return
         val target = (line - 1).coerceIn(0, doc.lineCount - 1)
         editorScrollSuppressedUntil = System.currentTimeMillis() + 350
         lastSyncedLine = line
@@ -352,7 +352,7 @@ class CarvePreviewPanel(
 
     private fun syncFromEditor() {
         if (document == null) return
-        val editor = sourceEditor ?: return
+        val editor = sourceEditor?.takeUnless { it.isDisposed } ?: return
         scrollPreviewToLine(topVisibleLine(editor))
     }
 
