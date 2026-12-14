@@ -13,9 +13,12 @@ import org.graalvm.polyglot.Context
 import org.markupcarve.carve.CarveJsRuntime
 import org.markupcarve.carve.lang.CarvePsiFile
 import org.markupcarve.carve.lsp.CarveLspStatus
+import org.markupcarve.carve.settings.CarveSettings
 
-class CarveDiagnosticsAnnotator : ExternalAnnotator<String, List<CarveDiagnostic>>(), DumbAware {
-    override fun collectInformation(file: PsiFile, editor: Editor, hasErrors: Boolean): String? {
+data class CollectedCarveText(val source: String, val upgrade: Boolean)
+
+class CarveDiagnosticsAnnotator : ExternalAnnotator<CollectedCarveText, List<CarveDiagnostic>>(), DumbAware {
+    override fun collectInformation(file: PsiFile, editor: Editor, hasErrors: Boolean): CollectedCarveText? {
         if (file !is CarvePsiFile) return null
         if (file.project.getService(CarveLspStatus::class.java)?.isRunning(file.project) == true) return null
         val source = file.text
@@ -25,11 +28,11 @@ class CarveDiagnosticsAnnotator : ExternalAnnotator<String, List<CarveDiagnostic
             }
             return null
         }
-        return source
+        return CollectedCarveText(source, CarveSettings.getInstance(file.project).lintUpgrade)
     }
 
-    override fun doAnnotate(collectedInfo: String?): List<CarveDiagnostic> {
-        val source = collectedInfo ?: return emptyList()
+    override fun doAnnotate(collectedInfo: CollectedCarveText?): List<CarveDiagnostic> {
+        val source = collectedInfo?.source ?: return emptyList()
         return try {
             val runtime = ApplicationManager.getApplication()?.getService(CarveJsRuntime::class.java) ?: standaloneRuntime
             val bundle = runtime.bundleSource ?: return emptyList()
@@ -37,7 +40,8 @@ class CarveDiagnosticsAnnotator : ExternalAnnotator<String, List<CarveDiagnostic
                 context.eval(bundle)
                 val lint = context.getBindings("js").getMember("carve")?.getMember("lint")
                     ?: return emptyList()
-                val result = lint.execute(source)
+                val options = context.eval("js", "(upgrade) => ({ upgrade })").execute(collectedInfo.upgrade)
+                val result = lint.execute(source, options)
                 (0 until result.arraySize.toInt()).mapNotNull { index ->
                     val entry = result.getArrayElement(index.toLong())
                     val range = entry.getMember("range") ?: return@mapNotNull null
@@ -64,7 +68,7 @@ class CarveDiagnosticsAnnotator : ExternalAnnotator<String, List<CarveDiagnostic
         for (diagnostic in annotationResult.orEmpty()) {
             val severity = when (diagnostic.severity) {
                 "error" -> HighlightSeverity.ERROR
-                "info" -> HighlightSeverity.INFORMATION
+                "info", "hint" -> HighlightSeverity.INFORMATION
                 else -> HighlightSeverity.WARNING
             }
             holder.newAnnotation(severity, diagnostic.message)

@@ -4,16 +4,23 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.markupcarve.carve.diagnostics.CarveDiagnosticsAnnotator
+import org.markupcarve.carve.diagnostics.CollectedCarveText
 
 class CarveDiagnosticsAnnotatorTest {
     @Test fun bundledEngineReportsLintSeverityAndByteRange() {
-        val findings = CarveDiagnosticsAnnotator().doAnnotate("é [missing][]\n")
+        val findings = CarveDiagnosticsAnnotator().doAnnotate(CollectedCarveText("é [missing][]\n", false))
         val reference = findings.first { it.code == "unresolved-reference-link" }
         assertEquals("warning", reference.severity)
         assertTrue(reference.message.contains("[missing][]"))
         assertEquals(2, reference.range.startOffset)
         assertEquals(13, reference.range.endOffset)
     }
+    @Test fun honorsUpgradeMode() {
+        val annotator = CarveDiagnosticsAnnotator()
+        assertTrue(annotator.doAnnotate(CollectedCarveText("_old_\n", false)).none { it.code == "deprecated-bare-underline" })
+        assertTrue(annotator.doAnnotate(CollectedCarveText("_old_\n", true)).any { it.code == "deprecated-bare-underline" })
+    }
+
     @Test fun mapsGeneratedReferenceVariants() {
         val prefixes = listOf("", "é ", "😀 ", "> ")
         val source = buildString {
@@ -22,7 +29,7 @@ class CarveDiagnosticsAnnotatorTest {
                 append("[missing$index][]\n")
             }
         }
-        val findings = CarveDiagnosticsAnnotator().doAnnotate(source)
+        val findings = CarveDiagnosticsAnnotator().doAnnotate(CollectedCarveText(source, false))
             .filter { it.code == "unresolved-reference-link" }
         assertEquals(1024, findings.size)
         findings.forEachIndexed { index, diagnostic ->
