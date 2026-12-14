@@ -105,7 +105,8 @@ object NodeLocator {
     /** JavaScript is optional in Community IDEs. Remote interpreters cannot run this local stdio server. */
     private fun ideInterpreterPath(project: Project): String? {
         return try {
-        val loader = PluginManagerCore.getPlugin(PluginId.getId("JavaScript"))?.pluginClassLoader
+        val loader = PluginManagerCore.getPlugin(PluginId.getId("intellij.javascript.backend"))?.pluginClassLoader
+            ?: PluginManagerCore.getPlugin(PluginId.getId("JavaScript"))?.pluginClassLoader
             ?: return null
         val manager = loader.loadClass("com.intellij.javascript.nodejs.interpreter.NodeJsInterpreterManager")
         val interpreter = manager.getMethod("getInstance", Project::class.java)
