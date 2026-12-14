@@ -2,9 +2,7 @@ package org.markupcarve.carve.lsp
 
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.diagnostic.logger
-import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.project.Project
-import com.intellij.ide.plugins.PluginManagerCore
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
@@ -105,9 +103,7 @@ object NodeLocator {
     /** JavaScript is optional in Community IDEs. Remote interpreters cannot run this local stdio server. */
     private fun ideInterpreterPath(project: Project): String? {
         return try {
-        val loader = PluginManagerCore.getPlugin(PluginId.getId("intellij.javascript.backend"))?.pluginClassLoader
-            ?: PluginManagerCore.getPlugin(PluginId.getId("JavaScript"))?.pluginClassLoader
-            ?: return null
+        val loader = NodeLocator::class.java.classLoader
         val manager = loader.loadClass("com.intellij.javascript.nodejs.interpreter.NodeJsInterpreterManager")
         val interpreter = manager.getMethod("getInstance", Project::class.java)
             .invoke(null, project).let { manager.getMethod("getInterpreter").invoke(it) }

@@ -42,6 +42,7 @@
     <depends>com.intellij.modules.platform</depends>
     <depends>org.jetbrains.plugins.textmate</depends>
     <depends optional="true" config-file="carve-javascript.xml">JavaScript</depends>
+    <depends optional="true" config-file="carve-javascript-backend.xml">intellij.javascript.backend</depends>
     <!--
       JCEF has its own plugin class loader on 2026.2. The module is absent on
       2025.x, so this dependency gates only an empty descriptor.
