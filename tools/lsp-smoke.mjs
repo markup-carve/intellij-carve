@@ -57,7 +57,13 @@ child.stdout.on('data', chunk => {
   }
 });
 try {
-  await request('initialize', { processId: process.pid, rootUri: null, capabilities: {} });
+  const { capabilities } = await request('initialize', {
+    processId: process.pid, rootUri: null,
+    capabilities: { workspace: { fileOperations: { willRename: true, didRename: true } } },
+  });
+  const operations = capabilities.workspace?.fileOperations;
+  if (operations?.willRename || operations?.didRename) fail('Unexpected workspace file rename edits');
+  if (!capabilities.renameProvider) fail('Missing symbol rename support');
   send({ method: 'initialized', params: {} });
   const uri = 'file:///smoke/table.crv';
   send({ method: 'textDocument/didOpen', params: { textDocument: {

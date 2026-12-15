@@ -81,3 +81,17 @@ test('shipped Carve grammar scopes exact arrows and leaves comparisons plain', (
   assert.ok(highlight('{-a --->--}').includes('<span class="hljs-literal">---&gt;</span>--}'))
   assert.ok(highlight('{*a --->=} b*}').includes('<span class="hljs-literal">---&gt;</span>=} b'))
 })
+
+test('only an odd backslash run escapes the start of a refused arrow', () => {
+  const preview = vm.createContext({})
+  for (const file of ['highlight/highlight.min.js', 'carve/highlightjs-carve.js']) {
+    const asset = new URL('../src/main/resources/preview-assets/' + file, import.meta.url)
+    vm.runInContext(readFileSync(asset, 'utf8'), preview)
+  }
+  preview.hljs.registerLanguage('carve', preview.carveHljs)
+  for (let count = 0; count <= 8; count++) {
+    const source = 'a ' + '\\'.repeat(count) + '<---- b'
+    const html = preview.hljs.highlight(source, { language: 'carve' }).value
+    assert.equal(html.includes('<span class="hljs-literal">----</span>'), count % 2 === 1, source)
+  }
+})

@@ -93,6 +93,7 @@ echo "carve-grammars $CARVE_GRAMMARS_TAG"
 # it registers itself on the global hljs, so the page loads it after highlight.js.
 carve_base="https://raw.githubusercontent.com/markup-carve/carve-grammars/$CARVE_GRAMMARS_TAG"
 fetch "$carve_base/highlightjs/carve.js" "$dest/carve/highlightjs-carve.js"
+node "$repo_root/tools/patch-preview-grammar.mjs" "$dest/carve/highlightjs-carve.js"
 fetch "$carve_base/shiki/table-tokens.css" "$dest/carve/table-tokens.css"
 fetch "$carve_base/themes/carve-code.css" "$dest/carve/carve-code.css"
 fetch "$carve_base/LICENSE" "$dest/carve/LICENSE"

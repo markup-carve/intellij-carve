@@ -150228,7 +150228,6 @@ connection.onInitialize((params) => {
       textDocumentSync: import_node2.TextDocumentSyncKind.Incremental,
       documentSymbolProvider: true,
       workspaceSymbolProvider: true,
-      workspace: { fileOperations: { willRename: { filters: [{ pattern: { glob: "**/*" } }] }, didRename: { filters: [{ pattern: { glob: "**/*" } }] } } },
       hoverProvider: true,
       codeActionProvider: {
         codeActionKinds: [import_node2.CodeActionKind.QuickFix, import_node2.CodeActionKind.SourceFixAll, import_node2.CodeActionKind.RefactorRewrite, EXPORT_KIND, UPGRADE_KIND],
@@ -150347,27 +150346,6 @@ documents.onDidClose((event) => {
   if (!pullDiagnostics)
     connection.sendDiagnostics({ uri: event.document.uri, diagnostics: [] });
   revalidateIncludingDocuments(event.document.uri);
-});
-var lastWillRename = "";
-connection.workspace.onWillRenameFiles((params) => {
-  lastWillRename = JSON.stringify(params.files);
-  return fileRenameEdits(workspaceIndex, params.files);
-});
-connection.workspace.onDidRenameFiles((params) => {
-  const key2 = JSON.stringify(params.files);
-  if (key2 !== lastWillRename) {
-    const edit = fileRenameEdits(workspaceIndex, params.files, true);
-    if (edit?.changes) {
-      const changes2 = {};
-      for (const [uri, edits] of Object.entries(edit.changes)) {
-        const renamed = params.files.find((file) => uri === file.oldUri || uri.startsWith(file.oldUri + "/"));
-        const target3 = renamed ? renamed.newUri + uri.slice(renamed.oldUri.length) : uri;
-        changes2[target3] = edits;
-      }
-      void connection.workspace.applyEdit({ label: "Update Carve paths after rename", edit: { changes: changes2 } });
-    }
-  }
-  lastWillRename = "";
 });
 connection.onDidChangeWatchedFiles((params) => {
   const affected2 = /* @__PURE__ */ new Set();

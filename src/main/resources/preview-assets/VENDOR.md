@@ -22,9 +22,11 @@ rather than shipping.
 | [Chart.js](https://github.com/chartjs/Chart.js) | 4.5.1 | `chart/chart.umd.min.js` | 208,522 | MIT |
 | [MathJax](https://github.com/mathjax/MathJax) | 3.2.2 | `mathjax/tex-mml-chtml.js` + 23 WOFF faces | 1,520,979 | Apache-2.0 |
 | [Mermaid](https://github.com/mermaid-js/mermaid) | 11.17.2 | `mermaid/mermaid.min.js` | 3,572,661 | MIT |
-| [carve-grammars](https://github.com/markup-carve/carve-grammars) | v0.2.5 | `carve/highlightjs-carve.js`, `carve/table-tokens.css`, `carve/carve-code.css`, `carve/LICENSE` | 298,732 | MIT |
+| [carve-grammars](https://github.com/markup-carve/carve-grammars) | v0.2.5 | `carve/highlightjs-carve.js`, `carve/table-tokens.css`, `carve/carve-code.css`, `carve/LICENSE` | 304,961 | MIT |
 
-Total 5,745,509 bytes across 37 files, licence texts included. All five
+The vendoring script applies the grammar's odd-backslash check to escaped less-than signs before indexing the files.
+
+Total 5,746,528 bytes across 37 files, licence texts included. All five
 licences permit redistribution in binary/compiled form; each package's own
 licence text is kept next to its files (`highlight/LICENSE`,
 `chart/LICENSE.md`, `mathjax/LICENSE`, `mermaid/LICENSE`, `carve/LICENSE`) and is shipped with
