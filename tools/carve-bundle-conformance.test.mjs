@@ -81,3 +81,35 @@ test('shipped Carve grammar scopes exact arrows and leaves comparisons plain', (
   assert.ok(highlight('{-a --->--}').includes('<span class="hljs-literal">---&gt;</span>--}'))
   assert.ok(highlight('{*a --->=} b*}').includes('<span class="hljs-literal">---&gt;</span>=} b'))
 })
+
+test('only an odd backslash run escapes the start of a refused arrow', () => {
+  const preview = vm.createContext({})
+  for (const file of ['highlight/highlight.min.js', 'carve/highlightjs-carve.js']) {
+    const asset = new URL('../src/main/resources/preview-assets/' + file, import.meta.url)
+    vm.runInContext(readFileSync(asset, 'utf8'), preview)
+  }
+  preview.hljs.registerLanguage('carve', preview.carveHljs)
+  for (let count = 0; count <= 8; count++) {
+    for (const shaft of ['----', '------', '--------']) {
+      const source = 'a ' + '\\'.repeat(count) + '<' + shaft + ' b'
+      const html = preview.hljs.highlight(source, { language: 'carve' }).value
+      assert.equal(html.includes('hljs-literal'), count % 2 === 1, source)
+    }
+  }
+})
+
+test('Markdown list imports keep colon markers literal', () => {
+  const options = vm.runInContext('({ from: "gfm" })', context)
+  for (const item of ['::: warning', ':: term']) {
+    const input = '- ' + item + '\n- next\n'
+    assert.equal(context.carve.importers.importDocument(input, options).source, '- \\' + item + '\n- next\n')
+  }
+})
+
+test('fence fixes respect stacked attributes and bare-dot list indentation', () => {
+  const { fix } = context.carve
+  assert.equal(fix('{data-highlight=2}\n{.x}\n```js {1} showLineNumbers\na\nb\n```\n').output,
+    '{data-highlight=2}\n{.x .line-numbers}\n```js\na\nb\n```\n')
+  assert.equal(fix('. ```js showLineNumbers\n  a\n  ```\n').output,
+    '. {.line-numbers}\n  ```js\n  a\n  ```\n')
+})

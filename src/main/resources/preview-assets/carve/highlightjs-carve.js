@@ -2138,7 +2138,7 @@ function isolateResumeMatchers(mode) {
 
     // C2-I-115 and C2-I-117: exact arrow and comparison runs only. The
     // boundary guards keep longer operators as text, including their equals.
-    const OPERATOR_TEXT = { begin: /(?:(?<![-<>=!{])|(?=<-{4,}))(?!!(?=[-<>=])(?!-{4,}>))(?=[-<>=!]*[<>=!])(?![-<>=!]*?(?:(?<!-)(?:--->|-->)|(?<!=)(?:===>|==>)|(?:<--->|<-->|<---|<--|<===>|<==>|<===|<==)(?!(?<=-)-)(?!(?<==)=)))(?!-{2,}=)(?!-{2,}=\})(?![>=!]-{2,}(?![-<>=!]))(?!(?![-<>=!]*?-{4,}>)(?:[-<>=!]*?(?:(?<![<>=!])|(?<=\{=))(?:!=|<=|>=)(?![<>=!])))(?!(?:<--->|<-->|<---|<--|--->|-->|<===>|<==>|<===|<==|===>|==>)(?!(?<=-)-)(?!(?<==)=)(?!=\}))(?!-{2,}(?!-)(?!>))[-<>=!]{2,}/, relevance: 0 };
+    const OPERATOR_TEXT = { begin: /(?:(?<![-<>=!{])|(?=<-{4,}))(?!!(?=[-<>=])(?!-{4,}>))(?!(?<=(?<!\\)(?:\\\\){0,32}\\)<-{2,})(?!<={4,}-{2,})(?=[-<>=!]*[<>=!])(?![-<>=!]*?(?:(?<!-)(?:--->|-->)|(?<!=)(?:===>|==>)|(?:<--->|<-->|<---|<--|<===>|<==>|<===|<==)(?!(?<=-)-)(?!(?<==)=)))(?!-{2,}=)(?!-{2,}=\})(?![>=!]-{2,}(?![-<>=!]))(?!(?![-<>=!]*?-{4,}>)(?:[-<>=!]*?(?:(?<![<>=!])|(?<=\{=))(?:!=|<=|>=)(?![<>=!])))(?!(?:<--->|<-->|<---|<--|--->|-->|<===>|<==>|<===|<==|===>|==>)(?!(?<=-)-)(?!(?<==)=)(?!=\}))(?!-{2,}(?!-)(?!>))[-<>=!]{2,}/, relevance: 0 };
     const OPERATOR_TEXT_STRONG = { ...OPERATOR_TEXT, begin: new RegExp('(?!(?:-{4,}|={4,})>-{2,}(?=\\}))' + OPERATOR_TEXT.begin.source) };
     const DELETE_ARROW_EDGE = '(?:(?:(?<!-)(?:--->|-->)|(?<!=)(?:===>|==>)|(?:<--->|<-->|<===>|<==>))(?=(?:[<>!=]{0,2}|-)-\\})|(?:<---|<--)(?=[<>!=]{0,2}-\\})|(?:<===|<==)(?!(?<==)=)(?=(?:[<>!=]{0,2}|-)-\\}))';
     const DELETE_OPERATOR_PREFIX = { begin: new RegExp('(?<![-<>=!])(?!<--->|<-->|<---|<--|<===>|<==>|<===|<==|--->|-->|===>|==>)[<>=!]{1,2}?(?=' + DELETE_ARROW_EDGE + ')'), relevance: 0 };
@@ -2148,7 +2148,18 @@ function isolateResumeMatchers(mode) {
         .replace('(?=[-<>=!]*[<>=!])', `(?![-<>=!]*?${DELETE_ARROW_EDGE})(?=[-<>=!]*[<>=!])`)) };
     const TYPOGRAPHY = {
         className: 'literal',
-        begin: /(?:(?:(?:(?<!-)|(?<=\{-)|(?<=\\-))(?:--->|-->)(?!(?<=-)-(?!\}))|(?:(?<!=)|(?<=\{=))(?:===>|==>)(?!(?<==)=)|(?:<--->|<-->|<---|<--|<===>|<==>|<===|<==)(?!(?<=-)-(?!\}))(?!(?<==)=))(?!=[}])|(?:(?<![<>=!])|(?<=\{=))(?:!=|<=|>=)(?![<>=!])|(?<!<)(?<!<-)(?<!<--)(?<!<---)(?!-{2,}>)-{2,}(?!-{0,3}>)|\{--\}|\.\.\.|(?:(?<![+-])|(?<=\{\+))\+-(?:(?![+-])|(?=\+\}))|\(tm\))/,
+        begin: /(?:(?:(?:(?<!-)|(?<=\{-)|(?<=(?<!\\)(?:\\\\){0,32}\\-))(?:--->|-->)(?!(?<=-)-(?!\}))|(?:(?<!=)|(?<=\{=)|(?<=\\=))(?:===>|==>)(?!(?<==)=)|(?:<--->|<-->|<---|<--|<===>|<==>|<===|<==)(?!(?<=-)-(?!\}))(?!(?<==)=))(?!=[}])|(?:(?<![<>=!])|(?<=\{=))(?:!=|<=|>=)(?![<>=!])|(?:(?<!<)(?<!<-)(?<!<--)(?<!<---)|(?<=(?<!\\)(?:\\\\){0,32}\\<))(?!-{2,}>)-{2,}(?!-{0,3}>)|\{--\}|\.\.\.|(?:(?<![+-])|(?<=\{\+))\+-(?:(?![+-])|(?=\+\}))|\(tm\))/,
+        relevance: 0,
+    };
+    // A refused shaft is text up to its `>`; the dash run behind it still counts (C2-I-111, C2-I-116).
+    const REFUSED_SHAFT = { begin: /(?:(?<![-<>=!])|(?<=\{[-=])|(?<=(?<!\\)(?:\\\\){0,32}\\[-=]))(?:-{4,}|={4,})>[<>=!]*(?=-{2,}(?![-<>=!]))/, relevance: 0 };
+    // An exact arrow is a valid left boundary for the next exact comparison (C2-I-117).
+    const unescapedArrow = '(?<!(?<!\\\\)(?:\\\\\\\\){0,32}\\\\)';
+    const comparisonAfterArrow = {
+        className: 'literal',
+        begin: new RegExp('(?<=(?:(?<![-<])|(?<=' + unescapedArrow + '\\\\-))' + unescapedArrow + '(?:--->|-->)|(?:(?<![=<])|(?<=\\\\[=<]))' + unescapedArrow
+            + '(?:===>|==>)|' + unescapedArrow
+            + '(?:<--->|<-->|<---(?!>)|<--(?!>)|<===>|<==>|<===(?!>)|<==(?!>)))(?:!=|<=|>=)(?![<>=!])|(?<=\\\\<)(?:--->|-->)(?:!=|<=|>=)(?![<>=!])'),
         relevance: 0,
     };
     // Inside a braced span, =} can be literal text or the active closer.
@@ -4394,7 +4405,7 @@ function isolateResumeMatchers(mode) {
         INLINE_FOOTNOTE, FOOTNOTE_REF, IMAGE, REFERENCE_IMAGE, SPAN, REFERENCE_LINK, CITATION, INLINE_EXTENSION,
         LINK, AUTOLINK, EMAIL_AUTOLINK, INSERT, DELETE, CRITIC_COMMENT, MENTION, CROSS_REF,
         HIGHLIGHT, SUBSCRIPT, SUPERSCRIPT, BOLD_ITALIC, STRONG, EMPHASIS, UNDERLINE, STRIKETHROUGH,
-        FORCED_STRONG, FORCED_EMPHASIS, FORCED_UNDERLINE, FORCED_STRIKE, FORCED_HIGHLIGHT, OPERATOR_TEXT, TYPOGRAPHY,
+        FORCED_STRONG, FORCED_EMPHASIS, FORCED_UNDERLINE, FORCED_STRIKE, FORCED_HIGHLIGHT, REFUSED_SHAFT, comparisonAfterArrow, OPERATOR_TEXT, TYPOGRAPHY,
     ];
     // A block glued to an inline host is its attributes (`# *a b*{.q}`); a trailing `{#id}` stays text.
     HEADING.contains = [ESCAPE, ...ONE_LINE_VERBATIM, RAW_FORMAT, LINE_COMMENT, HEADING_TAG, ATTRIBUTE, ...LINE_INLINE];
@@ -4490,7 +4501,7 @@ function isolateResumeMatchers(mode) {
         FORCED_STRONG, FORCED_EMPHASIS, FORCED_UNDERLINE, FORCED_STRIKE, FORCED_HIGHLIGHT,
         // An emphasis opener whose closer lies only past the boundary is text.
         { begin: new RegExp(`([*/_=])(?!(?:(?!${boundary}).){0,4096}?\\1)`), relevance: 0 },
-        HIGHLIGHT, SUBSCRIPT, SUPERSCRIPT, BOLD_ITALIC, STRONG, EMPHASIS, UNDERLINE, OPERATOR_TEXT, TYPOGRAPHY,
+        HIGHLIGHT, SUBSCRIPT, SUPERSCRIPT, BOLD_ITALIC, STRONG, EMPHASIS, UNDERLINE, REFUSED_SHAFT, comparisonAfterArrow, OPERATOR_TEXT, TYPOGRAPHY,
     ];
     // A bare run holds inline content. Inside it, a same-kind braced span nests
     // and `{**}` is text, and so is a bare opener whose closer lies only past
@@ -4521,15 +4532,6 @@ function isolateResumeMatchers(mode) {
         mode.contains = [{ begin: new RegExp(`\\s${d}`), relevance: 0 }, DELIMITED_COMMENT, ...comparison, ...content];
     }
 
-    const unescapedArrow = '(?<!(?<!\\\\)(?:\\\\\\\\){0,32}\\\\)';
-    const comparisonAfterArrow = {
-        className: 'literal',
-        begin: new RegExp('(?<=(?:(?<![-<])|(?<=' + unescapedArrow + '\\\\-))' + unescapedArrow + '(?:--->|-->)|(?<![=<])' + unescapedArrow
-            + '(?:===>|==>)|' + unescapedArrow
-            + '(?:<--->|<-->|<---(?!>)|<--(?!>)|<===>|<==>|<===(?!>)|<==(?!>)))(?:!=|<=|>=)(?![<>=!])'),
-        relevance: 0,
-    };
-
     // A braced span holds inline content. Its own bare delimiter is text inside
     // it while a braced span of its kind nests, a code span still open at its
     // closer ends there, and a bare opener whose closer lies only past the
@@ -4555,12 +4557,14 @@ function isolateResumeMatchers(mode) {
             // valid left boundary for the next exact comparison.
             ...(mode === FORCED_HIGHLIGHT ? [] : [comparisonAfterArrow]),
             ...(mode === DELETE ? [
+                { begin: /<(?:(?:-{4,})(?=(?:!=|<=)-\})|(?:={4,})(?=-{3,}\}))/, relevance: 0 },
+                REFUSED_SHAFT,
                 // Choose one partition for the entire dash run before its closer.
-                { begin: /(?:(?<!-)(?:--->|-->)|(?<=\\-)(?:--->|-->)|(?<!=)(?:===>|==>)|(?:<--->|<-->|<===>|<==>))(?=(?:---)+-\})/, beginScope: 'literal', end: /(?=-\})/,
+                { begin: /(?:(?<!-)(?:--->|-->)|(?<=(?<!\\)(?:\\\\){0,32}\\-)(?:--->|-->)|(?<!=)(?:===>|==>)|(?:<--->|<-->|<===>|<==>|<===|<==))(?=(?:---)+-\})/, beginScope: 'literal', end: /(?=-\})/,
                     contains: [{ className: 'literal', begin: /---/, relevance: 0 }], relevance: 0 },
-                { begin: /(?:(?<!-)(?:--->|-->)|(?<=\\-)(?:--->|-->)|(?<!=)(?:===>|==>)|(?:<--->|<-->|<===>|<==>))(?=(?:--)+-\})/, beginScope: 'literal', end: /(?=-\})/,
+                { begin: /(?:(?<!-)(?:--->|-->)|(?<=(?<!\\)(?:\\\\){0,32}\\-)(?:--->|-->)|(?<!=)(?:===>|==>)|(?:<--->|<-->|<===>|<==>|<===|<==))(?=(?:--)+-\})/, beginScope: 'literal', end: /(?=-\})/,
                     contains: [{ className: 'literal', begin: /--/, relevance: 0 }], relevance: 0 },
-                { begin: [/(?:(?<!-)(?:--->|-->)|(?<=\\-)(?:--->|-->)|(?<!=)(?:===>|==>)|(?:<--->|<-->|<===>|<==>))/, /---(?=(?:--)+-\})/],
+                { begin: [/(?:(?<!-)(?:--->|-->)|(?<=(?<!\\)(?:\\\\){0,32}\\-)(?:--->|-->)|(?<!=)(?:===>|==>)|(?:<--->|<-->|<===>|<==>|<===|<==))/, /---(?=(?:--)+-\})/],
                     beginScope: { 1: 'literal', 2: 'literal' }, end: /(?=-\})/,
                     contains: [{ className: 'literal', begin: /--/, relevance: 0 }], relevance: 0 },
                 { className: 'literal', begin: /(?:<--->|<-->)(?=---\})/, relevance: 0 },
@@ -4570,7 +4574,7 @@ function isolateResumeMatchers(mode) {
                 { className: 'literal', begin: /(?:(?<!-)(?:--->|-->)|(?<!=)(?:===>|==>)|(?:<--->|<-->|<---|<--|<===>|<==>|<===|<==))(?!(?<==)=)(?=[<>!=]{1,2}-\})/, relevance: 0 },
                 { className: 'literal', begin: /(?:(?<!-)(?:--->|-->))(?=---\})/, relevance: 0 },
                 { className: 'literal', begin: /(?<![<>=!])(?:!=|<=|>=)(?=-\})/, relevance: 0 },
-                { className: 'literal', begin: /(?<!-)-{2,}(?=[<!=]*-\})/, relevance: 0 },
+                { className: 'literal', begin: /(?:(?<!-)|(?<=\\-))-{2,}(?=[<!=]*-\})/, relevance: 0 },
                 DELETE_INVALID_AT_EDGE,
                 { begin: /[<>!=-](?=-\})/, relevance: 0 },
             ] : []),
@@ -4581,6 +4585,8 @@ function isolateResumeMatchers(mode) {
                 relevance: 0,
             },
             ...inlineContent('(?!)', []).slice(3).filter((m) => (nests || m !== mode) && !own.includes(m)
+                // The `=` of `=}` closes a highlight, so it ends no comparison.
+                && !(mode === FORCED_HIGHLIGHT && m === comparisonAfterArrow)
                 && m.begin?.source !== '([*/_=])(?!(?:(?!(?!)).){0,4096}?\\1)')
                 .map((m) => m === OPERATOR_TEXT && mode === DELETE ? OPERATOR_TEXT_DELETE
                     : m === OPERATOR_TEXT && mode === FORCED_STRONG ? OPERATOR_TEXT_STRONG : m),
@@ -4595,7 +4601,7 @@ function isolateResumeMatchers(mode) {
     // neighbor. Claim an arrow at that edge before the whole-run text sink.
     const arrowAtHighlightCloser = {
         className: 'literal',
-        begin: /(?:(?:(?<!-)|(?<=\{-))(?:--->|-->)|(?:(?<!=)|(?<=\{=))(?:===>|==>)|(?:<--->|<-->|<---|<--|<===>|<==>|<===|<==)(?!(?<=-)-)(?:(?!(?<==)=)|(?==\})))(?==\})/,
+        begin: /(?:(?:(?<!-)|(?<=\{-))(?:--->|-->)|(?:(?<!=)|(?<=\{=)|(?<=\\=))(?:===>|==>)|(?:<--->|<-->|<---|<--|<===>|<==>|<===|<==)(?!(?<=-)-)(?:(?!(?<==)=)|(?==\})))(?==\})/,
         relevance: 0,
     };
     const leftEqualArrowAtHighlightCloser = {
@@ -4890,7 +4896,7 @@ function isolateResumeMatchers(mode) {
         ATTRIBUTE,
         ESCAPE,
         HARD_BREAK,
-        OPERATOR_TEXT, TYPOGRAPHY,        // dashes/arrows - after the structural rules
+        REFUSED_SHAFT, comparisonAfterArrow, OPERATOR_TEXT, TYPOGRAPHY,        // dashes/arrows - after the structural rules
     ];
 
     // A term's lazy lines and a description's body read as a paragraph does;

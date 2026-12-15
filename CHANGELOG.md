@@ -7,11 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Preview and import reuse a shared GraalJS engine and cached bundle source instead of recompiling the bundle on every call.
+## [0.2.2] - 2026-12-15
 
-- The guide no longer says flattening and include expansion in the preview are unavailable. Both have shipped since 0.1.9.
+Carve 0.2.2 adds built-in diagnostics without Node.js and keeps the editor and preview in sync as you scroll.
 
-- Attach the plugin zip to each GitHub release, as the installation guide's manual install expects. Releases up to 0.2.0 had none.
+### Fixes
+
+- The language server can use the IDE's configured Node.js interpreter (#359).
+- Heading hover shows the current syntax, and the import action keeps a consistent name (#365).
+- GitHub releases include the plugin ZIP for manual installation (#347).
+
+### Improvements
+
+- Built on Carve 0.2.2 with the matching renderer and language server, plus carve-grammars 0.2.5 for preview highlighting (#366).
+- See diagnostics without Node.js and check the rendered word count in the status bar (#360, #363).
+- Scroll the preview to move the editor and open local links inside the project directly in the IDE (#361, #362).
+- Preview and import reuse the JavaScript engine and compiled bundle for faster repeat operations (#358).
+- The guide explains flattening and include expansion, and the plugin description covers offline features (#348, #364).
+
+**Full Changelog**: https://github.com/markup-carve/intellij-carve/compare/0.2.1...0.2.2
 
 ## [0.2.1] - 2026-12-13
 

@@ -1315,12 +1315,13 @@ var Is;
   Is2.typedArray = typedArray;
 })(Is || (Is = {}));
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-XRZYLPVO.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-LQOZ5333.js
 var CarveError = class extends Error {
 };
 var OPTION_KINDS = /* @__PURE__ */ new Map([
   ["adapter", "import"],
   ["alignTables", "format"],
+  ["alignmentClasses", "import"],
   ["allowLosses", "render"],
   ["codeBlockRenderer", "render"],
   ["extensions", "parse"],
@@ -1355,6 +1356,7 @@ var OPTION_KINDS = /* @__PURE__ */ new Map([
 var OPTION_STAGES = /* @__PURE__ */ new Map([
   ["adapter", ["import"]],
   ["alignTables", ["format"]],
+  ["alignmentClasses", ["import"]],
   ["allowLosses", ["import", "render"]],
   ["codeBlockRenderer", ["render"]],
   ["extensions", ["format", "lint", "parse", "tree"]],
@@ -1389,6 +1391,7 @@ var OPTION_STAGES = /* @__PURE__ */ new Map([
 var OPTION_TYPES = /* @__PURE__ */ new Map([
   ["adapter", "enum"],
   ["alignTables", "boolean"],
+  ["alignmentClasses", "map"],
   ["allowLosses", "list"],
   ["codeBlockRenderer", "structure"],
   ["extensions", "list"],
@@ -3677,7 +3680,21 @@ function includeSettings(value, refuse4) {
   };
 }
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-XOFZY4AR.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-CSOGQYXZ.js
+function validateAlignmentClasses(value) {
+  if (value === void 0) return;
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    throw new CarveOptionError("alignmentClasses", "not a map");
+  }
+  if (Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null) {
+    throw new CarveOptionError("alignmentClasses", "not a plain map");
+  }
+  for (const [alignment, name] of Object.entries(value)) {
+    if (!["left", "center", "right"].includes(alignment) || typeof name !== "string" || !/^[A-Za-z0-9_-]+$/.test(name)) {
+      throw new CarveOptionError("alignmentClasses", `invalid entry ${alignment}`);
+    }
+  }
+}
 function isPlainObject2(value) {
   if (typeof value !== "object" || value === null) return false;
   const prototype = Object.getPrototypeOf(value);
@@ -3691,6 +3708,11 @@ function checkExtensionNames(name, value) {
 function checkCount(name, value) {
   if (value === null && NULL_DEFAULTS.includes(name)) return;
   if (!Number.isSafeInteger(value) || value < 0) throw new CarveOptionError(name, "not a count");
+}
+function checkIds(name, value) {
+  if (!Array.isArray(value) || !value.every((id) => typeof id === "string" && id !== "" && !/\s/u.test(id))) {
+    throw new CarveOptionError(name, "not a list of ids");
+  }
 }
 function checkValue(name, kind, value) {
   switch (kind) {
@@ -3715,14 +3737,16 @@ function checkValue(name, kind, value) {
     case "labels":
       readOptions({ labels: value }, "render");
       return;
+    case "alignment-classes":
+      validateAlignmentClasses(value);
+      return;
     case "layout":
       return;
     case "annotations":
       return;
     case "ids":
-      if (!Array.isArray(value) || !value.every((id) => typeof id === "string" && id !== "" && !/\s/u.test(id))) {
-        throw new CarveOptionError(name, "not a list of ids");
-      }
+      checkIds(name, value);
+      return;
   }
 }
 function checkOptions(options, kinds, call) {
@@ -3736,7 +3760,7 @@ function checkOptions(options, kinds, call) {
   }
 }
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-X6PW4GCK.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-LIKY357D.js
 var TAB = 9;
 var LF = 10;
 var CR = 13;
@@ -9804,19 +9828,20 @@ function comparedField(node, results, name, spanMarks2) {
   return false;
 }
 var TEXT_RUN = /* @__PURE__ */ new Set(["type", "value", "pos", "segments"]);
-function joinableTexts(last, next) {
+function joinableTexts(last, next, context) {
   if (!isRecord(last) || !isRecord(next) || last["type"] !== "text" || next["type"] !== "text") return false;
   const fields = (node) => Object.keys(node).filter((name) => !TEXT_RUN.has(name) && node[name] !== void 0);
   const own = fields(last);
   const other = fields(next);
-  return own.length === other.length && own.every((name) => Object.hasOwn(next, name) && equalValues(last[name], next[name], false));
+  return own.length === other.length && own.every((name) => Object.hasOwn(next, name) && equalValues(last[name], next[name], false, context));
 }
-function coalesced(list3) {
+function coalesced(list3, context) {
   const out = [];
   for (const item of list3) {
     const last = out[out.length - 1];
-    if (joinableTexts(last, item)) out[out.length - 1] = { ...last, value: (last.value ?? "") + (item.value ?? "") };
-    else out.push(item);
+    if (joinableTexts(last, item, context)) {
+      out[out.length - 1] = { ...last, value: (last.value ?? "") + (item.value ?? "") };
+    } else out.push(item);
   }
   return out;
 }
@@ -9829,11 +9854,11 @@ function hasSpanMarks(table3) {
     (cell) => isRecord(cell) && cell["type"] === "table_cell" && cell["span"] !== void 0
   )));
 }
-function equalItems(a, b, spanMarks2) {
-  for (let index = 0; index < a.length; index++) if (index in a && !equalValues(a[index], b[index], spanMarks2)) return false;
+function equalItems(a, b, spanMarks2, context) {
+  for (let index = 0; index < a.length; index++) if (index in a && !equalValues(a[index], b[index], spanMarks2, context)) return false;
   return true;
 }
-function equalLists(a, b, spanMarks2) {
+function equalLists(a, b, spanMarks2, context) {
   if (a.length === b.length) {
     let adjacent = false;
     for (let index = 1; index < a.length; index++) {
@@ -9842,19 +9867,19 @@ function equalLists(a, b, spanMarks2) {
         break;
       }
     }
-    if (!adjacent) return equalItems(a, b, spanMarks2);
+    if (!adjacent) return equalItems(a, b, spanMarks2, context);
   }
-  const left = coalesced(a);
-  const right = coalesced(b);
-  return left.length === right.length && left.every((item, index) => equalValues(item, right[index], spanMarks2));
+  const left = coalesced(a, context);
+  const right = coalesced(b, context);
+  return left.length === right.length && left.every((item, index) => equalValues(item, right[index], spanMarks2, context));
 }
-function equalObjects(a, b, spanMarks2) {
+function equalObjects(a, b, spanMarks2, context) {
   const inner = a["type"] === "table" ? hasSpanMarks(a) || hasSpanMarks(b) : spanMarks2;
   const left = resultsOf(a);
   const right = resultsOf(b);
-  return ownKeysOnly && plainRecord(a) && plainRecord(b) ? equalPlainFields(a, b, left, right, inner) : equalFields(a, b, left, right, inner);
+  return context === OWN_KEYS_SAFE && plainRecord(a) && plainRecord(b) ? equalPlainFields(a, b, left, right, inner, context) : equalFields(a, b, left, right, inner, context);
 }
-function equalPlainFields(a, b, left, right, inner) {
+function equalPlainFields(a, b, left, right, inner, context) {
   let count3 = 0;
   for (const name in a) {
     const value = a[name];
@@ -9862,12 +9887,12 @@ function equalPlainFields(a, b, left, right, inner) {
     count3++;
     if (!Object.hasOwn(b, name)) return false;
     const other = b[name];
-    if (other === void 0 || !comparedField(b, right, name, inner) || !equalValues(value, other, inner)) return false;
+    if (other === void 0 || !comparedField(b, right, name, inner) || !equalValues(value, other, inner, context)) return false;
   }
   for (const name in b) if (b[name] !== void 0 && comparedField(b, right, name, inner)) count3--;
   return count3 === 0;
 }
-function equalFields(a, b, left, right, inner) {
+function equalFields(a, b, left, right, inner, context) {
   let count3 = 0;
   for (const name of Object.keys(a)) {
     const value = a[name];
@@ -9875,12 +9900,13 @@ function equalFields(a, b, left, right, inner) {
     count3++;
     if (!Object.hasOwn(b, name)) return false;
     const other = b[name];
-    if (other === void 0 || !comparedField(b, right, name, inner) || !equalValues(value, other, inner)) return false;
+    if (other === void 0 || !comparedField(b, right, name, inner) || !equalValues(value, other, inner, context)) return false;
   }
   for (const name of Object.keys(b)) if (b[name] !== void 0 && comparedField(b, right, name, inner)) count3--;
   return count3 === 0;
 }
-var ownKeysOnly = false;
+var OWN_KEYS_SAFE = 1;
+var OWN_KEYS_UNSAFE = 0;
 function prototypeKeysFree() {
   for (const _name in Object.prototype) return false;
   return true;
@@ -9889,19 +9915,13 @@ function plainRecord(value) {
   const prototype = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
 }
-function equalValues(a, b, spanMarks2) {
-  if (Array.isArray(a)) return Array.isArray(b) && equalLists(a, b, spanMarks2);
+function equalValues(a, b, spanMarks2, context) {
+  if (Array.isArray(a)) return Array.isArray(b) && equalLists(a, b, spanMarks2, context);
   if (!isRecord(a) || !isRecord(b)) return a === b;
-  return equalObjects(a, b, spanMarks2);
+  return equalObjects(a, b, spanMarks2, context);
 }
 function treesEqual(a, b) {
-  const outer = ownKeysOnly;
-  ownKeysOnly = prototypeKeysFree();
-  try {
-    return equalValues(a, b, false);
-  } finally {
-    ownKeysOnly = outer;
-  }
+  return equalValues(a, b, false, prototypeKeysFree() ? OWN_KEYS_SAFE : OWN_KEYS_UNSAFE);
 }
 var AUTHORED_LISTS = /* @__PURE__ */ new WeakMap();
 var STAND_IN = /* @__PURE__ */ Symbol("stand-in");
@@ -12974,6 +12994,45 @@ function scanInline(state, src, spans, from, to, lineComments, cell = false) {
   pairDelimiters(state);
   writeEvents(state);
 }
+var HIGHLIGHT2 = /^\{([1-9][0-9]*(?:-[1-9][0-9]*)?(?:,[1-9][0-9]*(?:-[1-9][0-9]*)?)*)\}$/u;
+var START = /^(?:showLineNumbers(?:=|\{)|:line-numbers=)([1-9][0-9]*)(\})?$/u;
+function validHighlight(value) {
+  return value.split(",").every((item) => {
+    const [first, last] = item.split("-");
+    const start = first ?? "";
+    return last === void 0 || start.length < last.length || start.length === last.length && start <= last;
+  });
+}
+function fenceLineOptions(words) {
+  const tokens = words.trim().split(/[ \t]+/u);
+  if (tokens.length === 0 || tokens[0] === "") return null;
+  const options = { lineNumbers: false };
+  for (const token of tokens) {
+    const highlight = HIGHLIGHT2.exec(token);
+    const range = highlight?.[1];
+    if (range !== void 0 && options.highlight === void 0 && validHighlight(range)) {
+      options.highlight = range;
+      continue;
+    }
+    if (token === "showLineNumbers" || token === ":line-numbers") {
+      if (options.lineNumbers) return null;
+      options.lineNumbers = true;
+      continue;
+    }
+    const start = START.exec(token);
+    if (start === null || options.lineNumbers || token.includes("{") !== (start[2] === "}")) return null;
+    options.lineNumbers = true;
+    options.start = start[1] ?? "";
+  }
+  return options;
+}
+function fenceLineAttributeParts(options, existing = /* @__PURE__ */ new Set()) {
+  const parts2 = [];
+  if (options.lineNumbers && !existing.has("class:line-numbers")) parts2.push(".line-numbers");
+  if (options.highlight !== void 0 && !existing.has("data-highlight")) parts2.push(`data-highlight=${options.highlight}`);
+  if (options.start !== void 0 && !existing.has("data-line-start")) parts2.push(`data-line-start=${options.start}`);
+  return parts2;
+}
 var DOCUMENT = 0;
 var QUOTE = 1;
 var BULLET_LIST = 2;
@@ -13120,7 +13179,7 @@ var TITLE_MESSAGES = [
   'These further words are not read as a title, label or attributes. The block opens without them. Use "${correctedOpener}" for the same block with only valid opener parts; put attributes on their own line above it.',
   'The whitespace in this fence opener is invalid: at most one space follows the fence, and info-string parts use spaces, never tabs. The block opens with no language; write "${respaced}".',
   'The tab does not separate valid info-string parts; the block keeps its language, but does not keep the later title or label. Use "${respaced}" with spaces between parts.',
-  "These further words are not part of the fence opener. Remove them or place them in the block body."
+  "These line options are not part of the code fence. Run lint --fix to move them to a preceding attribute line as .line-numbers, data-highlight and data-line-start where applicable; existing attribute keys win."
 ];
 var ATTRIBUTE_MESSAGES = [
   'A code or raw fence carries no inline attributes, so "${attributes}" after its language or format is not attached. The block opens without them. Put "${attributes}" on its own line directly above "${opener}".',
@@ -13179,7 +13238,7 @@ function titleMessage(src, note) {
   const p = titleParts(src, note);
   const line2 = src.slice(p.runEnd, p.lineEnd).trim();
   const parts2 = trimSpaces2(p.before);
-  const variant = titleVariant(src, p);
+  const variant = p.code && fenceLineOptions(src.slice(p.from, p.lineEnd)) !== null ? 7 : titleVariant(src, p);
   const title = variant === 2 ? p.rest.slice(1, CURLY_QUOTES.includes(p.rest.charAt(p.rest.length - 1)) ? -1 : void 0) : p.rest.replace(/^"|"$/g, "");
   return catalogMessage("fence-title-syntax", variant, {
     type: p.type,
@@ -20183,6 +20242,9 @@ var HTML_COMMENT = /<!--[\s\S]*?-->/g;
 var IMG_TAG = /<img(?:\s+[^\s"'>/=]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?)*\s*\/?>/g;
 function bareParagraph(r, node) {
   const html = inlineHtml(r, node.children);
+  if (r.settings.roundtrip && !r.settings.rawHtml && node.children.some((child) => child.type === "raw_inline") && node.children.every((child) => child.type === "raw_inline" && child.format === "html" || child.type === "text" && /^[\t\n\f\r ]*$/u.test(child.value) || child.type === "soft_break")) {
+    return paragraphHtml(r, node, html);
+  }
   if (!html.includes("<img")) return html;
   const solid = html.replace(HTML_COMMENT, "");
   const rest = solid.replace(IMG_TAG, "");
@@ -20847,7 +20909,7 @@ function applyExtensions(parsed, definitions, spell2) {
   } };
 }
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-77HXB4VY.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-Q6RHTNP4.js
 var FRONTMATTER_RUN2 = 3;
 function setMarker(src, start, end, quotes, facts) {
   facts.markerRaw = src.slice(start, end);
@@ -25437,6 +25499,14 @@ function contentLines(c, start, content) {
   const source = c.source;
   return (c.ascii ??= /^[\x00-\x7f]*$/.test(source)) ? asciiContentLines(source, start, content) : unicodeContentLines(c, start, content);
 }
+function leafContentLines(c, a, content) {
+  const start = a.pos?.startOffset;
+  if (start === void 0) return null;
+  const atStart = contentLines(c, start, content);
+  if (atStart !== null) return atStart;
+  const firstInline = childNodes(a)[0]?.pos?.startOffset;
+  return firstInline === void 0 || firstInline === start ? null : contentLines(c, firstInline, content);
+}
 function asciiContentLines(source, start, content) {
   let lineStart = start === 0 ? 0 : source.lastIndexOf("\n", start - 1) + 1;
   let contentAt = 0;
@@ -25503,12 +25573,11 @@ function toContent(lines3, at) {
   return units < part.length || part.length === 0 && units === 0 ? contentAt + units : -1;
 }
 function reportUnheld(c, e, a) {
-  const start = a.pos?.startOffset;
   const stop = c.stopNode;
-  if (c.source === null || start === void 0 || !c.stageB && (stop === null || !opensFrom(childNodes(a), c.stopByte))) return;
+  if (c.source === null || a.pos === void 0 || !c.stageB && (stop === null || !opensFrom(childNodes(a), c.stopByte))) return;
   const children2 = writtenChildren(e);
   const content = writeInlines(c.w, children2, c.flags);
-  const lines3 = contentLines(c, start, content);
+  const lines3 = leafContentLines(c, a, content);
   if (lines3 === null) return;
   const map = { texts: [], held: /* @__PURE__ */ new Set(), spans: /* @__PURE__ */ new Map() };
   mapWritten(c, e, children2, content, 0, content.length, 0, map);
@@ -27007,14 +27076,19 @@ function altListMarkers(alt, lone) {
   for (let start = alt.indexOf("\n") + 1; start > 0 && start < alt.length; start = alt.indexOf("\n", start) + 1) {
     const end = alt.indexOf("\n", start);
     const lineEnd3 = end < 0 ? alt.length : end;
-    if (!isListMarker(alt, start, lineEnd3)) {
-      if (end < 0) break;
-      continue;
-    }
-    const delimiter = orderedDelimiter(alt, start, lineEnd3);
-    lone.add(delimiter < 0 ? start : delimiter);
+    const marker = altLineMarker(alt, start, lineEnd3);
+    if (marker >= 0) lone.add(marker);
     if (end < 0) break;
   }
+}
+function altLineMarker(alt, start, end) {
+  if (alt[start] === ":") {
+    const line2 = alt.slice(start, end) + (end === alt.length ? "]" : "");
+    if (divRunLength(line2, 0, line2.length) > 0) return start;
+  } else if (alt.startsWith("%%%", start)) return start;
+  if (!isListMarker(alt, start, end)) return -1;
+  const delimiter = orderedDelimiter(alt, start, end);
+  return delimiter < 0 ? start : delimiter;
 }
 function everyBracket(alt, raw3, lone) {
   for (let at = 0; at < alt.length; at++) if (raw3[at] !== 1 && (alt[at] === "[" || alt[at] === "]")) lone.add(at);
@@ -30957,7 +31031,7 @@ function writeCaption(w, node, prefix, flags) {
   const block2 = node.children[0];
   const children2 = childNodes(block2);
   let first = 0;
-  while (isBreak(children2[first])) {
+  while (children2[first]?.type === "soft_break") {
     lose(w, children2[first], null);
     first++;
   }
@@ -30966,6 +31040,10 @@ function writeCaption(w, node, prefix, flags) {
     return;
   }
   const contentNodes2 = children2.slice(first);
+  if (first > 0 && w.plan !== null) {
+    const place2 = w.plan.places.get(children2);
+    if (place2 !== void 0) w.plan.places.set(contentNodes2, place2);
+  }
   if (holdsMarkBeforeNumber(contentNodes2)) unplanned(w, "caption number");
   escapeBacktickKind(w, contentNodes2);
   const content = planLeaf(w, contentNodes2, flags, writeContent(w, contentNodes2, flags), AS_CONTENT, AFTER_MARK);
@@ -43964,6 +44042,40 @@ function sameOutside(a, b, inside) {
   }
   return true;
 }
+function codeAttrsEqual(a, b) {
+  if (a.type !== "code" || b.type !== "code") return false;
+  return treesEqual(
+    { type: "code", value: "", ...a.attrs === void 0 ? {} : { attrs: a.attrs } },
+    { type: "code", value: "", ...b.attrs === void 0 ? {} : { attrs: b.attrs } }
+  );
+}
+function matchingCodeIndex(supplied, cursor, actual, favorExact) {
+  if (actual.type !== "code") return cursor;
+  const { exact, surviving } = codeMatches(supplied, cursor, actual);
+  if (favorExact && exact >= 0) return exact;
+  if (surviving >= 0) return surviving;
+  return exact < 0 ? cursor : exact;
+}
+function splitCodeSegments(nodes, hardBreaks = false, textAnchors = true) {
+  const segments = [[]];
+  nodes.forEach((node, at) => {
+    if (hardBreaks && node.type === "hard_break" || textAnchors && node.type === "text" && node.value !== "") segments.push([]);
+    else if (node.type === "code") segments.at(-1)?.push({ node, at });
+  });
+  return segments;
+}
+function codeMatches(supplied, cursor, actual) {
+  let exact = -1;
+  let surviving = -1;
+  for (let at = cursor; at < supplied.length; at += 1) {
+    const node = supplied[at]?.node;
+    if (node?.type !== "code" || node.value !== actual.value) continue;
+    if (exact < 0 && codeAttrsEqual(node, actual)) exact = at;
+    if (surviving < 0 && node.value !== "") surviving = at;
+    if (exact >= 0 && surviving >= 0) break;
+  }
+  return { exact, surviving };
+}
 function hasLostWrapper(frame, lossNodes) {
   for (let ancestor = frame.parent; ancestor !== null; ancestor = ancestor.parent) {
     if (lossNodes.has(ancestor.node) && ["paragraph", "line", "line_block"].includes(ancestor.node.type)) return true;
@@ -44265,7 +44377,7 @@ function suppressSurvivingCaptionParagraphs(w) {
   w.losses.nodes = nodes;
   for (const node of surviving) w.lost.delete(node);
 }
-function writerDiagnostics(document, w, stats, budget, check = true) {
+function writerDiagnostics(document, w, stats, source, budget, check = true) {
   suppressSurvivingCaptionParagraphs(w);
   if (w.lineFeedValues) {
     const placed = placedLineFeedLosses(document, w, stats, budget);
@@ -44277,7 +44389,319 @@ function writerDiagnostics(document, w, stats, budget, check = true) {
   }
   const order = /* @__PURE__ */ new Map();
   const diagnostics = markerFieldLosses(document, w, locatedLosses(document, w, order), order);
-  return inDocumentOrder(document, check ? reattributeBlankLineLeaves(document, w, diagnostics, order) : diagnostics, order);
+  const complete = check ? completeEmptyCodeLosses(document, w, source, diagnostics, order) : diagnostics;
+  return inDocumentOrder(document, check ? reattributeBlankLineLeaves(document, w, complete, order) : complete, order);
+}
+function completeEmptyCodeLosses(document, w, source, diagnostics, order) {
+  if (!hasCodeLossCandidate(diagnostics, source)) return diagnostics;
+  const { places, hasEmptyCode } = collectCodePlaces(document, w);
+  if (!hasEmptyCode) return diagnostics;
+  const readback = parseWritten(w, source);
+  const parents = /* @__PURE__ */ new Set();
+  const added = [];
+  const alignment = new CodeParentAlignment(document, readback, places);
+  for (const parent of candidateCodeParents(places)) {
+    const siblings = childrenAt(document, parent);
+    if (!reconcilableCodeSiblings(siblings)) continue;
+    const readParent = alignment.parentFor(parent);
+    if (readParent === null) {
+      reportUnalignedCodeAttrs(parent, siblings, alignment, places, added, order, diagnostics);
+      continue;
+    }
+    const readSiblings = childrenAt(readback, readParent);
+    if (hasCodeBaseFields(siblings)) {
+      reportAbsorbedCodeAttrs(parent, siblings, readSiblings, places, added, order, diagnostics);
+      continue;
+    }
+    if (!sameTextAnchors(siblings, readSiblings)) {
+      if (reconcileAbsorbedText(parent, siblings, readSiblings, places, added, order)) {
+        parents.add(parent);
+        continue;
+      }
+      reportAbsorbedCodeAttrs(parent, siblings, readSiblings, places, added, order, diagnostics);
+      continue;
+    }
+    parents.add(parent);
+    reconcileCodeSlot(document, readback, parent, readParent, places, added, order, diagnostics);
+    siblings.forEach((sibling, at) => {
+      if (sibling.type === "text" && sibling.value === "") reportEmptyTextLoss(parent, at, places, added, order);
+    });
+  }
+  if (added.length === 0) return diagnostics;
+  return [...diagnostics.filter((entry) => !replacedCodeLoss(document, entry, parents) && !replacedEmptyTextLoss(document, entry, parents)), ...added];
+}
+function candidateCodeParents(places) {
+  const parents = /* @__PURE__ */ new Set();
+  for (const [path4, { node }] of places) if (isEmptyCodePlace(path4, node)) {
+    parents.add(path4.slice(0, path4.lastIndexOf("/children/")));
+  }
+  return parents;
+}
+function hasCodeLossCandidate(diagnostics, source) {
+  return source.includes("``") && diagnostics.some((entry) => entry.code === "field-unspellable" || entry.code === "structure-unspellable");
+}
+function collectCodePlaces(document, w) {
+  const places = /* @__PURE__ */ new Map();
+  let hasEmptyCode = false;
+  walkPlaces(document, (frame, ordinal) => {
+    if (!writtenAt(w, frame) || frame.node.type !== "code" && frame.node.type !== "text") return;
+    const place2 = placeOf(frame, ordinal);
+    places.set(place2.pointer, { node: frame.node, place: place2 });
+    hasEmptyCode ||= frame.node.type === "code" && frame.node.value === "";
+  });
+  return { places, hasEmptyCode };
+}
+function isEmptyCodePlace(path4, node) {
+  return node.type === "code" && node.value === "" && path4.includes("/children/");
+}
+function reconcilableCodeSiblings(siblings) {
+  return siblings.filter((node) => node.type === "code").length >= 2;
+}
+function hasCodeBaseFields(siblings) {
+  return siblings.some((node) => node.type === "code" && (node.lang !== void 0 || node.dir !== void 0 || node.data !== void 0 || node.metadata !== void 0));
+}
+function reportUnalignedCodeAttrs(parent, siblings, alignment, places, added, order, diagnostics) {
+  siblings.forEach((node, at) => {
+    if (node.type === "code" && node.attrs !== void 0 && !alignment.hasSurvivingCode(node) && !hasExistingCodeAttrLoss(parent, at, diagnostics)) {
+      reportCodeLoss(parent, { node, at }, "attrs", places, added, order);
+    }
+  });
+}
+function reportAbsorbedCodeAttrs(parent, siblings, readSiblings, places, added, order, diagnostics) {
+  const available = /* @__PURE__ */ new Map();
+  for (const node of readSiblings) if (node.type === "code" && node.attrs !== void 0) {
+    const key = codeAttrsKey(node);
+    available.set(key, (available.get(key) ?? 0) + 1);
+  }
+  reserveSurvivingNonemptyCodes(siblings, readSiblings, available);
+  for (let at = siblings.length - 1; at >= 0; at -= 1) {
+    const node = siblings[at];
+    if (node?.type !== "code" || node.value !== "" || node.attrs === void 0) continue;
+    const key = codeAttrsKey(node);
+    const count3 = available.get(key) ?? 0;
+    if (count3 > 0) {
+      available.set(key, count3 - 1);
+      continue;
+    }
+    if (hasExistingCodeAttrLoss(parent, at, diagnostics)) continue;
+    reportCodeLoss(parent, { node, at }, "attrs", places, added, order);
+  }
+}
+function hasExistingCodeAttrLoss(parent, at, diagnostics) {
+  const nodePath = `${parent}/children/${at}`;
+  return diagnostics.some((entry) => entry.code === "structure-unspellable" && entry.path === nodePath || entry.code === "field-unspellable" && (entry.path === `${nodePath}/attrs` || entry.path?.startsWith(`${nodePath}/attrs/`)));
+}
+function reserveSurvivingNonemptyCodes(siblings, readSiblings, available) {
+  const exact = /* @__PURE__ */ new Map();
+  for (const node of readSiblings) if (node.type === "code" && node.attrs !== void 0) {
+    const identity = codeIdentity(node);
+    exact.set(identity, (exact.get(identity) ?? 0) + 1);
+  }
+  for (const node of siblings) if (node.type === "code" && node.value !== "" && node.attrs !== void 0) {
+    const identity = codeIdentity(node);
+    const count3 = exact.get(identity) ?? 0;
+    if (count3 === 0) continue;
+    exact.set(identity, count3 - 1);
+    const key = codeAttrsKey(node);
+    available.set(key, (available.get(key) ?? 0) - 1);
+  }
+}
+function replacedEmptyTextLoss(document, entry, parents) {
+  if (entry.code !== "structure-unspellable" && entry.code !== "field-unspellable") return false;
+  const path4 = entry.path ?? "";
+  const nodePath = path4.replace(/\/value$/u, "");
+  const parent = nodePath.slice(0, nodePath.lastIndexOf("/children/"));
+  const node = nodeAt2(document, nodePath);
+  return parents.has(parent) && node?.type === "text";
+}
+function reportEmptyTextLoss(parent, at, places, added, order) {
+  const location = places.get(`${parent}/children/${at}`);
+  if (location === void 0) return;
+  const entry = {
+    code: "structure-unspellable",
+    severity: "warning",
+    channel: "render-loss",
+    message: "Carve source cannot spell a text node here"
+  };
+  order.set(entry, placeAt(entry, location.node, location.place, ""));
+  added.push(entry);
+}
+function replacedCodeLoss(document, entry, parents) {
+  if (entry.code !== "structure-unspellable" && entry.code !== "field-unspellable") return false;
+  const path4 = entry.path ?? "";
+  const nodePath = path4.replace(/\/(?:attrs|value)$/u, "");
+  const parent = nodePath.slice(0, nodePath.lastIndexOf("/children/"));
+  return parents.has(parent) && nodeAt2(document, nodePath)?.type === "code" && (entry.code === "structure-unspellable" || /\/(?:attrs|value)$/u.test(path4));
+}
+function childrenAt(document, path4) {
+  const node = nodeAt2(document, path4);
+  let children2 = [];
+  if (node !== null) forEachSlot(node, (slot, step) => {
+    if (step === "children") children2 = [...slot];
+  });
+  return children2;
+}
+function sameTextAnchors(original, readback) {
+  const text2 = (nodes) => nodes.flatMap((node) => node.type === "text" && node.value !== "" ? [node.value] : []);
+  const expected = text2(original);
+  if (expected.length === 0) return true;
+  const actual = text2(readback);
+  return expected.length === actual.length && expected.every((value, at) => value === actual[at]);
+}
+function reconcileAbsorbedText(parent, original, readback, places, added, order) {
+  const codes = original.flatMap((node, at) => node.type === "code" ? [{ node, at }] : []);
+  const text2 = original.flatMap((node, at) => node.type === "text" && node.value !== "" ? [{ node, at }] : []);
+  const actual = readback.filter((node) => node.type === "code");
+  if (codes.length < 2 || text2.length === 0 || codes.some(({ node }) => node.value !== "") || actual.length !== 1 || actual[0]?.type !== "code" || actual[0].value !== text2.map(({ node }) => node.value).join("") || original.some((node) => node.type !== "code" && node.type !== "text")) return false;
+  const carrier = codes[0];
+  if (carrier === void 0) return false;
+  reportCodeLoss(parent, carrier, "value", places, added, order);
+  if (carrier.node.attrs !== void 0) reportCodeLoss(parent, carrier, "attrs", places, added, order);
+  for (const code3 of codes.slice(1)) reportCodeLoss(parent, code3, "structure", places, added, order);
+  for (const { at } of text2) reportEmptyTextLoss(parent, at, places, added, order);
+  return true;
+}
+function stableReadbackParent(document, readback, parent) {
+  let path4 = "";
+  const steps = [...parent.matchAll(/\/children\/(\d+)/gu)];
+  for (const step of steps) {
+    const original = childrenAt(document, path4);
+    const read = childrenAt(readback, path4);
+    const at = Number(step[1]);
+    if (original.length !== read.length || original[at]?.type !== read[at]?.type) return false;
+    path4 += `/children/${at}`;
+  }
+  return nodeAt2(readback, parent)?.type === nodeAt2(document, parent)?.type;
+}
+var CodeParentAlignment = class {
+  shifted = /* @__PURE__ */ new Map();
+  surviving = /* @__PURE__ */ new Set();
+  document;
+  readback;
+  constructor(document, readback, places) {
+    this.document = document;
+    this.readback = readback;
+    const original = /* @__PURE__ */ new Set();
+    for (const [path4, { node }] of places) if (node.type === "code") {
+      original.add(path4.slice(0, path4.lastIndexOf("/children/")));
+    }
+    const read = /* @__PURE__ */ new Set();
+    walkPlaces(readback, (frame, ordinal) => {
+      if (frame.node.type !== "code") return;
+      this.surviving.add(codeIdentity(frame.node));
+      const path4 = placeOf(frame, ordinal).pointer;
+      read.add(path4.slice(0, path4.lastIndexOf("/children/")));
+    });
+    const originalPaths = [...original];
+    const readPaths = [...read];
+    if (readPaths.length === 1) {
+      const candidate = readPaths[0];
+      if (candidate === void 0) return;
+      const related = originalPaths.filter((path4) => relatedCodeParents(document, readback, path4, candidate));
+      if (related.length === 1 && related[0] !== void 0) this.shifted.set(related[0], candidate);
+    } else if (readPaths.length === originalPaths.length && originalPaths.every((path4, at) => {
+      const candidate = readPaths[at];
+      return candidate !== void 0 && relatedCodeParents(document, readback, path4, candidate);
+    })) {
+      originalPaths.forEach((path4, at) => {
+        const candidate = readPaths[at];
+        if (candidate !== void 0) this.shifted.set(path4, candidate);
+      });
+    }
+  }
+  parentFor(parent) {
+    return stableReadbackParent(this.document, this.readback, parent) ? parent : this.shifted.get(parent) ?? null;
+  }
+  hasSurvivingCode(node) {
+    return this.surviving.has(codeIdentity(node));
+  }
+};
+function relatedCodeParents(document, readback, parent, candidate) {
+  const supplied = childrenAt(document, parent).filter((node) => node.type === "code");
+  const actual = childrenAt(readback, candidate).filter((node) => node.type === "code");
+  return actual.some((node) => node.type === "code" && supplied.some((original) => original.type === "code" && (original.value === node.value && original.value !== "" || original.attrs !== void 0 && node.value.includes("{"))));
+}
+function codeAttrsKey(node) {
+  const attrs = node.attrs;
+  return JSON.stringify([attrs?.id ?? null, attrs?.classes ?? null, attrs?.keyValues ?? null]);
+}
+function codeIdentity(node) {
+  return JSON.stringify([node.value, codeAttrsKey(node)]);
+}
+function reconcileCodeSlot(document, readback, parent, readParent, places, added, order, diagnostics) {
+  const original = childrenAt(document, parent);
+  const actual = childrenAt(readback, readParent);
+  const breaks = (nodes) => nodes.filter((node) => node.type === "hard_break").length;
+  const splitAtBreak = breaks(original) > 0 && breaks(original) === breaks(actual);
+  const suppliedSegments = splitCodeSegments(original, splitAtBreak);
+  const actualSegments = suppliedSegments.length === 1 ? [actual.flatMap((node, at) => node.type === "code" ? [{ node, at }] : [])] : splitCodeSegments(actual, splitAtBreak, original.some((node) => node.type === "text" && node.value !== ""));
+  suppliedSegments.forEach((supplied, at) => {
+    const read = actualSegments[at]?.map(({ node }) => node) ?? [];
+    reconcileCodeSegment(parent, supplied, read, places, added, order, diagnostics, splitAtBreak);
+  });
+}
+function reconcileCodeSegment(parent, supplied, read, places, added, order, diagnostics, reportGainedAttrs) {
+  let cursor = 0;
+  const readCounts = codeValueCounts(read);
+  const suppliedCounts = codeValueCounts(supplied.map(({ node }) => node));
+  for (const actual of read) {
+    if (actual.type !== "code" || cursor >= supplied.length) break;
+    const target2 = matchingCodeIndex(
+      supplied,
+      cursor,
+      actual,
+      (readCounts.get(actual.value) ?? 0) < (suppliedCounts.get(actual.value) ?? 0)
+    );
+    for (; cursor < target2; cursor++) {
+      const missed = supplied[cursor];
+      if (missed !== void 0) reportMissingCode(parent, missed, places, added, order, suppliedCounts);
+    }
+    const matched = supplied[target2];
+    if (matched !== void 0) reportCodeFields(parent, matched, actual, supplied.slice(target2 + 1).some(({ node }) => node.type === "code" && node.attrs !== void 0), places, added, order, diagnostics, reportGainedAttrs);
+    if (matched?.node.type === "code") decrementCount(suppliedCounts, matched.node.value);
+    decrementCount(readCounts, actual.value);
+    cursor = target2 + 1;
+  }
+  for (; cursor < supplied.length; cursor++) {
+    const missed = supplied[cursor];
+    if (missed !== void 0) reportCodeLoss(parent, missed, "structure", places, added, order);
+  }
+}
+function reportMissingCode(parent, missed, places, added, order, counts) {
+  reportCodeLoss(parent, missed, "structure", places, added, order);
+  if (missed.node.type === "code") decrementCount(counts, missed.node.value);
+}
+function codeValueCounts(nodes) {
+  const counts = /* @__PURE__ */ new Map();
+  for (const node of nodes) if (node.type === "code") counts.set(node.value, (counts.get(node.value) ?? 0) + 1);
+  return counts;
+}
+function decrementCount(counts, key) {
+  counts.set(key, (counts.get(key) ?? 0) - 1);
+}
+function reportCodeFields(parent, supplied, actual, laterAttrs, places, added, order, diagnostics, reportGainedAttrs) {
+  if (supplied.node.type !== "code" || actual.type !== "code") return;
+  if (supplied.node.value !== actual.value) reportCodeLoss(parent, supplied, "value", places, added, order);
+  if (reportGainedAttrs && supplied.node.attrs === void 0 && actual.attrs !== void 0) {
+    reportCodeLoss(parent, supplied, "structure", places, added, order);
+  }
+  const attrPath = `${parent}/children/${supplied.at}/attrs`;
+  const specificLoss = diagnostics.some((entry) => entry.code === "field-unspellable" && entry.path?.startsWith(`${attrPath}/`));
+  if (supplied.node.attrs !== void 0 && !specificLoss && (!codeAttrsEqual(supplied.node, actual) || supplied.node.value === "" && supplied.node.value !== actual.value && laterAttrs)) {
+    reportCodeLoss(parent, supplied, "attrs", places, added, order);
+  }
+}
+function reportCodeLoss(parent, supplied, field, places, added, order) {
+  const location = places.get(`${parent}/children/${supplied.at}`);
+  if (location === void 0) return;
+  const entry = {
+    code: field === "structure" ? "structure-unspellable" : "field-unspellable",
+    severity: "warning",
+    channel: "render-loss",
+    message: field === "structure" ? "Carve source cannot spell a code node here" : `Carve source cannot spell field ${field} of a code node here`
+  };
+  order.set(entry, placeAt(entry, supplied.node, location.place, field === "structure" ? "" : `/${field}`));
+  added.push(entry);
 }
 function markerFieldLosses(document, w, diagnostics, order) {
   const moved = /* @__PURE__ */ new Set();
@@ -44687,6 +45111,21 @@ function replaceBlocks(w, run, slot) {
     if (children2.length === 1 && children2[0].type !== "paragraph") w.captionParts.set(paragraph4, { block: children2[0], part: "" });
   }
 }
+function normalizeLeadingCaptionBreaks(run, slot) {
+  const block2 = slot.children[0];
+  if (block2?.type !== "paragraph") return;
+  let first = 0;
+  while (isBreak(block2.children[first])) first++;
+  if (first === 0 || first === block2.children.length) return;
+  const children2 = block2.children;
+  const hard = children2.slice(0, first).find((node) => node.type === "hard_break");
+  const kept2 = hard === void 0 ? children2.slice(first) : [hard, ...children2.slice(first)];
+  run.undo.push(() => {
+    block2.children = children2;
+  });
+  block2.children = kept2;
+  for (const node of children2.slice(0, first)) if (node !== hard) run.lost.push([node, null]);
+}
 function flattenSlots(w, document) {
   const run = { origins: /* @__PURE__ */ new Map(), lost: [], undo: [] };
   const stack = [document];
@@ -44694,6 +45133,7 @@ function flattenSlots(w, document) {
     for (const node of nodes) {
       if (node.type === "caption" || node.type === "table_cell") {
         if (!isSpelled(node)) replaceBlocks(w, run, node);
+        else if (node.type === "caption") normalizeLeadingCaptionBreaks(run, node);
       } else if (!INLINE_ONLY.has(node.type) || node.type === "paragraph" && node.caption !== void 0) stack.push(node);
     }
   };
@@ -45471,7 +45911,7 @@ function writeTreeWithStats(document, options, path4 = "plan", check = options?.
   w.work.source = original?.length ?? 0;
   const source = writeTrimmed(w, run, document, original);
   referenceHrefLosses(w, document, source, linkKeys);
-  const diagnostics = writerDiagnostics(document, w, stats, budget, check);
+  const diagnostics = writerDiagnostics(document, w, stats, source, budget, check);
   stats.parses = w.parses;
   const first = { output: { source, diagnostics }, stats };
   const retryCode = (tree) => writeTreeWithStats(
@@ -46654,6 +47094,32 @@ function parseDiagnostics(resolved, parsed) {
   parsed.facts?.addFindings(noted);
   const findings = noted.entries.length === 0 ? found2 : { entries: [...noted.entries, ...found2.entries], nodes: [...noted.nodes, ...found2.nodes] };
   const diagnostics = locateFindings(resolved.document, findings);
+  const orphaned = /* @__PURE__ */ new Map();
+  diagnostics.forEach((entry, index2) => {
+    const node = findings.nodes[index2];
+    if (entry.code !== "unclosed-container-fence" || entry.range !== void 0 || node?.pos === void 0) return;
+    const key = `${node.pos.file ?? ""}:${node.pos.startOffset}`;
+    const indexes = orphaned.get(key) ?? [];
+    indexes.push(index2);
+    orphaned.set(key, indexes);
+  });
+  if (orphaned.size > 0) walkPlaces(resolved.document, (frame, ordinal) => {
+    if (frame.node.type !== "block_extension" || frame.node.source?.form !== "div") return;
+    const pos = frame.node.pos;
+    if (pos === void 0) return;
+    const key = `${frame.file ?? ""}:${pos.startOffset}`;
+    const pending = orphaned.get(key);
+    const index2 = pending?.shift();
+    if (index2 === void 0) return;
+    const place2 = placeOf(frame, ordinal);
+    const entry = diagnostics[index2];
+    if (entry === void 0) return;
+    entry.path = place2.pointer;
+    entry.range = { startOffset: pos.startOffset, endOffset: pos.endOffset };
+    if (place2.file !== void 0) entry.file = place2.file;
+    if (place2.includedBy.length > 0) entry.includedBy = place2.includedBy;
+    if (pending?.length === 0) orphaned.delete(key);
+  });
   if (typeof parsed.source !== "string") return diagnostics;
   const top = new TextEncoder().encode(parsed.source);
   const files = /* @__PURE__ */ new Map();
@@ -47247,7 +47713,7 @@ function isCallerTree(input) {
   return typeof input !== "string" && !(input instanceof Uint8Array) && !RENDER_COPIES.has(input);
 }
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-RCQ54NES.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-24NY5YXB.js
 function includeDependencies(document, options) {
   const ranges = options?.ranges === true;
   const found2 = [];
@@ -49990,6 +50456,7 @@ var DataWalk = class {
   attributed = { nodes: [], paths: [], inline: [] };
   treeIds = [];
   idIndex = /* @__PURE__ */ new Map();
+  fallbackIdsCollected = false;
   raws = [];
   idCache = void 0;
   holder = void 0;
@@ -50001,6 +50468,7 @@ var DataWalk = class {
   tableFormat = void 0;
   types;
   context;
+  xrefIds;
   textRuns;
   // Visit order is depth first, so a run can only go on at the next sibling of its last node: one run is open at a time.
   open = void 0;
@@ -50011,6 +50479,7 @@ var DataWalk = class {
     this.types = types;
     this.textRuns = types.has("text_run");
     this.context = context;
+    this.xrefIds = new Set([...context.resolved?.resolution.xrefIds ?? []].map((id2) => id2.normalize("NFC")));
     this.attributes = attributes2;
     this.model = model;
     this.walked.push({ node: document, path: "", parent: "", index: 0 });
@@ -50045,6 +50514,24 @@ var DataWalk = class {
     if (node.attrs?.id !== void 0 || node.type === "heading") this.id(node);
     if ((node.type === "raw_inline" || node.type === "raw_block") && node.format === "html") this.raws.push(node);
   }
+  /** A skipped fallback may hold generated heading ids that resolution did not copy into the claimed slot. */
+  collectFallbackIds(node) {
+    const pending = [node];
+    for (let current2 = pending.pop(); current2 !== void 0; current2 = pending.pop()) {
+      if (current2.type === "heading" && current2.generatedId !== void 0) {
+        this.addId(current2.generatedId, current2);
+        this.fallbackIdsCollected = true;
+      }
+      const children2 = [];
+      forEachSlot(current2, (slot) => {
+        children2.push(...slot);
+      });
+      for (let index = children2.length - 1; index >= 0; index--) {
+        const child2 = children2[index];
+        if (child2 !== void 0) pending.push(child2);
+      }
+    }
+  }
   startOf(node) {
     return node.pos === void 0 ? 0 : this.context.chars[node.pos.startOffset] ?? 0;
   }
@@ -50054,13 +50541,19 @@ var DataWalk = class {
    */
   ids() {
     if (this.idCache !== void 0) return this.idCache;
+    if (this.fallbackIdsCollected) {
+      this.treeIds.sort((a, b) => a.start - b.start);
+      this.treeIds.forEach((record3, index) => {
+        record3.index = index;
+      });
+    }
     const resolved = this.context.resolved;
     if (resolved === void 0) return this.idCache = this.treeIds;
     const rendered = renderedIds(resolved);
     const decoded = new Set(rendered.decoded);
     for (const record3 of this.treeIds) {
       record3.rendered = isRendered(rendered, decoded, record3.id);
-      record3.xref = resolved.resolution.xrefIds.has(record3.id);
+      record3.xref = this.xrefIds.has(record3.id.normalize("NFC"));
     }
     const generated = generatedIdNodes(resolved);
     let raw22;
@@ -50128,7 +50621,8 @@ var DataWalk = class {
   }
   inlineChild(node, path4, parent, parentPath, index, leaf, titled = false) {
     if ((this.types.has(node.type) || this.types.has("*")) && node.pos !== void 0) {
-      this.inline.push(new InlineRecord(node, path4, leaf, parent.type, this.context));
+      const resolved = node.type === "xref" && node.href === void 0 && this.xrefIds.has(node.key.normalize("NFC")) ? { ...node, href: `#${node.key}` } : node;
+      this.inline.push(new InlineRecord(resolved, path4, leaf, parent.type, this.context));
     }
     if (this.textRuns) this.run(node, parent, parentPath, index, leaf, titled);
   }
@@ -57354,6 +57848,74 @@ function nodeRulesByType(options, scope2) {
 var CORE_SHAPES = [...NODE_SLOTS].map(([type, slots]) => [type, slots.filter((slot) => !slot.startsWith("metadata."))]);
 var CHILDREN_ONLY_TYPES = new Set(CORE_SHAPES.filter(([, slots]) => slots.length === 1 && slots[0] === "children").map(([type]) => type));
 var LEAF_TYPES2 = new Set(CORE_SHAPES.filter(([, slots]) => slots.length === 0).map(([type]) => type));
+var sourceSpan = (node) => node.pos === void 0 ? void 0 : `${node.type}:${node.pos.file ?? ""}:${node.pos.startOffset}:${node.pos.endOffset}`;
+var NO_SPANS = /* @__PURE__ */ new Map();
+var RESOLVED_NUMBER_TYPES = /* @__PURE__ */ new Set([
+  "footnote_ref",
+  "inline_footnote",
+  "figure_group",
+  "table",
+  "paragraph",
+  "code_block",
+  "block_quote",
+  "include",
+  "block_extension",
+  "math"
+]);
+var resolvedNumber = (type, key) => key === "number" && typeof type === "string" && RESOLVED_NUMBER_TYPES.has(type) || type === "caption_number" && key === "n";
+var lintKeys = (value) => {
+  const type = Reflect.get(value, "type");
+  return Object.keys(value).filter((key) => key !== "generatedId" && !(type === "xref" && key === "href") && !resolvedNumber(type, key));
+};
+function compareArray(a, b, pending) {
+  if (a.length !== b.length) return false;
+  for (let index = 0; index < a.length; index++) pending.push([a[index], b[index]]);
+  return true;
+}
+function compareRecord(a, b, pending) {
+  const keys = lintKeys(a);
+  if (keys.length !== lintKeys(b).length) return false;
+  for (const key of keys) {
+    if (!Object.hasOwn(b, key)) return false;
+    pending.push([Reflect.get(a, key), Reflect.get(b, key)]);
+  }
+  return true;
+}
+function sameLintView(left, right) {
+  const pending = [[left, right]];
+  for (let pair2 = pending.pop(); pair2 !== void 0; pair2 = pending.pop()) {
+    const [a, b] = pair2;
+    if (a === b) continue;
+    if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return false;
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+    if (Array.isArray(a) && Array.isArray(b)) {
+      if (!compareArray(a, b, pending)) return false;
+      continue;
+    }
+    if (!compareRecord(a, b, pending)) return false;
+  }
+  return true;
+}
+function representedSpans(node) {
+  if (node.type !== "block_extension" && node.type !== "inline_extension") return NO_SPANS;
+  const spans = /* @__PURE__ */ new Map();
+  for (const child2 of [...node.children, ...Object.values(node.slots ?? {}).flat()]) {
+    const span2 = sourceSpan(child2);
+    if (span2 === void 0) continue;
+    const nodes = spans.get(span2) ?? [];
+    nodes.push(child2);
+    spans.set(span2, nodes);
+  }
+  return spans;
+}
+function inertLintNode(parent, child2, index, count3, step, represented, context) {
+  const copies = step === "fallback" ? represented.get(sourceSpan(child2) ?? "") : void 0;
+  if (copies?.some((copy2) => sameLintView(copy2, child2))) {
+    context.dataWalk?.collectFallbackIds(child2);
+    return true;
+  }
+  return inertTableNode(parent, child2, index, count3, context);
+}
 function visitChildren2(node, path4, context, controls, quotes, local = false, emit2 = true) {
   if (node.metadata === void 0) {
     if (LEAF_TYPES2.has(node.type)) return;
@@ -57369,6 +57931,7 @@ function visitChildren2(node, path4, context, controls, quotes, local = false, e
       return;
     }
   }
+  const represented = node.type === "block_extension" || node.type === "inline_extension" ? representedSpans(node) : NO_SPANS;
   forEachSlot(node, (nodes, step, single) => {
     const inner = node.type === "block_quote" && step === "children" ? quotes + 1 : quotes;
     if (single) {
@@ -57381,7 +57944,7 @@ function visitChildren2(node, path4, context, controls, quotes, local = false, e
       for (let index = 0; index < nodes.length; index++) {
         const child2 = nodes[index];
         if (child2 === void 0) continue;
-        if (inertTableNode(node, child2, index, nodes.length, context)) continue;
+        if (inertLintNode(node, child2, index, nodes.length, step, represented, context)) continue;
         const childPath = `${path4}/${step}/${index}`;
         context.dataWalk?.child(child2, childPath, node, path4, index);
         visit3(child2, childPath, context, controls, inner, local, emit2);
@@ -57425,7 +57988,15 @@ function visit3(node, path4, context, controls, quotes, local = false, emit2 = t
   if (emit2) runNodeRules(node, path4, context);
   visitChildren2(node, path4, context, controls, quotes, local, emit2);
 }
-var CONTENT_TYPES = /* @__PURE__ */ new Set(["paragraph", "caption", "line", "heading", "definition_term", "thematic_break", "table_row"]);
+var CONTENT_TYPES = /* @__PURE__ */ new Set([
+  "paragraph",
+  "caption",
+  "line",
+  "heading",
+  "definition_term",
+  "thematic_break",
+  "table_row"
+]);
 var LINE_MARK_TYPES = /* @__PURE__ */ new Set([
   "paragraph",
   "caption",
@@ -57528,7 +58099,13 @@ function quotePrefixEnd(source, at, quotes) {
   }
   return at;
 }
-var BLOCK_OPAQUE = /* @__PURE__ */ new Set(["code_block", "raw_block", "frontmatter", "link_reference_definition", "abbreviation_def"]);
+var BLOCK_OPAQUE = /* @__PURE__ */ new Set([
+  "code_block",
+  "raw_block",
+  "frontmatter",
+  "link_reference_definition",
+  "abbreviation_def"
+]);
 function needsMasking(line2, mask) {
   return !line2.opaque && (line2.text.includes("\\") || mask.subarray(line2.start, line2.end).includes(1));
 }
@@ -58138,7 +58715,7 @@ function cacheFindings(blocks, entries3) {
   }
 }
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-MLCR52PE.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-HPV7SCSY.js
 function element2(name, attributes2 = [], children2 = []) {
   return { type: "element", name, attributes: attributes2, children: children2 };
 }
@@ -58294,6 +58871,89 @@ var plusAttach = (bytes, start) => {
   return { edits: [{ start: from, end: to, text: slice.text }], at: from, node, starts: record2.marker };
 };
 var thematicBreak = (_bytes, start, end) => ({ edits: [{ start, end, text: "***" }], at: start, node: "thematic_break", starts: true });
+function existingFenceAttributes(line2) {
+  const brace2 = line2.indexOf("{");
+  if (brace2 !== 0 || line2.trimEnd().at(-1) !== "}") return null;
+  const attrs = /* @__PURE__ */ new Set();
+  const sink = {
+    id: () => {
+    },
+    lang: () => {
+    },
+    className: (name) => {
+      attrs.add(`class:${name}`);
+    },
+    key: (key) => {
+      attrs.add(key);
+    }
+  };
+  return readAttributeBlock(line2, brace2, line2.length, emptyMemo(), sink) === line2.trimEnd().length ? attrs : null;
+}
+function listFenceContinuation(prefix, lineStart) {
+  let changed = false;
+  const continuation = prefix.replace(/(^|[ >])((?:[-+*]|\.|[0-9]+[.)]|[A-Za-z]+[.)]) )/gu, (_match, lead, marker) => {
+    changed = true;
+    return lead + " ".repeat(marker.length);
+  });
+  if (!changed) return [];
+  return [{ start: lineStart, end: lineStart + encoder22.encode(prefix).length, text: continuation }];
+}
+function priorFenceAttributes(previousLine, prefix, hasListMarker, attached) {
+  if (!attached) return null;
+  const brace2 = previousLine.indexOf("{");
+  if (brace2 < 0) return null;
+  const priorPrefix = previousLine.slice(0, brace2);
+  if (priorPrefix === prefix && hasListMarker) return null;
+  if (priorPrefix !== prefix && listFenceContinuation(priorPrefix, 0)[0]?.text !== prefix) return null;
+  return existingFenceAttributes(previousLine.slice(brace2));
+}
+function previousFenceLine(bytes, lineStart) {
+  let end = lineStart - 1;
+  if (end > 0 && bytes[end - 1] === 13) end--;
+  let start = end;
+  while (start > 0 && bytes[start - 1] !== 10) start--;
+  return { start, end, text: decoder2.decode(bytes.subarray(start, end)) };
+}
+function fenceSuffixStart(bytes, lineStart, start) {
+  while (start > lineStart && isBlank6(bytes[start - 1])) start--;
+  return start;
+}
+var fenceTitleOptions = (bytes, start, end, codeBlocks) => {
+  const options = fenceLineOptions(decoder2.decode(bytes.subarray(start, end)));
+  if (options === null) return null;
+  let lineStart = start;
+  while (lineStart > 0 && bytes[lineStart - 1] !== 10) lineStart--;
+  const opener = decoder2.decode(bytes.subarray(lineStart, start));
+  const match = /^(.*?)(`{3,}|~{3,})[ ]?[A-Za-z0-9_+.-]+(?:[ ]?"[^"\r\n]*")?(?:[ ]?\[[^\]\r\n]*\])?[ \t]*$/u.exec(opener);
+  if (match === null) return null;
+  const prefix = match[1] ?? "";
+  const marker = lineStart + encoder22.encode(prefix).length;
+  const previous2 = previousFenceLine(bytes, lineStart);
+  const listEdit = listFenceContinuation(prefix, lineStart);
+  const block = codeBlocks?.find((span2) => span2.start <= previous2.end && span2.end > marker);
+  const attached = block !== void 0;
+  const existing = priorFenceAttributes(previous2.text, prefix, listEdit.length > 0, attached);
+  let prior = previous2;
+  while (existing && prior.start > block.start) {
+    prior = previousFenceLine(bytes, prior.start);
+    const keys = priorFenceAttributes(prior.text, prefix, false, prior.end >= block.start);
+    if (!keys) break;
+    for (const key of keys) existing.add(key);
+  }
+  const parts2 = fenceLineAttributeParts(options, existing ?? /* @__PURE__ */ new Set());
+  const suffixStart = fenceSuffixStart(bytes, lineStart, start);
+  const edits = [{ start: suffixStart, end, text: "" }];
+  if (parts2.length > 0 && existing !== null) {
+    const close = previous2.start + encoder22.encode(previous2.text.trimEnd()).length - 1;
+    edits.push({ start: close, end: close, text: ` ${parts2.join(" ")}` });
+  } else if (parts2.length > 0) {
+    const separator = previous2.text !== "" && !attached && prefix === "" ? "\n" : "";
+    edits.push({ start: lineStart, end: lineStart, text: `${separator}${prefix}{${parts2.join(" ")}}
+` });
+    edits.push(...listEdit);
+  }
+  return { edits, at: marker + 1, node: "code_block", starts: false };
+};
 function afterEmptyBlocks(tail, at, memo) {
   const positions = [at];
   for (let next = at + 2; tail[next] === "{"; ) {
@@ -58371,16 +59031,20 @@ var FIXES = /* @__PURE__ */ new Map([
   ["djot-plus-bullet", plusBullet],
   ["plus-attach", plusAttach],
   ["heading-closing-hashes", closingHashes],
-  ["thematic-break-spelling", thematicBreak]
+  ["thematic-break-spelling", thematicBreak],
+  ["fence-title-syntax", fenceTitleOptions]
 ]);
 var NOTICES = new Set(Object.entries(CATALOG).filter(([, row]) => row.default === "upgrade").map(([id]) => id));
-var FIXABLE_RULES = Object.freeze([...FIXES.keys(), "snippet-in-heading-id"]);
+var FIXABLE_RULES = Object.freeze([
+  ...[...FIXES.keys()].filter((rule) => rule !== "fence-title-syntax"),
+  "snippet-in-heading-id"
+]);
 var URL_SOURCE = String.raw`(?<![\p{L}\p{N}_])(?:https?:\/\/|www\.)[^\s"'<>]+(?:'(?=[\p{L}\p{N}])[^\s"'<>]*)*`;
 var SINGLE_NODE_TOKENS = new RegExp(String.raw`${URL_SOURCE}|["']|-{2,}|\.{3,}`, "gu");
 var URLS = new RegExp(URL_SOURCE, "gu");
 var SPEC_VERSION = Object.freeze({
   version: "0.2",
-  commit: "abea793a175f1143dc2a4306a2ed0b5c90d78572"
+  commit: "ec06cef0cd945c41b24b1ac0de19d269ab1f5a21"
 });
 var NODE_TYPES = Object.freeze({
   block: Object.freeze([
@@ -58463,9 +59127,10 @@ function includeDependencies2(document, options) {
   validateTree(document);
   return includeDependencies(treeForReader(document), options);
 }
+var fixableRules = Object.freeze([...FIXABLE_RULES]);
 var SMART_PUNCTUATION = Object.freeze(SMART_KIND_NAMES.map((kind, at) => Object.freeze({ kind, glyph: SMART_GLYPHS[at], source: SMART_SOURCES[at] })));
 
-// node_modules/@markup-carve/carve/dist/chunks/chunk-4YX722CA.js
+// node_modules/@markup-carve/carve/dist/chunks/chunk-5UMDTGLF.js
 var SVG_NS = "http://www.w3.org/2000/svg";
 var XLINK_NS = "http://www.w3.org/1999/xlink";
 var PREFIXED_NAMES = /* @__PURE__ */ new Set(["xlink:href", "xmlns:xlink", "xml:space"]);
