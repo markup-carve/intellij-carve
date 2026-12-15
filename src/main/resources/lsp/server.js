@@ -122943,7 +122943,7 @@ function existingFenceAttributes(line2) {
 }
 function listFenceContinuation(prefix, lineStart3) {
   let changed = false;
-  const continuation2 = prefix.replace(/(^|[ >])((?:[-+*]|[0-9]+[.)]|[A-Za-z]+[.)]) )/gu, (_match, lead, marker) => {
+  const continuation2 = prefix.replace(/(^|[ >])((?:[-+*]|\.|[0-9]+[.)]|[A-Za-z]+[.)]) )/gu, (_match, lead, marker) => {
     changed = true;
     return lead + " ".repeat(marker.length);
   });
@@ -122982,8 +122982,16 @@ var fenceTitleOptions = (bytes2, start, end, codeBlocks) => {
   const marker = lineStart3 + encoder22.encode(prefix).length;
   const previous = previousFenceLine(bytes2, lineStart3);
   const listEdit = listFenceContinuation(prefix, lineStart3);
-  const attached = codeBlocks?.some((span4) => span4.start <= previous.end && span4.end > marker) ?? false;
+  const block = codeBlocks?.find((span4) => span4.start <= previous.end && span4.end > marker);
+  const attached = block !== void 0;
   const existing = priorFenceAttributes(previous.text, prefix, listEdit.length > 0, attached);
+  let prior = previous;
+  while (existing && prior.start > block.start) {
+    prior = previousFenceLine(bytes2, prior.start);
+    const keys = priorFenceAttributes(prior.text, prefix, false, prior.end >= block.start);
+    if (!keys) break;
+    for (const key of keys) existing.add(key);
+  }
   const parts2 = fenceLineAttributeParts(options, existing ?? /* @__PURE__ */ new Set());
   const suffixStart = fenceSuffixStart(bytes2, lineStart3, start);
   const edits = [{ start: suffixStart, end, text: "" }];

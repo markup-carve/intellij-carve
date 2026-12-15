@@ -7,4 +7,7 @@ const source = readFileSync(path, 'utf8')
 const before = String.raw`(?<=\\<))(?!-{2,}>)`
 const after = String.raw`(?<=(?<!\\)(?:\\\\){0,32}\\<))(?!-{2,}>)`
 if (source.split(before).length !== 2) throw new Error('Review the escaped arrow boundary in carve-grammars')
-writeFileSync(path, source.replace(before, after))
+const guard = String.raw`(?!(?<=\\)<-{2,})`
+const guarded = String.raw`(?!(?<=(?<!\\)(?:\\\\){0,32}\\)<-{2,})`
+if (source.split(guard).length !== 2) throw new Error('Review the operator guard in carve-grammars')
+writeFileSync(path, source.replace(before, after).replace(guard, guarded))

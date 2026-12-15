@@ -90,8 +90,26 @@ test('only an odd backslash run escapes the start of a refused arrow', () => {
   }
   preview.hljs.registerLanguage('carve', preview.carveHljs)
   for (let count = 0; count <= 8; count++) {
-    const source = 'a ' + '\\'.repeat(count) + '<---- b'
-    const html = preview.hljs.highlight(source, { language: 'carve' }).value
-    assert.equal(html.includes('<span class="hljs-literal">----</span>'), count % 2 === 1, source)
+    for (const shaft of ['----', '------', '--------']) {
+      const source = 'a ' + '\\'.repeat(count) + '<' + shaft + ' b'
+      const html = preview.hljs.highlight(source, { language: 'carve' }).value
+      assert.equal(html.includes('hljs-literal'), count % 2 === 1, source)
+    }
   }
+})
+
+test('Markdown list imports keep colon markers literal', () => {
+  const options = vm.runInContext('({ from: "gfm" })', context)
+  for (const item of ['::: warning', ':: term']) {
+    const input = '- ' + item + '\n- next\n'
+    assert.equal(context.carve.importers.importDocument(input, options).source, '- \\' + item + '\n- next\n')
+  }
+})
+
+test('fence fixes respect stacked attributes and bare-dot list indentation', () => {
+  const { fix } = context.carve
+  assert.equal(fix('{data-highlight=2}\n{.x}\n```js {1} showLineNumbers\na\nb\n```\n').output,
+    '{data-highlight=2}\n{.x .line-numbers}\n```js\na\nb\n```\n')
+  assert.equal(fix('. ```js showLineNumbers\n  a\n  ```\n').output,
+    '. {.line-numbers}\n  ```js\n  a\n  ```\n')
 })

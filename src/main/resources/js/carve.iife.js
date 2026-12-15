@@ -75833,7 +75833,7 @@ ${"  ".repeat(level)}`) + html.slice(close);
   }
   function listFenceContinuation(prefix, lineStart) {
     let changed = false;
-    const continuation = prefix.replace(/(^|[ >])((?:[-+*]|[0-9]+[.)]|[A-Za-z]+[.)]) )/gu, (_match, lead, marker4) => {
+    const continuation = prefix.replace(/(^|[ >])((?:[-+*]|\.|[0-9]+[.)]|[A-Za-z]+[.)]) )/gu, (_match, lead, marker4) => {
       changed = true;
       return lead + " ".repeat(marker4.length);
     });
@@ -75872,8 +75872,16 @@ ${"  ".repeat(level)}`) + html.slice(close);
     const marker4 = lineStart + encoder3.encode(prefix).length;
     const previous3 = previousFenceLine(bytes, lineStart);
     const listEdit = listFenceContinuation(prefix, lineStart);
-    const attached = codeBlocks?.some((span5) => span5.start <= previous3.end && span5.end > marker4) ?? false;
+    const block = codeBlocks?.find((span5) => span5.start <= previous3.end && span5.end > marker4);
+    const attached = block !== void 0;
     const existing = priorFenceAttributes(previous3.text, prefix, listEdit.length > 0, attached);
+    let prior = previous3;
+    while (existing && prior.start > block.start) {
+      prior = previousFenceLine(bytes, prior.start);
+      const keys = priorFenceAttributes(prior.text, prefix, false, prior.end >= block.start);
+      if (!keys) break;
+      for (const key of keys) existing.add(key);
+    }
     const parts2 = fenceLineAttributeParts(options, existing ?? /* @__PURE__ */ new Set());
     const suffixStart2 = fenceSuffixStart(bytes, lineStart, start);
     const edits = [{ start: suffixStart2, end: end2, text: "" }];
@@ -116948,6 +116956,7 @@ ${items.join("")}</ol>
     return safe && !body2.startsWith(" ") && !body2.endsWith(" ") ? { end: end2 + mark4.length, body: body2 } : void 0;
   }
   function paragraph7(input, line2, diagnostics) {
+    if (input.startsWith(":")) return void 0;
     if (input.trim() !== input || /^(?:\.|[A-Za-z0-9]+[.)])(?: |$)/u.test(input) || /www\./iu.test(input) || input.includes("...") || input.includes("!`")) return void 0;
     let output = "";
     for (let at2 = 0; at2 < input.length; ) {
