@@ -20,6 +20,7 @@ Carve 0.2.2 adds built-in diagnostics without Node.js and keeps the editor and p
 ### Improvements
 
 - Built on Carve 0.2.2 with the matching renderer and language server, plus carve-grammars 0.2.5 for preview highlighting (#366).
+- The preview uses carve-css 0.2.2 styles (#367).
 - See diagnostics without Node.js and check the rendered word count in the status bar (#360, #363).
 - Scroll the preview to move the editor and open local links inside the project directly in the IDE (#361, #362).
 - Preview and import reuse the JavaScript engine and compiled bundle for faster repeat operations (#358).
