@@ -13,6 +13,7 @@ Carve 0.2.2 adds built-in diagnostics without Node.js and keeps the editor and p
 
 ### Fixes
 
+- The status bar counts words in separate table cells, definitions, and captions independently (#370).
 - The language server can use the IDE's configured Node.js interpreter (#359).
 - Heading hover shows the current syntax, and the import action keeps a consistent name (#365).
 - GitHub releases include the plugin ZIP for manual installation (#347).

@@ -12,6 +12,15 @@ internal data class CarveTextCount(val words: Int, val characters: Int) {
 }
 
 internal object CarveTextCounter {
+    // Swing reports modern block elements as simple tags, including their closing tags.
+    private val additionalBlocks = setOf(
+        "address", "article", "aside", "details", "dialog", "figcaption", "figure", "footer",
+        "header", "hgroup", "main", "nav", "section", "summary",
+    )
+
+    private fun HTML.Tag.separatesText(): Boolean =
+        isBlock || breaksFlow() || this == HTML.Tag.CAPTION || toString() in additionalBlocks
+
     fun count(source: String): CarveTextCount = countHtml(CarveConverter.toHtml(source, allowRawHtml = false))
 
     fun countHtml(html: String): CarveTextCount {
@@ -28,11 +37,11 @@ internal object CarveTextCounter {
                     hiddenDepth = 1
                     return
                 }
-                if (tag == HTML.Tag.BR || tag == HTML.Tag.P || tag == HTML.Tag.LI) text.append(' ')
+                if (tag.separatesText()) text.append(' ')
             }
 
             override fun handleSimpleTag(tag: HTML.Tag, attributes: MutableAttributeSet, position: Int) {
-                if (hiddenDepth == 0 && tag == HTML.Tag.BR) text.append(' ')
+                if (hiddenDepth == 0 && tag.separatesText()) text.append(' ')
             }
 
             override fun handleEndTag(tag: HTML.Tag, position: Int) {
@@ -40,7 +49,7 @@ internal object CarveTextCounter {
                     hiddenDepth--
                     return
                 }
-                if (tag == HTML.Tag.P || tag == HTML.Tag.LI) text.append(' ')
+                if (tag.separatesText()) text.append(' ')
             }
 
             override fun handleText(data: CharArray, position: Int) {
