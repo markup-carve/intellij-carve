@@ -184,8 +184,9 @@ function chainBoundary(text, grammar) {
   const rules = grammar.repository.lists.patterns
   const wrapper = rules.find((rule) => rule.patterns?.[0]?.comment === 'Generated chain boundary')
   const template = wrapper.patterns[0]
-  const body = template.patterns.filter((rule) => rule.comment !== 'Nested item')
   const item = rules.find((rule) => rule.beginCaptures?.[6])
+  const [fence, markers] = template.patterns.filter((rule) => rule.comment !== 'Nested item')
+  const body = [fence, markers, ...item.patterns.slice(1)]
   const lazy = item.end.split(String.raw`(?!\1(?:\2[ \t]| {0,3}\t))(?!`)[1].slice(0, -1)
   let child
   for (let depth = 99; depth > 0; depth--) {
@@ -204,21 +205,41 @@ function chainBoundary(text, grammar) {
   const pos = text.indexOf('"comment": "Generated chain boundary"')
   const start = pos < 0 ? text.indexOf('{"comment":"Generated chain boundary"') : text.lastIndexOf('{', pos)
   if (start < 0) throw new Error('missing chain boundary')
-  return text.slice(0, start) + JSON.stringify(child) + text.slice(skipValue(text, start))
+  const output = JSON.stringify(child)
+    .replaceAll('{"comment":"Nested item"', '\n              {"comment":"Nested item"')
+    .replaceAll(']},{"begin":"^(?=[ ', ']},\n              {"begin":"^(?=[ ')
+  return text.slice(0, start) + output + text.slice(skipValue(text, start))
 }
 
 // The quote marker count is fixed, but each gap on the next line is free.
 // A zero-width match sets the IntelliJ anchor at the start of a potential
 // closer. An extra quote consumes the prefix and leaves the line as code.
-function quoteBoundary(text) {
+function quoteBoundary(text, grammar) {
   const marker = '(?:[ \\t]*+(> ))?+'
-  const begin = `\\G(?=(?:[ \\t]*+> )*+[ \\t]*+` + '`{3,}[^`\\n]*$)' + `(?=${marker.repeat(199)})`
-  let prefix = '^[ \\t]*+'
-  for (let i = 1; i <= 199; i++) prefix += `\\${i}[ \\t]*+`
-  prefix += '>(?= |$)'
-  const guard = `\\G(?!^)|(?=${prefix}(?![ \\t]++> ))|${prefix}`
-  return text.replace(/("comment": "Generated quote boundary",\s*"begin": ).*?,\n(\s*"while": ).*?,\n/,
-    (_, a, b) => `${a}${JSON.stringify(begin)},\n${b}${JSON.stringify(guard)},\n`)
+  const rules = grammar.repository['block-quotes'].patterns
+  const openers = rules.filter((rule) => rule.comment !== 'Generated quote boundary')
+  const guards = openers.map((opener) => {
+    const base = opener.begin.split('(>)')[0] + '(>) '
+    const start = Object.hasOwn(opener, 'contentName') ? 8 : 2
+    const begin = base + '(?=(?:[ \\t]*+> )*+[ \\t]*+`{3,}[^`\\n]*$)' + `(?=${marker.repeat(199)})`
+    let prefix = '^[ \\t]*+'
+    for (let i = start; i < start + 199; i++) prefix += `\\${i}[ \\t]*+`
+    prefix += '>(?= |$)'
+    const guard = `\\G(?!^)|(?=${prefix}(?![ \\t]++> ))|${prefix}`
+    const beginCaptures = { ...opener.beginCaptures }
+    if (opener.name) beginCaptures[0] = { name: opener.name }
+    return {
+      comment: 'Generated quote boundary', begin, beginCaptures, while: guard, end: '$',
+      patterns: [
+        { include: '#fenced-code-languages-on-a-quote-marker-line' },
+        { include: '#code-fence-on-quote-marker-line' },
+      ],
+    }
+  })
+  grammar.repository['block-quotes'].patterns = [...guards, ...openers]
+  const [start, end] = valueSpan(text, 'block-quotes')
+  const result = JSON.stringify(grammar.repository['block-quotes'], null, 2).replaceAll('\n', '\n    ')
+  return text.slice(0, start) + result + text.slice(end)
 }
 
 function isMain() {
@@ -229,7 +250,7 @@ if (isMain()) {
   const check = process.argv.includes('--check')
   const text = readFileSync(grammarPath, 'utf8')
   const grammar = JSON.parse(text)
-  const next = quoteBoundary(chainBoundary(splice(text, generate(grammar)), grammar))
+  const next = quoteBoundary(chainBoundary(splice(text, generate(grammar)), grammar), grammar)
   JSON.parse(next)
   if (check) {
     if (next !== text) {

@@ -64,9 +64,9 @@ class CarveFenceOwnershipTest {
         val chain = "- - - ```js\n     x\n    ```\n  - sibling\n"
         scope(chain, "```", "keyword.control.raw.begin.carve")
         scope(chain, "sibling", raw, false)
-        val mixed = "- outer\n  - ```js\n\t```\n    *bold*\n"
-        scope(mixed, "```", closer)
-        scope(mixed, "bold", raw, false)
+        val tabbed = "- outer\n  - ```js\n\t```\n    *bold*\n"
+        scope(tabbed, "```", closer)
+        scope(tabbed, "bold", raw, false)
     }
 
     @Test
@@ -76,6 +76,13 @@ class CarveFenceOwnershipTest {
         scope(source, "x", raw)
         scope(source, "```", closer)
         scope(source, "after", raw, false)
+    }
+
+    @Test
+    fun losingAQuoteMarkerReleasesBothScopes() {
+        val source = "> > ```js\n> > x\n> parent\n\n# after\n"
+        scope(source, "parent", raw, false)
+        scope(source, "after", "markup.quote.carve", false)
     }
 
     @Test
