@@ -61,12 +61,12 @@ export function languages(table = JSON.parse(readFileSync(tablePath, 'utf8'))) {
   return [...byId.values()].map(([id, words, scopes]) => [id, words, IDE_SCOPES[id] ?? scopes])
 }
 
-// The optional info-string part, in the two spellings the generic rules use:
-// the marker-line rule escapes the quote inside the character class, the other
-// two do not. Both parse to the same class. A generated rule makes the part
-// required, or it would claim every fence with no language.
-const LANGUAGE_CLASSES = ['[^`~\\s\\["{]', '[^`~\\s\\[\\"{]']
-const LANGUAGE_PART = (cls) => `(?: ?(${cls}+)(?!${cls}))?`
+// The optional info-string part of the generic rules: a language word
+// (spec/0.2/data/line-shapes.json `language_word`) or a raw format. A generated
+// rule makes the part required, or it would claim every fence with no language,
+// and the lookahead keeps `ts` from matching the start of `tsx`.
+const LANGUAGE_CLASSES = ['[#+\\-./0-9A-Za-z_]']
+const LANGUAGE_PART = (cls) => `(?: ?(=${cls}+|${cls}+)(?!${cls}))?`
 const BARE_FENCE = '[ \\t]*`{3,}[ \\t]*$'
 
 // [generated entry, hand-written entry, how the body is embedded]

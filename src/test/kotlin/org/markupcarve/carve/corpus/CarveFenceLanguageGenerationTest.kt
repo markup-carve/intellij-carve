@@ -74,8 +74,7 @@ class CarveFenceLanguageGenerationTest {
                 assertTrue("$generated: a rule carries no narrowed language capture: $begin", words != null)
                 val placeholder = capturePlaceholder(genericBegin)
                 // The generic rule's language part is optional; a generated rule requires it.
-                val cls = placeholder.removePrefix("(").removeSuffix("+)")
-                val optionalPart = "(?: ?$placeholder(?!$cls))?"
+                val optionalPart = "(?: ?$placeholder(?!$languageClass))?"
                 assertEquals(
                     "$generated: a rule's begin is not $wrapper's begin with the language capture narrowed",
                     genericBegin.replace(optionalPart, optionalPart.removeSuffix("?")),
@@ -95,8 +94,10 @@ class CarveFenceLanguageGenerationTest {
     }
 
     /** The generic rule's own optional info-string capture, in either of its two spellings. */
+    private val languageClass = """[#+\-./0-9A-Za-z_]"""
+
     private fun capturePlaceholder(genericBegin: String): String =
-        listOf("""([^`~\s\["{]+)""", """([^`~\s\[\"{]+)""")
+        listOf("""(=$languageClass+|$languageClass+)""")
             .firstOrNull { genericBegin.contains(it) }
             ?: error("the generic fence rule has no info-string capture: $genericBegin")
 

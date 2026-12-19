@@ -38,7 +38,7 @@ class CarveOpenerAttributeTest {
         val src = fence(opener)
         assertTrue("$opener: body is code", scopesOf(src, "let body").contains(code))
         assertFalse("$opener: text after the closer is not code", scopesOf(src, "after").contains(code))
-        assertFalse("$opener: no inline code", scopesOf(src, "let body").contains("markup.inline.raw"))
+        assertFalse("$opener: no inline code", scopesOf(src, "let body").contains("markup.raw.inline.carve"))
     }
 
     @Test
@@ -99,5 +99,32 @@ class CarveOpenerAttributeTest {
         val src = "::: figure {#f}\n![a](a.png)\n:::\n"
         assertTrue(scopesOf(src, "figure").contains("entity.name.type.figure-group.carve"))
         assertTrue(scopesOf(src, "{#f}").contains(attrs))
+    }
+
+    @Test
+    fun theRunFollowsTheAttributeBlockShapes() {
+        for (opener in listOf("``` {#123}", "``` {.-x}", "```js \"a\\\"b\" {.x}", "```js \"T\"  [l]  {.x}")) {
+            assertFenceWithBody(opener)
+            assertTrue(opener, scopesOf(fence(opener), "{", opener.lastIndexOf('{')).contains(attrs))
+        }
+        for (opener in listOf("``` {key=a|b}", "``` {.x\t#a}", "```js \"T\"[l] {.x}", "```js [l] \"T\" {.x}", "```js! {.x}")) {
+            assertFenceWithBody(opener)
+            assertFalse(opener, scopesOf(fence(opener), "{", opener.lastIndexOf('{')).contains(attrs))
+        }
+        assertTrue(scopesOf(fence("```js! {.x}"), "let body").contains("meta.embedded.block.javascript"))
+        assertTrue(scopesOf("::: figure {#123}\n![a](a.png)\n:::\n", "figure").contains("entity.name.type.figure-group.carve"))
+    }
+
+    @Test
+    fun theRunKeepsItsItemScopes() {
+        for (src in listOf(fence("```js {#id .x key=\"abc\"}"), "::: note {#id .x key=\"abc\"}\n")) {
+            assertTrue(src, scopesOf(src, ".x").contains("entity.other.attribute-name.class.carve"))
+            assertTrue(src, scopesOf(src, "key").contains("entity.other.attribute-name.carve"))
+        }
+    }
+
+    @Test
+    fun aBacktickAnywhereInTheInfoIsNoFence() {
+        assertFalse(scopesOf(fence("```js {title=\"`x`\"}"), "let body").contains(code))
     }
 }

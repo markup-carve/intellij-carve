@@ -7,9 +7,10 @@ q\n -> source.carve
 \n -> source.carve
 \n -> source.carve
 ``` -> source.carve markup.raw.block.fenced.code.carve keyword.control.raw.begin.carve
-js} -> source.carve markup.raw.block.fenced.code.carve entity.name.type.language.carve
-\n -> source.carve markup.raw.block.fenced.code.carve
-code\n -> source.carve markup.raw.block.fenced.code.carve
+js -> source.carve markup.raw.block.fenced.code.carve entity.name.type.language.carve
+} -> source.carve markup.raw.block.fenced.code.carve
+\n -> source.carve markup.raw.block.fenced.code.carve meta.embedded.block.javascript
+code\n -> source.carve markup.raw.block.fenced.code.carve meta.embedded.block.javascript
 ``` -> source.carve markup.raw.block.fenced.code.carve keyword.control.raw.end.carve
 \n -> source.carve markup.raw.block.fenced.code.carve
 \n -> source.carve
@@ -24,7 +25,9 @@ code\n -> source.carve markup.raw.block.fenced.code.carve
 ::: -> source.carve markup.other.div.carve keyword.control.div.carve
   -> source.carve markup.other.div.carve
 note -> source.carve markup.other.div.carve entity.name.type.div.carve
-{.x} -> source.carve markup.other.div.carve meta.attributes.carve
+{ -> source.carve markup.other.div.carve meta.attributes.carve
+.x -> source.carve markup.other.div.carve meta.attributes.carve entity.other.attribute-name.class.carve
+} -> source.carve markup.other.div.carve meta.attributes.carve
 \n -> source.carve
 n\n -> source.carve
 ::: -> source.carve markup.other.div.carve keyword.control.div.carve
