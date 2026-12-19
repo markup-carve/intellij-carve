@@ -1,0 +1,16 @@
+``` -> source.carve markup.raw.block.fenced.code.carve keyword.control.raw.begin.carve
+python -> source.carve markup.raw.block.fenced.code.carve entity.name.type.language.carve
+  -> source.carve markup.raw.block.fenced.code.carve
+{ -> source.carve markup.raw.block.fenced.code.carve meta.attributes.carve
+#setup -> source.carve markup.raw.block.fenced.code.carve meta.attributes.carve entity.other.attribute-name.id.carve
+  -> source.carve markup.raw.block.fenced.code.carve meta.attributes.carve
+.wide -> source.carve markup.raw.block.fenced.code.carve meta.attributes.carve entity.other.attribute-name.class.carve
+  -> source.carve markup.raw.block.fenced.code.carve meta.attributes.carve
+data-v -> source.carve markup.raw.block.fenced.code.carve meta.attributes.carve entity.other.attribute-name.carve
+= -> source.carve markup.raw.block.fenced.code.carve meta.attributes.carve
+2 -> source.carve markup.raw.block.fenced.code.carve meta.attributes.carve string.unquoted.attribute.carve
+} -> source.carve markup.raw.block.fenced.code.carve meta.attributes.carve
+\n -> source.carve markup.raw.block.fenced.code.carve meta.embedded.block.python
+print("hi")\n -> source.carve markup.raw.block.fenced.code.carve meta.embedded.block.python
+``` -> source.carve markup.raw.block.fenced.code.carve keyword.control.raw.end.carve
+\n -> source.carve markup.raw.block.fenced.code.carve

@@ -287,12 +287,15 @@ data class GroupedUpstream(val upstreamRule: String, val fixture: String)
 data class CoveredLocally(val localRule: String, val fixture: String)
 
 // Local rules upstream neither has nor highlights anywhere, and the fixture that shows it.
-//
-// EMPTY, and that is a measurement rather than an omission: every local-only rule this
-// grammar has is a grouping delta. `cross-reference` sat here until #135 measured it -
-// vscode-carve highlights `</#id>` inside its `autolink` rule, so the construct is one
-// upstream has, spelled in a rule with another name.
-val pluginOnlyGrammarRules = mapOf<String, String>()
+// `cross-reference` sat here until #135 measured it: vscode-carve highlights `</#id>`
+// inside its `autolink` rule, so that construct is a grouping delta.
+val pluginOnlyGrammarRules =
+    mapOf(
+        // The `{...}` run closing a fence or div opener (C2-B-254, C2-B-255). Upstream's
+        // opener rules refuse such a line; a fence opener then scopes nothing, while a div
+        // opener falls through to inline #attributes by accident. Measured on the fence.
+        "opener-attribute-run" to "opener-attribute-run.crv",
+    )
 
 // Upstream rule name -> this grammar's name for the SAME construct. A pure
 // RENAME: the pair is equated before the name diff and then compared
