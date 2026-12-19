@@ -1,5 +1,8 @@
 ::: -> source.carve markup.other.div.carve keyword.control.div.carve
- {.warning} -> source.carve markup.other.div.carve
+  -> source.carve markup.other.div.carve
+{ -> source.carve markup.other.div.carve meta.attributes.carve
+.warning -> source.carve markup.other.div.carve meta.attributes.carve entity.other.attribute-name.class.carve
+} -> source.carve markup.other.div.carve meta.attributes.carve
 \n -> source.carve
 a\n -> source.carve
 ::: -> source.carve markup.other.div.carve keyword.control.div.carve
