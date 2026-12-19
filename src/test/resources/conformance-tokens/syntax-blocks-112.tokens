@@ -1,4 +1,7 @@
-``` -> source.carve markup.raw.inline.carve keyword.control.raw.carve
-js {.x}\n -> source.carve markup.raw.inline.carve markup.raw.inline.content.carve
-code\n -> source.carve markup.raw.inline.carve markup.raw.inline.content.carve
-``` -> source.carve markup.raw.inline.carve keyword.control.raw.carve
+``` -> source.carve markup.raw.block.fenced.code.carve keyword.control.raw.begin.carve
+js -> source.carve markup.raw.block.fenced.code.carve entity.name.type.language.carve
+  -> source.carve markup.raw.block.fenced.code.carve
+{.x} -> source.carve markup.raw.block.fenced.code.carve meta.attributes.carve
+\n -> source.carve markup.raw.block.fenced.code.carve meta.embedded.block.javascript
+code\n -> source.carve markup.raw.block.fenced.code.carve meta.embedded.block.javascript
+``` -> source.carve markup.raw.block.fenced.code.carve keyword.control.raw.end.carve

@@ -1,0 +1,103 @@
+package org.markupcarve.carve.corpus
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Code fence and div openers take a trailing attribute run (C2-B-254, C2-B-255).
+ *
+ * Measured against carve-js 0.2.3: a backtick opener opens a code block whatever
+ * words follow the language, as long as the info holds no backtick, and the run
+ * is applied only when it ends the opener line. Before this rule a fence with
+ * `{.x}` matched no fence rule, so its backticks became inline code that ran
+ * across the following lines.
+ */
+class CarveOpenerAttributeTest {
+
+    private val code = "markup.raw.block.fenced.code.carve"
+    private val attrs = "meta.attributes.carve"
+
+    private fun scopesOf(src: String, needle: String, from: Int = 0): String {
+        val at = src.indexOf(needle, from)
+        assertTrue("Test input has no ${needle.replace("\n", "\\n")}", at >= 0)
+        val end = at + needle.length
+        val sb = StringBuilder()
+        var offset = 0
+        for (token in CarveTextMateTokenizer.tokenize(src)) {
+            val start = offset
+            offset += token.text.length
+            if (start < end && offset > at) sb.append(token.scope).append(' ')
+        }
+        return sb.toString()
+    }
+
+    private fun fence(opener: String) = "$opener\nlet body = 1\n${opener.takeWhile { it == '`' }}\n\nafter\n"
+
+    private fun assertFenceWithBody(opener: String) {
+        val src = fence(opener)
+        assertTrue("$opener: body is code", scopesOf(src, "let body").contains(code))
+        assertFalse("$opener: text after the closer is not code", scopesOf(src, "after").contains(code))
+        assertFalse("$opener: no inline code", scopesOf(src, "let body").contains("markup.inline.raw"))
+    }
+
+    @Test
+    fun attributeRunEndingTheOpenerOpensTheFenceAndIsScoped() {
+        for (opener in listOf(
+            "```js {.x}", "```js{.x}", "``` {.x}", "```{.x}", "```js \"T\" {.x}",
+            "```js [l] {#a}{.b}", "```js \"T\"{.x}", "````js {.x}", "```js {.x}  ",
+            "```python {#id key=\"v\"}",
+        )) {
+            assertFenceWithBody(opener)
+            val brace = opener.indexOf('{')
+            assertTrue("$opener: attribute run scoped", scopesOf(fence(opener), "{", brace).contains(attrs))
+        }
+    }
+
+    @Test
+    fun aBraceThatDoesNotEndTheOpenerIsFurtherWords() {
+        for (opener in listOf("```js {.x} y", "```js {.x} {.y}", "```js foo {.x}", "```js {.x", "```js foo")) {
+            assertFenceWithBody(opener)
+        }
+        assertFalse(scopesOf(fence("```js {.x} y"), "{.x}").contains(attrs))
+    }
+
+    @Test
+    fun aBacktickInTheInfoIsStillNoFence() {
+        assertFalse(scopesOf(fence("```js `x`"), "let body").contains(code))
+    }
+
+    @Test
+    fun embeddedLanguageSurvivesTheAttributeRun() {
+        assertTrue(scopesOf(fence("```js {.x}"), "let body").contains("meta.embedded.block.javascript"))
+    }
+
+    @Test
+    fun fencesInContainersTakeTheRunToo() {
+        for (src in listOf(
+            "- ```js {.x}\n  let body = 1\n  ```\n",
+            "- item\n\n  ```js {.x}\n  let body = 1\n  ```\n",
+            "> ```js {.x}\n> let body = 1\n> ```\n",
+        )) {
+            assertTrue(src, scopesOf(src, "let body").contains(code))
+            assertTrue(src, scopesOf(src, "{.x}").contains(attrs))
+        }
+    }
+
+    @Test
+    fun divOpenersScopeTheRun() {
+        for (src in listOf("::: note {.x}\n", "::: {.x}\n", "::: note \"T\" {.x}\n", "- ::: note {.x}\n")) {
+            assertTrue(src, scopesOf(src, "{.x}").contains(attrs))
+            assertTrue(src, scopesOf(src, ":::").contains("keyword.control.div.carve"))
+        }
+        assertFalse(scopesOf("::: note {.x} \"T\"\n", "{.x}").contains(attrs))
+        assertFalse(scopesOf(":::{.x}\n", ":::").contains("keyword.control.div.carve"))
+    }
+
+    @Test
+    fun figureWithAnOpenerAttributeIsStillAGroup() {
+        val src = "::: figure {#f}\n![a](a.png)\n:::\n"
+        assertTrue(scopesOf(src, "figure").contains("entity.name.type.figure-group.carve"))
+        assertTrue(scopesOf(src, "{#f}").contains(attrs))
+    }
+}

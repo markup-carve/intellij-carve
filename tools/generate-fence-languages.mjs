@@ -61,10 +61,12 @@ export function languages(table = JSON.parse(readFileSync(tablePath, 'utf8'))) {
   return [...byId.values()].map(([id, words, scopes]) => [id, words, IDE_SCOPES[id] ?? scopes])
 }
 
-// The optional info-string capture, in the two spellings the generic rules use:
+// The optional info-string part, in the two spellings the generic rules use:
 // the marker-line rule escapes the quote inside the character class, the other
-// two do not. Both parse to the same class.
-const LANGUAGE_CAPTURES = ['([^`~\\s\\["]+)?', '([^`~\\s\\[\\"]+)?']
+// two do not. Both parse to the same class. A generated rule makes the part
+// required, or it would claim every fence with no language.
+const LANGUAGE_CLASSES = ['[^`~\\s\\["{]', '[^`~\\s\\[\\"{]']
+const LANGUAGE_PART = (cls) => `(?: ?(${cls}+)(?!${cls}))?`
 const BARE_FENCE = '[ \\t]*`{3,}[ \\t]*$'
 
 // [generated entry, hand-written entry, how the body is embedded]
@@ -93,11 +95,11 @@ const VARIANTS = [
 ]
 
 function narrowLanguage(begin, words) {
-  const capture = LANGUAGE_CAPTURES.find((c) => begin.split(c).length === 2)
-  if (!capture) {
+  const cls = LANGUAGE_CLASSES.find((c) => begin.split(LANGUAGE_PART(c)).length === 2)
+  if (!cls) {
     throw new Error(`generic fence rule no longer has exactly one language capture: ${begin}`)
   }
-  return begin.replace(capture, `((?i:${words.join('|')}))`)
+  return begin.replace(LANGUAGE_PART(cls), `(?: ?((?i:${words.join('|')}))(?!${cls}))`)
 }
 
 function languageRule(generic, [id, words, scopes], whileGuard) {
