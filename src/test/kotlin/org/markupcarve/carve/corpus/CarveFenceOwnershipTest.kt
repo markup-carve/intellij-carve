@@ -48,6 +48,53 @@ class CarveFenceOwnershipTest {
     }
 
     @Test
+    fun attributesDoNotExtendTheOwnerAndTheChainSurvivesItsFirstLine() {
+        for (prefix in listOf("- - ", "- - item\n\n    ", "- - item\nlazy\n    ", "- outer\n  - item\n\n    ")) {
+            for (sibling in listOf("-{#a} sibling\n", "- sibling {#ok}", "- sibling {#ok}\n")) {
+                val text = "$prefix```js {.x}\n   code\n  $sibling"
+                scope(text, ".x", "meta.attributes.carve")
+                scope(text, "code", raw)
+                scope(text, "sibling", raw, false)
+            }
+        }
+    }
+
+    @Test
+    fun successiveDedentsAndTabStops() {
+        val chain = "- - - ```js\n     x\n    ```\n  - sibling\n"
+        scope(chain, "```", "keyword.control.raw.begin.carve")
+        scope(chain, "sibling", raw, false)
+        val mixed = "- outer\n  - ```js\n\t```\n    *bold*\n"
+        scope(mixed, "```", closer)
+        scope(mixed, "bold", raw, false)
+    }
+
+    @Test
+    fun gapsBetweenQuotesDoNotChangeDepth() {
+        val source = "> > ```js\n>   > *code*\n> > > ```\n> > x\n>   > ```\n> after\n"
+        scope(source, "*code*", raw)
+        scope(source, "x", raw)
+        scope(source, "```", closer)
+        scope(source, "after", raw, false)
+    }
+
+    @Test
+    fun scannerUsesQuoteRelativeMarkerColumns() {
+        val text = "- > - ````js\n  >   ```\n  >   ````\n# after\n"
+        val spans = CarveMarkerScanner.scan(text)
+        val runs = spans.filter { it.key == CarveColors.FENCE_MARKER }
+        assertEquals(listOf(4, 4), runs.map { it.range.length })
+        assertEquals(CarveColors.HEADING_MARKER, spans.last().key)
+    }
+
+    @Test
+    fun scannerRejectsFalseMarkerLineOpeners() {
+        for (text in listOf("- ~~~js\n  - child\n", "> text\n> - ```js\n>   x\n", "-\t```js\n")) {
+            assertTrue(text, CarveMarkerScanner.scan(text).none { it.key == CarveColors.FENCE_MARKER })
+        }
+    }
+
+    @Test
     fun nestedQuoteCloserAndEscapedDelimiter() {
         for (depth in 1..4) {
             val quote = "> ".repeat(depth)

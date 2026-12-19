@@ -176,23 +176,48 @@ function splice(text, entries) {
   return text
 }
 
-// A chain opens two containers per bullet (list and item). Cover carve-js's
-// MAX_DEPTH of 200. Capture one space twice to account for each outer bullet
-// and its separator without copying the bullet itself into the line guard.
-// A repeated group would retain only the last gap. Nest optional steps so a
-// failed step stops the chain, and keep this out of the per-language copies.
-function chainBoundary(text) {
-  const step = '[-*]( )( *+)(?=[-*] )'
-  let chain = ''
-  let indent = '\\1'
-  for (let i = 0; i < 99; i++) {
-    chain = `(?:${step}${chain})?+`
-    indent += `\\${2*i+2}\\${2*i+2}\\${2*i+3}`
+// Each bullet opens a list and an item. Emit one transparent region per
+// possible parent up to carve-js MAX_DEPTH (200). Repeating one capture
+// would keep only the last gap, losing intermediate owners on a dedent.
+// The first separator space stands in for its bullet in the line guard.
+function chainBoundary(text, grammar) {
+  const rules = grammar.repository.lists.patterns
+  const wrapper = rules.find((rule) => rule.patterns?.[0]?.comment === 'Generated chain boundary')
+  const template = wrapper.patterns[0]
+  const body = template.patterns.filter((rule) => rule.comment !== 'Nested item')
+  const item = rules.find((rule) => rule.beginCaptures?.[6])
+  const lazy = item.end.split(String.raw`(?!\1(?:\2[ \t]| {0,3}\t))(?!`)[1].slice(0, -1)
+  let child
+  for (let depth = 99; depth > 0; depth--) {
+    const prefix = '[-*]( )( *+)'.repeat(depth)
+    let indent = '\\1'
+    for (let i = 0; i < depth; i++) {
+      indent += `\\${2 * i + 2}\\${2 * i + 2}\\${2 * i + 3}`
+    }
+    child = {
+      comment: depth === 1 ? template.comment : 'Nested item',
+      begin: `^(?=([ \\t]*)${prefix}[-*] ++\\S)`,
+      while: `\\G(?!^)|^(?=[ \\t]*$|${indent}[ \\t]|${lazy})`,
+      patterns: child ? [child, ...body] : body,
+    }
   }
-  const begin = `^(?=([ \\t]*)[-*] ++[-*] )(?=[ \\t]*${chain}[-*] ++(?:\\[[ xX_>/!?-]\\] ++)?[ \\t]*` +
-    '`{3,}[^`\\n]*$)'
-  const guard = `(?=\\{)|^(?=[ \\t]*$|${indent}[ \\t])`
-  return text.replace(/("comment": "Generated chain boundary",\s*"begin": ).*?,\n(\s*"while": ).*?,\n/,
+  const pos = text.indexOf('"comment": "Generated chain boundary"')
+  const start = pos < 0 ? text.indexOf('{"comment":"Generated chain boundary"') : text.lastIndexOf('{', pos)
+  if (start < 0) throw new Error('missing chain boundary')
+  return text.slice(0, start) + JSON.stringify(child) + text.slice(skipValue(text, start))
+}
+
+// The quote marker count is fixed, but each gap on the next line is free.
+// A zero-width match sets the IntelliJ anchor at the start of a potential
+// closer. An extra quote consumes the prefix and leaves the line as code.
+function quoteBoundary(text) {
+  const marker = '(?:[ \\t]*+(> ))?+'
+  const begin = `\\G(?=(?:[ \\t]*+> )*+[ \\t]*+` + '`{3,}[^`\\n]*$)' + `(?=${marker.repeat(199)})`
+  let prefix = '^[ \\t]*+'
+  for (let i = 1; i <= 199; i++) prefix += `\\${i}[ \\t]*+`
+  prefix += '>(?= |$)'
+  const guard = `\\G(?!^)|(?=${prefix}(?![ \\t]++> ))|${prefix}`
+  return text.replace(/("comment": "Generated quote boundary",\s*"begin": ).*?,\n(\s*"while": ).*?,\n/,
     (_, a, b) => `${a}${JSON.stringify(begin)},\n${b}${JSON.stringify(guard)},\n`)
 }
 
@@ -204,7 +229,7 @@ if (isMain()) {
   const check = process.argv.includes('--check')
   const text = readFileSync(grammarPath, 'utf8')
   const grammar = JSON.parse(text)
-  const next = chainBoundary(splice(text, generate(grammar)))
+  const next = quoteBoundary(chainBoundary(splice(text, generate(grammar)), grammar))
   JSON.parse(next)
   if (check) {
     if (next !== text) {
