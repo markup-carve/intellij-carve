@@ -72,22 +72,9 @@ const BARE_FENCE = '[ \\t]*`{3,}[ \\t]*$'
 
 // [generated entry, hand-written entry, how the body is embedded]
 //
-// A `while` GUARD CANNOT SEE THE BEGIN RULE'S CAPTURES in the IDE's engine.
-// Measured on a probe grammar: `^(?=\\1[ \\t])` in a `while` never matches, and the
-// same backref in a trailing lookahead matches EMPTY, so the guard is either always
-// true or always false - neither of which is the container boundary. The `end`
-// patterns do resolve `\\1`, which is where both container rules already carry it.
-//
-// So only the column-0 family gets a `while` region: its boundary is a bare fence
-// line, which needs no capture. Inside a container the body is included directly and
-// the generic rule's own `end` closes the block - the same boundary it has today,
-// including `- outer` / `  - ```js` / `    code` / `  - sibling`, where a `while`
-// region swallowed the sibling item (CarveMarkerLineMultilineOpenerTest).
-//
-// The cost of the direct include is what `while` was there to prevent: an
-// unterminated string or block comment in the embedded language can run past the
-// fence's closer inside a list item. It cannot escape the item, because the generic
-// rule's second `end` alternative is the container boundary.
+// Keep the language include directly inside each container fence. Ownership
+// guards belong on the enclosing list, where the marker column is available.
+// The column-zero family separately guards against runaway embedded scopes.
 const VARIANTS = [
   ['fenced-code-languages', 'code-blocks', `(^|\\G)(?!${BARE_FENCE})`],
   ['fenced-code-languages-on-a-marker-line', 'code-fence-on-marker-line', null],
@@ -189,6 +176,74 @@ function splice(text, entries) {
   return text
 }
 
+// Each bullet opens a list and an item. Emit one transparent region per
+// possible parent up to carve-js MAX_DEPTH (200). Repeating one capture
+// would keep only the last gap, losing intermediate owners on a dedent.
+// The first separator space stands in for its bullet in the line guard.
+function chainBoundary(text, grammar) {
+  const rules = grammar.repository.lists.patterns
+  const wrapper = rules.find((rule) => rule.patterns?.[0]?.comment === 'Generated chain boundary')
+  const template = wrapper.patterns[0]
+  const item = rules.find((rule) => rule.beginCaptures?.[6])
+  const [fence, markers] = template.patterns.filter((rule) => rule.comment !== 'Nested item')
+  const body = [fence, markers, ...item.patterns.slice(1)]
+  const lazy = item.end.split(String.raw`(?!\1(?:\2[ \t]| {0,3}\t))(?!`)[1].slice(0, -1)
+  let child
+  for (let depth = 99; depth > 0; depth--) {
+    const prefix = '[-*]( )( *+)'.repeat(depth)
+    let indent = '\\1'
+    for (let i = 0; i < depth; i++) {
+      indent += `\\${2 * i + 2}\\${2 * i + 2}\\${2 * i + 3}`
+    }
+    child = {
+      comment: depth === 1 ? template.comment : 'Nested item',
+      begin: `^(?=([ \\t]*)${prefix}[-*] ++\\S)`,
+      while: `\\G(?!^)|^(?=[ \\t]*$|${indent}[ \\t]|${lazy})`,
+      patterns: child ? [child, ...body] : body,
+    }
+  }
+  const pos = text.indexOf('"comment": "Generated chain boundary"')
+  const start = pos < 0 ? text.indexOf('{"comment":"Generated chain boundary"') : text.lastIndexOf('{', pos)
+  if (start < 0) throw new Error('missing chain boundary')
+  const output = JSON.stringify(child)
+    .replaceAll('{"comment":"Nested item"', '\n              {"comment":"Nested item"')
+    .replaceAll(']},{"begin":"^(?=[ ', ']},\n              {"begin":"^(?=[ ')
+  return text.slice(0, start) + output + text.slice(skipValue(text, start))
+}
+
+// The quote marker count is fixed, but each gap on the next line is free.
+// A zero-width match sets the IntelliJ anchor at the start of a potential
+// closer. An extra quote consumes the prefix and leaves the line as code.
+function quoteBoundary(text, grammar) {
+  const marker = '(?:[ \\t]*+(> ))?+'
+  const rules = grammar.repository['block-quotes'].patterns
+  const openers = rules.filter((rule) => rule.comment !== 'Generated quote boundary')
+  // IntelliJ expands every backreference on every body line. Try short
+  // prefixes first so ordinary quotes pay only for a handful of captures.
+  const guards = [3, 15, 63, 199].flatMap((extra) => openers.map((opener) => {
+    const base = opener.begin.split('(>)')[0] + '(>) '
+    const start = Object.hasOwn(opener, 'contentName') ? 8 : 2
+    const begin = base + `(?=${marker.repeat(extra)}` + '[ \\t]*+`{3,}[^`\\n]*$)'
+    let prefix = '^[ \\t]*+'
+    for (let i = start; i < start + extra; i++) prefix += `\\${i}[ \\t]*+`
+    prefix += '>(?= |$)'
+    const guard = `\\G(?!^)|(?=${prefix}(?![ \\t]++> ))|${prefix}`
+    const beginCaptures = { ...opener.beginCaptures }
+    if (opener.name) beginCaptures[0] = { name: opener.name }
+    return {
+      comment: 'Generated quote boundary', begin, beginCaptures, while: guard, end: '$',
+      patterns: [
+        { include: '#fenced-code-languages-on-a-quote-marker-line' },
+        { include: '#code-fence-on-quote-marker-line' },
+      ],
+    }
+  }))
+  grammar.repository['block-quotes'].patterns = [...guards, ...openers]
+  const [start, end] = valueSpan(text, 'block-quotes')
+  const result = JSON.stringify(grammar.repository['block-quotes'], null, 2).replaceAll('\n', '\n    ')
+  return text.slice(0, start) + result + text.slice(end)
+}
+
 function isMain() {
   return process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 }
@@ -197,7 +252,7 @@ if (isMain()) {
   const check = process.argv.includes('--check')
   const text = readFileSync(grammarPath, 'utf8')
   const grammar = JSON.parse(text)
-  const next = splice(text, generate(grammar))
+  const next = quoteBoundary(chainBoundary(splice(text, generate(grammar)), grammar), grammar)
   JSON.parse(next)
   if (check) {
     if (next !== text) {

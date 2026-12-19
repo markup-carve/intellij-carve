@@ -12,7 +12,7 @@ for (const name of Object.keys(repository)) {
 }
 const roots = ['raw-inline', 'inline-literal', 'inline-code', 'links', 'images',
   'footnotes', 'citations', 'critic-markup', 'emphasis', 'heading-span-attributes', 'inline-comment',
-  'math', 'cross-reference', 'autolink', 'extension-inline', 'include-directive',
+  'math', 'cross-reference', 'autolink', 'extension-inline', 'snippet-use', 'include-directive',
   'mentions-tags', 'smart-typography', 'hard-break', 'trailing-comment'];
 const includes = node => {
   const result = new Set();

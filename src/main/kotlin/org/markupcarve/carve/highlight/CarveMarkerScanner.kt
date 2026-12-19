@@ -120,6 +120,12 @@ object CarveMarkerScanner {
         """^[ \t]*(?:(?:[-*][ \t]+(?:\[[ xX_/>!?-]\][ \t]+)?|$ORDERED_MARK[ \t]+|> |:[ \t]+|\[\^[^\]\n]+\]:[ \t]+))+(\+)[ \t]*$""",
     )
     private val OPENER_STEP = Regex("""(?:([-*])[ \t]+(?:\[[ xX_/>!?-]\][ \t]+)?|($ORDERED_MARK)[ \t]+|(>)(?: |$)|(:|\[\^[^\]\n]+\]:)[ \t]+)""")
+    // Keep the legacy plus recognizer separate. A fence owner also accepts a bare dot
+    // and validated glued attributes. C2-B-033 requires a literal space before padding.
+    private val OWNER_STEP = Regex(
+        """(?:([-*])(?:$ATTR_BLOCK)? [ \t]*(?:\[([ xX_/>!?-])\] [ \t]*)?|""" +
+            """($ORDERED_MARK|\.)(?:$ATTR_BLOCK)? [ \t]*|(>)(?: |$)|(:|\[\^[^\]\n]+\]:)[ \t]+)""",
+    )
     private val CONTINUATION_ROW = Regex("""^\s*\+.*(?<!\\)\|""")
     private val PIPE = Regex("""(?<!\\)\|""")
     // A table row opens AND closes with a pipe; trailing attributes may follow the closer.
@@ -127,7 +133,7 @@ object CarveMarkerScanner {
     private val TABLE_ROW = Regex("""^\s*\|.*(?<!\\)\|[ \t]*(?:\{[^{}\n]*\})?[ \t]*$""")
 
     // A `>` marker per level, each followed by a space or the line end (`> > x`).
-    private val QUOTE_PREFIX = Regex("""^[ \t]*>(?: |$)(?:>(?: |$))*""")
+    private val QUOTE_PREFIX = Regex("""^[ \t]*>(?: |$)(?:[ \t]*+>(?: |$))*+""")
     private val COMMENT_FENCE = Regex("""^[ \t]*(%{3,})""")
     private val COMMENT_LINE = Regex("""^[ \t]*%%""")
     // Front matter: a bare or typed `---` opener on the first line, closed by a bare `---`.
@@ -141,10 +147,7 @@ object CarveMarkerScanner {
     fun scan(text: String): List<Span> {
         val spans = ArrayList<Span>()
         val lines = splitKeepingOffsets(text)
-        var inFence = false
-        var fenceChar: Char? = null
-        var fenceLen = 0
-        var fenceDepth = 0
+        var fence: Fence? = null
         // Index of the line that closes the open `%%%` block; -1 when none.
         var skipUntil = -1
         // Block context, so a marker that cannot interrupt a paragraph stays prose:
@@ -159,7 +162,6 @@ object CarveMarkerScanner {
         val quoted = ArrayList<Box>()
         var prevDepth = 0
         var prevQuoteCols: Set<Int> = emptySet()
-        var fenceCol = 0
 
         var startIndex = 0
         if (lines.isNotEmpty() && FRONT_MATTER_OPEN.matches(lines[0].first)) {
@@ -175,35 +177,26 @@ object CarveMarkerScanner {
             val prefix = QUOTE_PREFIX.find(line)
             val depth = prefix?.value?.count { it == '>' } ?: 0
 
-            if (inFence && depth == fenceDepth) {
-                val inner = if (fenceDepth > 0) line.substring(quotePrefixEnd(line, fenceDepth)) else line
-                val plus = LONE_PLUS.find(inner)
-                if (plus != null && column(inner, plus.groups[1]!!.range.first) < fenceCol) {
-                    // Left of the fence's column the fence's container has ended (CARVE-P9-031).
-                    inFence = false; fenceChar = null; fenceLen = 0; fenceDepth = 0
-                }
-            }
-            if (inFence) {
-                if (depth < fenceDepth) {
-                    // The quote holding the fence ended, and the fence with it.
-                    inFence = false; fenceChar = null; fenceLen = 0; fenceDepth = 0
-                } else {
-                    val body = if (fenceDepth > 0) line.substring(quotePrefixEnd(line, fenceDepth)) else line
-                    val bodyStart = line.length - body.length
-                    if (fenceDepth > 0) QUOTE.find(line)?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.QUOTE_MARKER) }
-                    val close = FENCE.find(body)
-                    if (close != null && FENCE_CLOSE.matches(body)) {
-                        val marker = close.groupValues[2]
-                        if (marker[0] == fenceChar && marker.length >= fenceLen) {
-                            // A bare same-char run at least as long as the opener closes the block; a
-                            // shorter run, or one with trailing content, is code - not a closer.
-                            spans += Span(range(lineStart + bodyStart, close.groups[2]!!.range), CarveColors.FENCE_MARKER)
-                            inFence = false; fenceChar = null; fenceLen = 0; fenceDepth = 0
-                            paragraphOpen = false; inList = false; lastWasTable = false
-                        }
+            val active = fence
+            if (active != null) {
+                val offset = active.bodyOffset(line, depth)
+                if (offset != null) {
+                    if (active.depth > 0) QUOTE.find(line)?.let {
+                        spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.QUOTE_MARKER)
+                    }
+                    val close = FENCE_CLOSE.matchEntire(line.substring(offset))?.groups?.get(1)
+                    if (close != null && close.value.startsWith(active.run)) {
+                        spans += Span(range(lineStart + offset, close.range), CarveColors.FENCE_MARKER)
+                        fence = null
                     }
                     continue
                 }
+                // The first unowned line is read again in the surviving parent.
+                fence = null
+                // A continuation checks the previous owner before ordinary line pruning.
+                if (!LONE_PLUS.matches(line)) prune(outer, line)
+                if (depth != prevDepth) quoted.clear()
+                inList = outer.lastOrNull()?.list == true
             }
 
             val body = if (prefix != null) line.substring(prefix.range.last + 1) else line
@@ -219,18 +212,23 @@ object CarveMarkerScanner {
                 if (close != null) skipUntil = close
             }
 
-            val fence = FENCE.find(body)
-            if (fence != null && FENCE_OPEN_INFO.matches(body)) {
-                QUOTE.find(line)?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.QUOTE_MARKER) }
-                val marker = fence.groupValues[2]
-                spans += Span(range(lineStart + bodyStart, fence.groups[2]!!.range), CarveColors.FENCE_MARKER)
-                inFence = true; fenceChar = marker[0]; fenceLen = marker.length; fenceDepth = depth
-                fenceCol = column(body, fence.groups[2]!!.range.first)
-                // A fence left of an open item's content column ends that item.
-                val owners = if (depth == 0) outer else quoted
-                while (owners.isNotEmpty() && owners.last().content > fenceCol) owners.removeAt(owners.size - 1)
-                prevDepth = depth; prevQuoteCols = emptySet()
-                continue
+            if (body.contains("```") || body.contains("~~~")) {
+                val opens = !paragraphOpen || depth > prevDepth ||
+                    (if (depth == 0) inList else depth == prevDepth && quoted.lastOrNull()?.list == true)
+                val opened = openFence(body, depth, opens)
+                if (opened != null) {
+                    if (depth != prevDepth) quoted.clear()
+                    if (depth > 0) prune(outer, line)
+                    fence = opened.withOwners(body, depth, outer, quoted)
+                    QUOTE.find(line)?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.QUOTE_MARKER) }
+                    opened.markers.forEach { spans += Span(it.range.shiftRight(lineStart + bodyStart), it.key) }
+                    paragraphOpen = false
+                    lastWasTable = false
+                    inList = outer.lastOrNull()?.list == true
+                    prevDepth = opened.depth
+                    prevQuoteCols = emptySet()
+                    continue
+                }
             }
 
             // A `%%` line is erased before layout, so the paragraph or table above continues past
@@ -277,7 +275,7 @@ object CarveMarkerScanner {
                 track(outer, line, paragraphOpen && !interrupts, !paragraphOpen || inList, quoteCols)
             } else {
                 val quoteAt = column(line, line.indexOf('>'))
-                while (outer.isNotEmpty() && outer.last().content > quoteAt) outer.removeAt(outer.size - 1)
+                while (outer.isNotEmpty() && outer.last().marker >= quoteAt) outer.removeAt(outer.size - 1)
                 if (depth != prevDepth) quoted.clear()
                 track(quoted, body, paragraphOpen && depth == prevDepth, true, HashSet())
             }
@@ -353,26 +351,106 @@ object CarveMarkerScanner {
         return spans
     }
 
+    private data class Fence(
+        val run: String,
+        val depth: Int,
+        val markers: List<Span>,
+        val owners: List<Int?> = emptyList(),
+    ) {
+        // Every quote starts a fresh coordinate system. Keep the enclosing stack
+        // intact while tracking markers in the new quote body.
+        fun withOwners(body: String, initial: Int, outer: ArrayList<Box>, quoted: ArrayList<Box>): Fence {
+            val boundaries = MutableList<Int?>(depth + 1) { null }
+            boundaries[0] = outer.lastOrNull()?.marker
+            var start = 0
+            var level = initial
+            for (marker in markers) {
+                val quote = marker.key == CarveColors.QUOTE_MARKER
+                if (!quote && marker.key != CarveColors.FENCE_MARKER) continue
+                val owners = if (level == 0) outer else quoted
+                val segment = body.substring(start, marker.range.endOffset)
+                track(owners, segment, false, true, HashSet())
+                boundaries[level] = owners.lastOrNull()?.marker
+                if (quote) {
+                    quoted.clear()
+                    level++
+                    start = marker.range.endOffset + 1
+                }
+            }
+            return copy(owners = boundaries)
+        }
+
+        fun bodyOffset(line: String, actualDepth: Int): Int? {
+            if (actualDepth < depth) return null
+            var start = 0
+            for (level in owners.indices) {
+                val owner = owners[level]
+                if (owner != null && !pastMarker(line, start, owner)) return null
+                if (level < depth) start = afterQuote(line, start)
+            }
+            return start
+        }
+    }
+
+    private fun pastMarker(line: String, start: Int, marker: Int): Boolean {
+        var at = start
+        while (at < line.length && (line[at] == ' ' || line[at] == '\t')) at++
+        return at == line.length || column(line, at, start) > marker
+    }
+
+    private fun prune(stack: ArrayList<Box>, line: String) {
+        val at = line.indexOfFirst { it != ' ' && it != '\t' }
+        if (at < 0) return
+        val indent = column(line, at)
+        while (stack.isNotEmpty() && stack.last().marker >= indent) stack.removeAt(stack.lastIndex)
+    }
+
+    private fun openFence(body: String, depth: Int, opens: Boolean): Fence? {
+        var at = body.indexOfFirst { !it.isWhitespace() }
+        var levels = depth
+        val markers = ArrayList<Span>()
+        while (opens && at in body.indices) {
+            val step = OWNER_STEP.matchAt(body, at) ?: break
+            val quote = step.groups[4]
+            if (quote != null) {
+                levels++
+                markers += Span(range(0, quote.range), CarveColors.QUOTE_MARKER)
+            } else {
+                val marker = step.groups[1] ?: step.groups[3] ?: break
+                markers += Span(range(0, marker.range), CarveColors.LIST_MARKER)
+                step.groups[2]?.let { markers += Span(range(0, it.range), taskColor(it.value[0])) }
+            }
+            at = step.range.last + 1
+        }
+        val tail = body.substring(at)
+        val run = FENCE.find(tail)?.groups?.get(2) ?: return null
+        if (markers.isNotEmpty() && run.value[0] != '`') return null
+        if (!FENCE_OPEN_INFO.matches(tail)) return null
+        markers += Span(range(at, run.range), CarveColors.FENCE_MARKER)
+        return Fence(run.value, levels, markers)
+    }
+
     /** Offset just past the first [levels] `>` markers of a quoted line. */
     private fun quotePrefixEnd(line: String, levels: Int): Int {
         var i = 0
-        var seen = 0
-        while (i < line.length && (line[i] == ' ' || line[i] == '\t')) i++
-        while (seen < levels && i < line.length && line[i] == '>') {
-            seen++
-            i++
-            if (i < line.length && line[i] == ' ') i++
-        }
+        repeat(levels) { i = afterQuote(line, i) }
         return i
+    }
+
+    private fun afterQuote(line: String, start: Int): Int {
+        var i = start
+        while (i < line.length && (line[i] == ' ' || line[i] == '\t')) i++
+        if (line.getOrNull(i) != '>') return start
+        return i + if (line.getOrNull(i + 1) == ' ') 2 else 1
     }
 
     /** An open container: the column of its marker and the column its content starts at. */
     private data class Box(val marker: Int, val content: Int, val list: Boolean = true)
 
     /** Column of [index] in [text], tabs expanded to the next multiple of four (PART 7). */
-    private fun column(text: String, index: Int): Int {
-        var col = 0
-        for (i in 0 until index) col = if (text[i] == '\t') (col / 4 + 1) * 4 else col + 1
+    private fun column(text: String, index: Int, from: Int = 0, initial: Int = 0): Int {
+        var col = initial
+        for (i in from until index) col = if (text[i] == '\t') (col / 4 + 1) * 4 else col + 1
         return col
     }
 
@@ -405,23 +483,27 @@ object CarveMarkerScanner {
         if (i >= text.length) return
         val indent = column(text, i)
         var first = true
+        var at = indent
         while (opens && i < text.length) {
-            val m = OPENER_STEP.matchAt(text, i) ?: break
-            val at = column(text, i)
-            if (m.groups[3] != null) {
+            val m = OWNER_STEP.matchAt(text, i) ?: break
+            val next = m.range.last + 1
+            val content = column(text, next, i, at)
+            if (m.groups[4] != null) {
+                if (first) prune(stack, text)
                 quotes += at
             } else {
                 if (first) while (stack.isNotEmpty() && stack.last().marker >= at) stack.removeAt(stack.size - 1)
-                stack += Box(at, column(text, m.range.last + 1), m.groups[4] == null)
+                stack += Box(at, content, m.groups[5] == null)
             }
             first = false
-            i = m.range.last + 1
+            i = next
             while (i < text.length && (text[i] == ' ' || text[i] == '\t')) i++
+            at = column(text, i, next, content)
         }
         if (first) {
             val top = stack.lastOrNull() ?: return
             if (lazy && indent < top.content) return
-            while (stack.isNotEmpty() && stack.last().content > indent) stack.removeAt(stack.size - 1)
+            while (stack.isNotEmpty() && stack.last().marker >= indent) stack.removeAt(stack.size - 1)
         }
     }
 
