@@ -194,6 +194,7 @@ object CarveMarkerScanner {
                 } else if (fenceOwner >= 0 && firstText >= 0 && column(inner, firstText) <= fenceOwner) {
                     // A line not indented past the owning item's marker ends the item and the fence (C2-B-025).
                     inFence = false; fenceChar = null; fenceLen = 0; fenceDepth = 0
+                    paragraphOpen = false; inList = false; lastWasTable = false
                 } else {
                     val body = if (fenceDepth > 0) line.substring(quotePrefixEnd(line, fenceDepth)) else line
                     val bodyStart = line.length - body.length
@@ -239,7 +240,7 @@ object CarveMarkerScanner {
                 val owners = if (depth == 0) outer else quoted
                 // An opener past an item's marker belongs to it, even left of its content (C2-B-025).
                 fenceOwner = owners.lastOrNull { it.marker < fenceCol }?.marker ?: -1
-                while (owners.isNotEmpty() && owners.last().content > fenceCol) owners.removeAt(owners.size - 1)
+                while (owners.isNotEmpty() && owners.last().marker >= fenceCol) owners.removeAt(owners.size - 1)
                 prevDepth = depth; prevQuoteCols = emptySet()
                 continue
             }

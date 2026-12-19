@@ -213,6 +213,16 @@ class CarveMarkerScannerTest {
             listOf("-" to CarveColors.LIST_MARKER, "```" to CarveColors.FENCE_MARKER, "#" to CarveColors.HEADING_MARKER),
             covered("- [ ] task\n\n  ```js {.x}\n  x\n\n# after\n").filter { it.second != CarveColors.TASK_OPEN },
         )
+        // The owner stays open for a second fence in the same item.
+        assertEquals(
+            listOf("-" to CarveColors.LIST_MARKER, "```" to CarveColors.FENCE_MARKER, "```" to CarveColors.FENCE_MARKER, "```" to CarveColors.FENCE_MARKER, "#" to CarveColors.HEADING_MARKER),
+            covered("- [ ] task\n\n  ```js\n  a\n  ```\n\n  ```js {.x}\n  b\n\n# after\n").filter { it.second != CarveColors.TASK_OPEN },
+        )
+        // Lines after a fence that ended with its item are one paragraph, as in the engine.
+        assertEquals(
+            listOf("-" to CarveColors.LIST_MARKER, "```" to CarveColors.FENCE_MARKER),
+            covered("- item\n  ```js {.x}\n  x\noutside\n- text\n"),
+        )
         // A list in an earlier quote does not own a fence in the next one.
         assertTrue(covered("> - a\n\n>   ```js\n> | a |\n> ```\n").none { it.second == CarveColors.TABLE_PIPE })
     }
