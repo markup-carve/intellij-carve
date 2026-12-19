@@ -172,9 +172,18 @@ class CarveOpenerAttributeTest {
 
     @Test
     fun sigilDivsTakeNoParts() {
-        for (src in listOf("::: >a {.x}\n", "::: > \"T\" {.x}\n", "::: >{.x}\n")) {
+        for (src in listOf("::: >a {.x}\n", "::: > \"T\" {.x}\n", "::: > {.x}\n", "::: | [l] {.x}\n", "::: \\ {.x}\n")) {
             assertFalse(src, scopesOf(src, "{.x}").contains(attrs))
+            assertFalse(src, scopesOf(src, "{.x}").contains("string.quoted.double.carve"))
             assertTrue(src, scopesOf(src, ":::").contains("keyword.control.div.carve"))
+            assertTrue(src, scopesOf(src, src.substring(4, 5)).contains("entity.name.type.div.carve"))
         }
+    }
+
+    @Test
+    fun aQuotedFenceClosesOnAnIndentedCloser() {
+        val src = "> ```js {.x}\n> x\n>   ```\n> after\n"
+        assertTrue(scopesOf(src, "x\n").contains(code))
+        assertFalse(scopesOf(src, "after").contains(code))
     }
 }

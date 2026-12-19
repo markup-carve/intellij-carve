@@ -160,6 +160,8 @@ object CarveMarkerScanner {
         var prevDepth = 0
         var prevQuoteCols: Set<Int> = emptySet()
         var fenceCol = 0
+        // Content column of the list item that owns the open fence; -1 when none.
+        var fenceOwner = -1
 
         var startIndex = 0
         if (lines.isNotEmpty() && FRONT_MATTER_OPEN.matches(lines[0].first)) {
@@ -184,8 +186,13 @@ object CarveMarkerScanner {
                 }
             }
             if (inFence) {
+                val inner = if (fenceDepth > 0 && depth >= fenceDepth) line.substring(quotePrefixEnd(line, fenceDepth)) else line
+                val firstText = inner.indexOfFirst { !it.isWhitespace() }
                 if (depth < fenceDepth) {
                     // The quote holding the fence ended, and the fence with it.
+                    inFence = false; fenceChar = null; fenceLen = 0; fenceDepth = 0
+                } else if (fenceOwner >= 0 && firstText >= 0 && column(inner, firstText) < fenceOwner) {
+                    // A line left of the owning item's content ends the item, and the fence with it.
                     inFence = false; fenceChar = null; fenceLen = 0; fenceDepth = 0
                 } else {
                     val body = if (fenceDepth > 0) line.substring(quotePrefixEnd(line, fenceDepth)) else line
@@ -229,6 +236,7 @@ object CarveMarkerScanner {
                 // A fence left of an open item's content column ends that item.
                 val owners = if (depth == 0) outer else quoted
                 while (owners.isNotEmpty() && owners.last().content > fenceCol) owners.removeAt(owners.size - 1)
+                fenceOwner = owners.lastOrNull()?.content ?: -1
                 prevDepth = depth; prevQuoteCols = emptySet()
                 continue
             }

@@ -193,6 +193,19 @@ class CarveMarkerScannerTest {
     }
 
     @Test
+    fun aFenceInAListItemEndsWithTheItem() {
+        for (opener in listOf("```js", "```js {.x}")) {
+            val text = "- item\n\n  $opener\n  x\n\n# after\n"
+            assertEquals(opener, listOf("-" to CarveColors.LIST_MARKER, "```" to CarveColors.FENCE_MARKER, "#" to CarveColors.HEADING_MARKER), covered(text))
+        }
+        // A blank line and a line at the item's content column stay inside the fence.
+        assertEquals(
+            listOf("-" to CarveColors.LIST_MARKER, "```" to CarveColors.FENCE_MARKER, "```" to CarveColors.FENCE_MARKER),
+            covered("- item\n\n  ```js\n\n  # code\n  ```\n"),
+        )
+    }
+
+    @Test
     fun pipeInsideInlineCodeIsNotATableSeparator() {
         // The three outer pipes are separators; the one inside `a|b` is code content.
         assertEquals(
