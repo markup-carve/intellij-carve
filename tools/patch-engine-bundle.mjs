@@ -1,11 +1,11 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 
-// Compatibility fixes for the published 0.2.2 engine. esbuild renames local
+// Compatibility fixes for the published 0.2.3 engine (markup-carve/carve-js#6663, markup-carve/carve#8344). esbuild renames local
 // variables differently in the preview, server and worker.
 const path = process.argv[2]
 let source = readFileSync(path, 'utf8')
 function replaceOnce(pattern, replacement) {
-  if (source.match(pattern)?.length !== 1) throw new Error('Review Carve 0.2.2 bundle patch: ' + pattern)
+  if (source.match(pattern)?.length !== 1) throw new Error('Review Carve 0.2.3 bundle patch: ' + pattern)
   source = source.replace(pattern, replacement)
 }
 

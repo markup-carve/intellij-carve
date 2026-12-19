@@ -1,0 +1,43 @@
+{ -> source.carve meta.attributes.carve
+#a -> source.carve meta.attributes.carve entity.other.attribute-name.id.carve
+  -> source.carve meta.attributes.carve
+.intro -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
+  -> source.carve meta.attributes.carve
+data-v -> source.carve meta.attributes.carve entity.other.attribute-name.carve
+= -> source.carve meta.attributes.carve
+1 -> source.carve meta.attributes.carve string.unquoted.attribute.carve
+} -> source.carve meta.attributes.carve
+\n -> source.carve
+::: -> source.carve markup.other.div.carve keyword.control.div.carve
+  -> source.carve markup.other.div.carve
+warning -> source.carve markup.other.div.carve entity.name.type.div.carve
+  -> source.carve markup.other.div.carve
+"Read first" -> source.carve markup.other.div.carve string.quoted.double.carve
+  -> source.carve markup.other.div.carve
+[upgrade] -> source.carve markup.other.div.carve entity.name.label.carve
+  -> source.carve markup.other.div.carve
+{ -> source.carve markup.other.div.carve meta.attributes.carve
+#up -> source.carve markup.other.div.carve meta.attributes.carve entity.other.attribute-name.id.carve
+  -> source.carve markup.other.div.carve meta.attributes.carve
+.wide -> source.carve markup.other.div.carve meta.attributes.carve entity.other.attribute-name.class.carve
+  -> source.carve markup.other.div.carve meta.attributes.carve
+data-v -> source.carve markup.other.div.carve meta.attributes.carve entity.other.attribute-name.carve
+= -> source.carve markup.other.div.carve meta.attributes.carve
+2 -> source.carve markup.other.div.carve meta.attributes.carve string.unquoted.attribute.carve
+} -> source.carve markup.other.div.carve meta.attributes.carve
+\n -> source.carve
+Body\n -> source.carve
+::: -> source.carve markup.other.div.carve keyword.control.div.carve
+\n -> source.carve
+\n -> source.carve
+``` -> source.carve markup.raw.block.fenced.code.carve keyword.control.raw.begin.carve
+python -> source.carve markup.raw.block.fenced.code.carve entity.name.type.language.carve
+  -> source.carve markup.raw.block.fenced.code.carve
+"setup.py" -> source.carve markup.raw.block.fenced.code.carve string.quoted.double.carve
+  -> source.carve markup.raw.block.fenced.code.carve
+{ -> source.carve markup.raw.block.fenced.code.carve meta.attributes.carve
+.numberLines -> source.carve markup.raw.block.fenced.code.carve meta.attributes.carve entity.other.attribute-name.class.carve
+} -> source.carve markup.raw.block.fenced.code.carve meta.attributes.carve
+\n -> source.carve markup.raw.block.fenced.code.carve meta.embedded.block.python
+x = 1\n -> source.carve markup.raw.block.fenced.code.carve meta.embedded.block.python
+``` -> source.carve markup.raw.block.fenced.code.carve keyword.control.raw.end.carve
