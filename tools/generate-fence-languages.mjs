@@ -72,22 +72,9 @@ const BARE_FENCE = '[ \\t]*`{3,}[ \\t]*$'
 
 // [generated entry, hand-written entry, how the body is embedded]
 //
-// A `while` GUARD CANNOT SEE THE BEGIN RULE'S CAPTURES in the IDE's engine.
-// Measured on a probe grammar: `^(?=\\1[ \\t])` in a `while` never matches, and the
-// same backref in a trailing lookahead matches EMPTY, so the guard is either always
-// true or always false - neither of which is the container boundary. The `end`
-// patterns do resolve `\\1`, which is where both container rules already carry it.
-//
-// So only the column-0 family gets a `while` region: its boundary is a bare fence
-// line, which needs no capture. Inside a container the body is included directly and
-// the generic rule's own `end` closes the block - the same boundary it has today,
-// including `- outer` / `  - ```js` / `    code` / `  - sibling`, where a `while`
-// region swallowed the sibling item (CarveMarkerLineMultilineOpenerTest).
-//
-// The cost of the direct include is what `while` was there to prevent: an
-// unterminated string or block comment in the embedded language can run past the
-// fence's closer inside a list item. It cannot escape the item, because the generic
-// rule's second `end` alternative is the container boundary.
+// Keep the language include directly inside each container fence. Ownership
+// guards belong on the enclosing list, where the marker column is available.
+// The column-zero family separately guards against runaway embedded scopes.
 const VARIANTS = [
   ['fenced-code-languages', 'code-blocks', `(^|\\G)(?!${BARE_FENCE})`],
   ['fenced-code-languages-on-a-marker-line', 'code-fence-on-marker-line', null],
@@ -189,6 +176,26 @@ function splice(text, entries) {
   return text
 }
 
+// A chain opens two containers per bullet (list and item). Cover carve-js's
+// MAX_DEPTH of 200. Capture one space twice to account for each outer bullet
+// and its separator without copying the bullet itself into the line guard.
+// A repeated group would retain only the last gap. Nest optional steps so a
+// failed step stops the chain, and keep this out of the per-language copies.
+function chainBoundary(text) {
+  const step = '[-*]( )( *+)(?=[-*] )'
+  let chain = ''
+  let indent = '\\1'
+  for (let i = 0; i < 99; i++) {
+    chain = `(?:${step}${chain})?+`
+    indent += `\\${2*i+2}\\${2*i+2}\\${2*i+3}`
+  }
+  const begin = `^(?=([ \\t]*)[-*] ++[-*] )(?=[ \\t]*${chain}[-*] ++(?:\\[[ xX_>/!?-]\\] ++)?[ \\t]*` +
+    '`{3,}[^`\\n]*$)'
+  const guard = `(?=\\{)|^(?=[ \\t]*$|${indent}[ \\t])`
+  return text.replace(/("comment": "Generated chain boundary",\s*"begin": ).*?,\n(\s*"while": ).*?,\n/,
+    (_, a, b) => `${a}${JSON.stringify(begin)},\n${b}${JSON.stringify(guard)},\n`)
+}
+
 function isMain() {
   return process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 }
@@ -197,7 +204,7 @@ if (isMain()) {
   const check = process.argv.includes('--check')
   const text = readFileSync(grammarPath, 'utf8')
   const grammar = JSON.parse(text)
-  const next = splice(text, generate(grammar))
+  const next = chainBoundary(splice(text, generate(grammar)))
   JSON.parse(next)
   if (check) {
     if (next !== text) {
