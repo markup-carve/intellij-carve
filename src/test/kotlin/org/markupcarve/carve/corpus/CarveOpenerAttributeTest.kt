@@ -145,4 +145,36 @@ class CarveOpenerAttributeTest {
             assertTrue(src, scopesOf(src, ".-x").contains("entity.other.attribute-name.class.carve"))
         }
     }
+
+    @Test
+    fun anIndentedCloserEndsAColumnZeroFence() {
+        for (closer in listOf("  ```", "    ```", "\t```")) {
+            for (opener in listOf("```js {.x}", "```js", "```")) {
+                val src = "$opener\nx\n$closer\n\nafter\n"
+                assertFalse("$opener / $closer", scopesOf(src, "after").contains(code))
+            }
+        }
+    }
+
+    @Test
+    fun aMarkerLineFenceClosesOnlyOnItsOwnWidth() {
+        val src = "- ````js {.x}\n  ```\n  let body = 1\n  ````\n\nafter\n"
+        assertTrue(scopesOf(src, "let body").contains(code))
+        assertFalse(scopesOf(src, "after").contains(code))
+    }
+
+    @Test
+    fun valuesAreNotIdsOrClasses() {
+        val src = "::: note {color=#123 width=.5}\n"
+        assertFalse(scopesOf(src, "#123").contains("entity.other.attribute-name.id.carve"))
+        assertFalse(scopesOf(src, ".5").contains("entity.other.attribute-name.class.carve"))
+    }
+
+    @Test
+    fun sigilDivsTakeNoParts() {
+        for (src in listOf("::: >a {.x}\n", "::: > \"T\" {.x}\n", "::: >{.x}\n")) {
+            assertFalse(src, scopesOf(src, "{.x}").contains(attrs))
+            assertTrue(src, scopesOf(src, ":::").contains("keyword.control.div.carve"))
+        }
+    }
 }
