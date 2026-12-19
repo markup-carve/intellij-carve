@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-19
+
+Carve 0.2.3 highlights attribute blocks on fence and div openers, keeps code fences inside their list items and quotes, and moves the preview, export and checks to the Carve 0.2.3 engine.
+
+### Fixes
+
+- The editor highlights fence and div openers that end in an attribute block (`` ```python {#setup .wide} ``, `::: warning {#up}`), and their attributes. Fences with further info words, indented or longer closers, and divs inside block quotes follow the same rules (#371, #374).
+- Code fences inside list items and block quotes end where their owner ends: a dedented line or a sibling item closes them, a quoted closing fence is recognized, and blank lines inside the fence stay code (#376).
+
+### Improvements
+
+- Built on Carve 0.2.3: preview, export and import apply attribute blocks on fence and div openers, and the eight style lint rules are off by default. The language server keeps carve-lsp 0.2.2 with the 0.2.3 engine, and preview highlighting keeps carve-grammars 0.2.5 (#373).
+
+**Full Changelog**: https://github.com/markup-carve/intellij-carve/compare/0.2.2...0.2.3
+
 ## [0.2.2] - 2026-12-15
 
 Carve 0.2.2 adds built-in diagnostics without Node.js and keeps the editor and preview in sync as you scroll.

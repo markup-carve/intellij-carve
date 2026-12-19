@@ -5,7 +5,7 @@
 [![Build](https://img.shields.io/github/actions/workflow/status/markup-carve/intellij-carve/build.yml?branch=main)](https://github.com/markup-carve/intellij-carve/actions/workflows/build.yml)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-Write, preview, check, and export Carve documents in JetBrains IDEs. The plugin is free, open source, and works offline for editing, preview, and built-in checks. Plugin version 0.2.2 targets JetBrains IDE 2025.1 and later. See the [Carve documentation](https://markup-carve.github.io/carve/) for the markup language.
+Write, preview, check, and export Carve documents in JetBrains IDEs. The plugin is free, open source, and works offline for editing, preview, and built-in checks. Plugin version 0.2.3 targets JetBrains IDE 2025.1 and later. See the [Carve documentation](https://markup-carve.github.io/carve/) for the markup language.
 
 ## Features
 

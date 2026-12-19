@@ -226,9 +226,11 @@ Three differences are by design:
 1. **Scope names.** This plugin uses `keyword.control.*` where vscode-carve uses
    `punctuation.definition.*`, because the IDE's TextMate bridge colours
    `keyword.control.*` out of the box. Suffixes are kept identical.
-2. **Plugin-only rules.** None at the moment. `cross-reference` was listed here
-   until it was measured: vscode-carve highlights `</#id>` too, inside its
-   `autolink` rule, so it is a grouping delta like the ones below.
+2. **Plugin-only rules.** `opener-attribute-run` scopes the `{...}` run that
+   closes a fence or div opener; vscode-carve's opener rules refuse such a line.
+   `cross-reference` was listed here until it was measured: vscode-carve
+   highlights `</#id>` too, inside its `autolink` rule, so it is a grouping delta
+   like the ones below.
 3. **Rule grouping.** Each side splits some constructs into their own repository
    rule where the other folds them into a broader one, and the grouping delta
    runs both ways. Upstream reaches a block opener written on a list item's own
