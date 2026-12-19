@@ -178,11 +178,18 @@ class CarveMarkerScannerTest {
     }
 
     @Test
-    fun malformedFenceOpenerDoesNotSuppressMarkersBelow() {
-        // `title="x"` is not valid fence info, so the line is not a fence and the heading
-        // below must still be coloured.
-        val text = "```js title=\"x\"\n# heading\n"
-        assertEquals(listOf("#" to CarveColors.HEADING_MARKER), covered(text))
+    fun fenceOpenerWithFurtherWordsSuppressesMarkersBelow() {
+        // Further words still open the fence (C2-B-122, spec example syntax-blocks-129), so
+        // the line below is code. Only a backtick in the info makes the line prose.
+        for (opener in listOf("```js title=\"x\"", "```python {.x}", "```js {.x} y")) {
+            assertEquals(opener, listOf("```" to CarveColors.FENCE_MARKER, "```" to CarveColors.FENCE_MARKER), covered("$opener\n# comment\n```\n"))
+            assertEquals(
+                opener,
+                listOf("```" to CarveColors.FENCE_MARKER, "```" to CarveColors.FENCE_MARKER, "#" to CarveColors.HEADING_MARKER),
+                covered("$opener\n\n# comment\n```\n# heading\n"),
+            )
+        }
+        assertEquals(listOf("#" to CarveColors.HEADING_MARKER), covered("```js `x`\n# heading\n"))
     }
 
     @Test
