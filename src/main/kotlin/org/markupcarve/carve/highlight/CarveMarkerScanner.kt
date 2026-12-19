@@ -160,7 +160,7 @@ object CarveMarkerScanner {
         var prevDepth = 0
         var prevQuoteCols: Set<Int> = emptySet()
         var fenceCol = 0
-        // Content column of the list item that owns the open fence; -1 when none.
+        // Marker column of the list item that owns the open fence; -1 when none.
         var fenceOwner = -1
 
         var startIndex = 0
@@ -191,8 +191,8 @@ object CarveMarkerScanner {
                 if (depth < fenceDepth) {
                     // The quote holding the fence ended, and the fence with it.
                     inFence = false; fenceChar = null; fenceLen = 0; fenceDepth = 0
-                } else if (fenceOwner >= 0 && firstText >= 0 && column(inner, firstText) < fenceOwner) {
-                    // A line left of the owning item's content ends the item, and the fence with it.
+                } else if (fenceOwner >= 0 && firstText >= 0 && column(inner, firstText) <= fenceOwner) {
+                    // A line not indented past the owning item's marker ends the item and the fence (C2-B-025).
                     inFence = false; fenceChar = null; fenceLen = 0; fenceDepth = 0
                 } else {
                     val body = if (fenceDepth > 0) line.substring(quotePrefixEnd(line, fenceDepth)) else line
@@ -234,9 +234,11 @@ object CarveMarkerScanner {
                 inFence = true; fenceChar = marker[0]; fenceLen = marker.length; fenceDepth = depth
                 fenceCol = column(body, fence.groups[2]!!.range.first)
                 // A fence left of an open item's content column ends that item.
+                // A new quote starts with no open items of its own.
+                if (depth > 0 && depth != prevDepth) quoted.clear()
                 val owners = if (depth == 0) outer else quoted
                 while (owners.isNotEmpty() && owners.last().content > fenceCol) owners.removeAt(owners.size - 1)
-                fenceOwner = owners.lastOrNull()?.content ?: -1
+                fenceOwner = owners.lastOrNull()?.marker ?: -1
                 prevDepth = depth; prevQuoteCols = emptySet()
                 continue
             }

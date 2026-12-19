@@ -186,4 +186,18 @@ class CarveOpenerAttributeTest {
         assertTrue(scopesOf(src, "x\n").contains(code))
         assertFalse(scopesOf(src, "after").contains(code))
     }
+
+    @Test
+    fun aMarkerLineFenceSpansBlankLines() {
+        val src = "- ```js {.x}\n  x\n\n  yy\n  ```\n# after\n"
+        assertTrue(scopesOf(src, "yy").contains(code))
+        assertFalse(scopesOf(src, "after").contains(code))
+    }
+
+    @Test
+    fun rawFormatsFollowTheirOwnShape() {
+        assertFalse(scopesOf(fence("```=html+css {.x}"), "+css").contains("entity.name.type.language.carve"))
+        assertTrue(scopesOf(fence("```=html+css {.x}"), "=html").contains("entity.name.type.language.carve"))
+        assertFalse(scopesOf(fence("```=123 {.x}"), "=123").contains("entity.name.type.language.carve"))
+    }
 }

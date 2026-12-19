@@ -66,7 +66,8 @@ export function languages(table = JSON.parse(readFileSync(tablePath, 'utf8'))) {
 // rule makes the part required, or it would claim every fence with no language,
 // and the lookahead keeps `ts` from matching the start of `tsx`.
 const LANGUAGE_CLASSES = ['[#+\\-./0-9A-Za-z_]']
-const LANGUAGE_PART = (cls) => `(?: ?(=${cls}+|${cls}+)(?!${cls}))?`
+// A raw format is `=` and a letter, then letters, digits, `_` and `-` (`raw_format`).
+const LANGUAGE_PART = (cls) => `(?: ?(=[A-Za-z][-0-9A-Za-z_]*(?![-0-9A-Za-z_])|${cls}+(?!${cls})))?`
 const BARE_FENCE = '[ \\t]*`{3,}[ \\t]*$'
 
 // [generated entry, hand-written entry, how the body is embedded]
