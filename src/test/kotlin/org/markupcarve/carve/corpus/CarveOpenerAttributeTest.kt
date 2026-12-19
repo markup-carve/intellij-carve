@@ -127,4 +127,22 @@ class CarveOpenerAttributeTest {
     fun aBacktickAnywhereInTheInfoIsNoFence() {
         assertFalse(scopesOf(fence("```js {title=\"`x`\"}"), "let body").contains(code))
     }
+
+    @Test
+    fun divRunsOnlyFollowEligibleParts() {
+        for (src in listOf("::: note [l] {.x}\n", "::: \"T\" {.x}\n", "::: [l] {.x}\n", "::: note-x_1 {.x}\n")) {
+            assertTrue(src, scopesOf(src, "{.x}").contains(attrs))
+        }
+        for (src in listOf("::: > {.x}\n", "::: note! {.x}\n", "::: note [l] \"T\" {.x}\n", "::: note \"T\"[l] {.x}\n")) {
+            assertFalse(src, scopesOf(src, "{.x}").contains(attrs))
+        }
+    }
+
+    @Test
+    fun digitAndHyphenNamesKeepTheirItemScopes() {
+        for (src in listOf(fence("``` {#123 .-x}"), "::: note {#123 .-x}\n")) {
+            assertTrue(src, scopesOf(src, "#123").contains("entity.other.attribute-name.id.carve"))
+            assertTrue(src, scopesOf(src, ".-x").contains("entity.other.attribute-name.class.carve"))
+        }
+    }
 }

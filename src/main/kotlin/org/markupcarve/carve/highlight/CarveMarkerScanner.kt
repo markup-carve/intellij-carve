@@ -20,7 +20,8 @@ object CarveMarkerScanner {
     // Anything else (e.g. ```js title="x") is not a fence line, so it must not toggle fence state.
     // The token class is the spec's `language_info`: letters, digits and `- _ + # . /`, so
     // `c++`, `c#`, `f#`, `asp.net` and `text/html` open fences.
-    private val FENCE_OPEN_INFO = Regex("""^\s*(`{3,}|~{3,})\s*=?[A-Za-z0-9_+#./-]*\s*("[^"\n]*")?\s*(\[[^\]\n]*\])?\s*$""")
+    // A backtick opener takes any info without a backtick (C2-B-118, C2-B-122, C2-B-254).
+    private val FENCE_OPEN_INFO = Regex("""^\s*(?:`{3,}[^`\n]*|~{3,}\s*=?[A-Za-z0-9_+#./-]*\s*("[^"\n]*")?\s*(\[[^\]\n]*\])?\s*)$""")
     // A closer is a bare fence run on its own line.
     private val FENCE_CLOSE = Regex("""^\s*(`{3,}|~{3,})\s*$""")
     // MARKER REQUIRES CONTENT: `#` and `#<space>` are prose, not headings
@@ -220,8 +221,6 @@ object CarveMarkerScanner {
 
             val fence = FENCE.find(body)
             if (fence != null && FENCE_OPEN_INFO.matches(body)) {
-                // Only a well-formed opener starts a fenced block; a malformed one
-                // (```js title="x") is prose and must not suppress markers below it.
                 QUOTE.find(line)?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.QUOTE_MARKER) }
                 val marker = fence.groupValues[2]
                 spans += Span(range(lineStart + bodyStart, fence.groups[2]!!.range), CarveColors.FENCE_MARKER)
