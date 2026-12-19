@@ -160,8 +160,6 @@ object CarveMarkerScanner {
         var prevDepth = 0
         var prevQuoteCols: Set<Int> = emptySet()
         var fenceCol = 0
-        // Marker column of the list item that owns the open fence; -1 when none.
-        var fenceOwner = -1
 
         var startIndex = 0
         if (lines.isNotEmpty() && FRONT_MATTER_OPEN.matches(lines[0].first)) {
@@ -186,15 +184,9 @@ object CarveMarkerScanner {
                 }
             }
             if (inFence) {
-                val inner = if (fenceDepth > 0 && depth >= fenceDepth) line.substring(quotePrefixEnd(line, fenceDepth)) else line
-                val firstText = inner.indexOfFirst { !it.isWhitespace() }
                 if (depth < fenceDepth) {
                     // The quote holding the fence ended, and the fence with it.
                     inFence = false; fenceChar = null; fenceLen = 0; fenceDepth = 0
-                } else if (fenceOwner >= 0 && firstText >= 0 && column(inner, firstText) <= fenceOwner) {
-                    // A line not indented past the owning item's marker ends the item and the fence (C2-B-025).
-                    inFence = false; fenceChar = null; fenceLen = 0; fenceDepth = 0
-                    paragraphOpen = false; inList = false; lastWasTable = false
                 } else {
                     val body = if (fenceDepth > 0) line.substring(quotePrefixEnd(line, fenceDepth)) else line
                     val bodyStart = line.length - body.length
@@ -235,16 +227,8 @@ object CarveMarkerScanner {
                 inFence = true; fenceChar = marker[0]; fenceLen = marker.length; fenceDepth = depth
                 fenceCol = column(body, fence.groups[2]!!.range.first)
                 // A fence left of an open item's content column ends that item.
-                // A new quote starts with no open items of its own, and ends the unquoted items it sits left of.
-                if (depth > 0) {
-                    val quoteAt = column(line, line.indexOf('>'))
-                    while (outer.isNotEmpty() && outer.last().content > quoteAt) outer.removeAt(outer.size - 1)
-                    if (depth != prevDepth) quoted.clear()
-                }
                 val owners = if (depth == 0) outer else quoted
-                // An opener past an item's marker belongs to it, even left of its content (C2-B-025).
-                fenceOwner = owners.lastOrNull { it.marker < fenceCol }?.marker ?: -1
-                while (owners.isNotEmpty() && owners.last().marker >= fenceCol) owners.removeAt(owners.size - 1)
+                while (owners.isNotEmpty() && owners.last().content > fenceCol) owners.removeAt(owners.size - 1)
                 prevDepth = depth; prevQuoteCols = emptySet()
                 continue
             }

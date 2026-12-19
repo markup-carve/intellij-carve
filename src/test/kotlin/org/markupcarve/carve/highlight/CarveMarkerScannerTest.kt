@@ -193,46 +193,6 @@ class CarveMarkerScannerTest {
     }
 
     @Test
-    fun aFenceInAListItemEndsWithTheItem() {
-        for (opener in listOf("```js", "```js {.x}")) {
-            val text = "- item\n\n  $opener\n  x\n\n# after\n"
-            assertEquals(opener, listOf("-" to CarveColors.LIST_MARKER, "```" to CarveColors.FENCE_MARKER, "#" to CarveColors.HEADING_MARKER), covered(text))
-        }
-        // A blank line and a line at the item's content column stay inside the fence.
-        assertEquals(
-            listOf("-" to CarveColors.LIST_MARKER, "```" to CarveColors.FENCE_MARKER, "```" to CarveColors.FENCE_MARKER),
-            covered("- item\n\n  ```js\n\n  # code\n  ```\n"),
-        )
-        // A line indented past the marker still belongs to the item (C2-B-025).
-        assertEquals(
-            listOf("-" to CarveColors.LIST_MARKER, "```" to CarveColors.FENCE_MARKER, "```" to CarveColors.FENCE_MARKER, "#" to CarveColors.HEADING_MARKER),
-            covered("- item\n\n  ```js\n x\n  ```\n# after\n"),
-        )
-        // An opener left of a task item's content still belongs to the item.
-        assertEquals(
-            listOf("-" to CarveColors.LIST_MARKER, "```" to CarveColors.FENCE_MARKER, "#" to CarveColors.HEADING_MARKER),
-            covered("- [ ] task\n\n  ```js {.x}\n  x\n\n# after\n").filter { it.second != CarveColors.TASK_OPEN },
-        )
-        // The owner stays open for a second fence in the same item.
-        assertEquals(
-            listOf("-" to CarveColors.LIST_MARKER, "```" to CarveColors.FENCE_MARKER, "```" to CarveColors.FENCE_MARKER, "```" to CarveColors.FENCE_MARKER, "#" to CarveColors.HEADING_MARKER),
-            covered("- [ ] task\n\n  ```js\n  a\n  ```\n\n  ```js {.x}\n  b\n\n# after\n").filter { it.second != CarveColors.TASK_OPEN },
-        )
-        // Lines after a fence that ended with its item are one paragraph, as in the engine.
-        assertEquals(
-            listOf("-" to CarveColors.LIST_MARKER, "```" to CarveColors.FENCE_MARKER),
-            covered("- item\n  ```js {.x}\n  x\noutside\n- text\n"),
-        )
-        // A quoted fence ends the unquoted item before it, so that item owns no later fence.
-        assertEquals(
-            listOf("-" to CarveColors.LIST_MARKER, "```" to CarveColors.FENCE_MARKER, "```" to CarveColors.FENCE_MARKER, "```" to CarveColors.FENCE_MARKER, "```" to CarveColors.FENCE_MARKER, "#" to CarveColors.HEADING_MARKER),
-            covered("- item\n\n> ```js\n> x\n> ```\n\n  ```js\n# inside\n  ```\n# after\n").filter { it.second != CarveColors.QUOTE_MARKER },
-        )
-        // A list in an earlier quote does not own a fence in the next one.
-        assertTrue(covered("> - a\n\n>   ```js\n> | a |\n> ```\n").none { it.second == CarveColors.TABLE_PIPE })
-    }
-
-    @Test
     fun pipeInsideInlineCodeIsNotATableSeparator() {
         // The three outer pipes are separators; the one inside `a|b` is code content.
         assertEquals(
