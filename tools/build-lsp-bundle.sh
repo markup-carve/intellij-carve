@@ -81,7 +81,7 @@ fi
   printf '// npm @markup-carve/carve-lsp@%s @markup-carve/carve@%s\n\n' "$lsp_version" "$carve_version"
   sed '1{/^#!/d;}' "$body"
 } > "$out"
-if [ "$carve_version" = 0.2.2 ]; then
+if [ "$carve_version" = 0.2.3 ]; then
   node "$here/tools/patch-engine-bundle.mjs" "$out"
   node "$here/tools/patch-engine-bundle.mjs" "$(dirname "$out")/analysis-worker.js"
 fi

@@ -1,0 +1,27 @@
+{ -> source.carve meta.attributes.carve
+#a -> source.carve meta.attributes.carve entity.other.attribute-name.id.carve
+  -> source.carve meta.attributes.carve
+.intro -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
+  -> source.carve meta.attributes.carve
+data-v -> source.carve meta.attributes.carve entity.other.attribute-name.carve
+= -> source.carve meta.attributes.carve
+1 -> source.carve meta.attributes.carve string.unquoted.attribute.carve
+} -> source.carve meta.attributes.carve
+\n -> source.carve
+::: -> source.carve markup.other.div.carve keyword.control.div.carve
+  -> source.carve markup.other.div.carve
+warning -> source.carve markup.other.div.carve entity.name.type.div.carve
+  -> source.carve markup.other.div.carve
+"Read first" -> source.carve markup.other.div.carve string.quoted.double.carve
+  -> source.carve markup.other.div.carve
+[upgrade] -> source.carve markup.other.div.carve entity.name.label.carve
+ {#up .wide data-v=2} -> source.carve markup.other.div.carve
+\n -> source.carve
+Body\n -> source.carve
+::: -> source.carve markup.other.div.carve keyword.control.div.carve
+\n -> source.carve
+\n -> source.carve
+``` -> source.carve markup.raw.inline.carve keyword.control.raw.carve
+python "setup.py" {.numberLines}\n -> source.carve markup.raw.inline.carve markup.raw.inline.content.carve
+x = 1\n -> source.carve markup.raw.inline.carve markup.raw.inline.content.carve
+``` -> source.carve markup.raw.inline.carve keyword.control.raw.carve
