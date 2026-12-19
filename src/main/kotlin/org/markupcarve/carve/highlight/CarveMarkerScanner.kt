@@ -237,8 +237,9 @@ object CarveMarkerScanner {
                 // A new quote starts with no open items of its own.
                 if (depth > 0 && depth != prevDepth) quoted.clear()
                 val owners = if (depth == 0) outer else quoted
+                // An opener past an item's marker belongs to it, even left of its content (C2-B-025).
+                fenceOwner = owners.lastOrNull { it.marker < fenceCol }?.marker ?: -1
                 while (owners.isNotEmpty() && owners.last().content > fenceCol) owners.removeAt(owners.size - 1)
-                fenceOwner = owners.lastOrNull()?.marker ?: -1
                 prevDepth = depth; prevQuoteCols = emptySet()
                 continue
             }

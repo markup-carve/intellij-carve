@@ -208,6 +208,11 @@ class CarveMarkerScannerTest {
             listOf("-" to CarveColors.LIST_MARKER, "```" to CarveColors.FENCE_MARKER, "```" to CarveColors.FENCE_MARKER, "#" to CarveColors.HEADING_MARKER),
             covered("- item\n\n  ```js\n x\n  ```\n# after\n"),
         )
+        // An opener left of a task item's content still belongs to the item.
+        assertEquals(
+            listOf("-" to CarveColors.LIST_MARKER, "```" to CarveColors.FENCE_MARKER, "#" to CarveColors.HEADING_MARKER),
+            covered("- [ ] task\n\n  ```js {.x}\n  x\n\n# after\n").filter { it.second != CarveColors.TASK_OPEN },
+        )
         // A list in an earlier quote does not own a fence in the next one.
         assertTrue(covered("> - a\n\n>   ```js\n> | a |\n> ```\n").none { it.second == CarveColors.TABLE_PIPE })
     }
