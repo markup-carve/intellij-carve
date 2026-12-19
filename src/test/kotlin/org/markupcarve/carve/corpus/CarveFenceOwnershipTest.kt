@@ -103,7 +103,7 @@ class CarveFenceOwnershipTest {
 
     @Test
     fun nestedQuoteCloserAndEscapedDelimiter() {
-        for (depth in 1..4) {
+        for (depth in listOf(1, 2, 3, 4, 5, 17, 65)) {
             val quote = "> ".repeat(depth)
             val source = "$quote```js\n$quote\\```\n$quote```\n${quote}after\n"
             scope(source, "\\```", raw)

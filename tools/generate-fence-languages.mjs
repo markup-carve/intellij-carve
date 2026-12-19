@@ -218,12 +218,14 @@ function quoteBoundary(text, grammar) {
   const marker = '(?:[ \\t]*+(> ))?+'
   const rules = grammar.repository['block-quotes'].patterns
   const openers = rules.filter((rule) => rule.comment !== 'Generated quote boundary')
-  const guards = openers.map((opener) => {
+  // IntelliJ expands every backreference on every body line. Try short
+  // prefixes first so ordinary quotes pay only for a handful of captures.
+  const guards = [3, 15, 63, 199].flatMap((extra) => openers.map((opener) => {
     const base = opener.begin.split('(>)')[0] + '(>) '
     const start = Object.hasOwn(opener, 'contentName') ? 8 : 2
-    const begin = base + '(?=(?:[ \\t]*+> )*+[ \\t]*+`{3,}[^`\\n]*$)' + `(?=${marker.repeat(199)})`
+    const begin = base + `(?=${marker.repeat(extra)}` + '[ \\t]*+`{3,}[^`\\n]*$)'
     let prefix = '^[ \\t]*+'
-    for (let i = start; i < start + 199; i++) prefix += `\\${i}[ \\t]*+`
+    for (let i = start; i < start + extra; i++) prefix += `\\${i}[ \\t]*+`
     prefix += '>(?= |$)'
     const guard = `\\G(?!^)|(?=${prefix}(?![ \\t]++> ))|${prefix}`
     const beginCaptures = { ...opener.beginCaptures }
@@ -235,7 +237,7 @@ function quoteBoundary(text, grammar) {
         { include: '#code-fence-on-quote-marker-line' },
       ],
     }
-  })
+  }))
   grammar.repository['block-quotes'].patterns = [...guards, ...openers]
   const [start, end] = valueSpan(text, 'block-quotes')
   const result = JSON.stringify(grammar.repository['block-quotes'], null, 2).replaceAll('\n', '\n    ')
