@@ -193,4 +193,10 @@ class CarveOpenerAttributeTest {
         assertTrue(scopesOf(fence("```=html+css {.x}"), "=html").contains("entity.name.type.language.carve"))
         assertFalse(scopesOf(fence("```=123 {.x}"), "=123").contains("entity.name.type.language.carve"))
     }
+
+    @Test
+    fun quotedDivsTakeTheRunToo() {
+        assertTrue(scopesOf("> ::: note {.x}\n", "{.x}").contains(attrs))
+        assertFalse(scopesOf("> ::: > \"T\" {.x}\n", "{.x}").contains(attrs))
+    }
 }
