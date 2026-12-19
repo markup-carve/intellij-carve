@@ -235,8 +235,12 @@ object CarveMarkerScanner {
                 inFence = true; fenceChar = marker[0]; fenceLen = marker.length; fenceDepth = depth
                 fenceCol = column(body, fence.groups[2]!!.range.first)
                 // A fence left of an open item's content column ends that item.
-                // A new quote starts with no open items of its own.
-                if (depth > 0 && depth != prevDepth) quoted.clear()
+                // A new quote starts with no open items of its own, and ends the unquoted items it sits left of.
+                if (depth > 0) {
+                    val quoteAt = column(line, line.indexOf('>'))
+                    while (outer.isNotEmpty() && outer.last().content > quoteAt) outer.removeAt(outer.size - 1)
+                    if (depth != prevDepth) quoted.clear()
+                }
                 val owners = if (depth == 0) outer else quoted
                 // An opener past an item's marker belongs to it, even left of its content (C2-B-025).
                 fenceOwner = owners.lastOrNull { it.marker < fenceCol }?.marker ?: -1

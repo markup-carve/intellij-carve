@@ -223,6 +223,11 @@ class CarveMarkerScannerTest {
             listOf("-" to CarveColors.LIST_MARKER, "```" to CarveColors.FENCE_MARKER),
             covered("- item\n  ```js {.x}\n  x\noutside\n- text\n"),
         )
+        // A quoted fence ends the unquoted item before it, so that item owns no later fence.
+        assertEquals(
+            listOf("-" to CarveColors.LIST_MARKER, "```" to CarveColors.FENCE_MARKER, "```" to CarveColors.FENCE_MARKER, "```" to CarveColors.FENCE_MARKER, "```" to CarveColors.FENCE_MARKER, "#" to CarveColors.HEADING_MARKER),
+            covered("- item\n\n> ```js\n> x\n> ```\n\n  ```js\n# inside\n  ```\n# after\n").filter { it.second != CarveColors.QUOTE_MARKER },
+        )
         // A list in an earlier quote does not own a fence in the next one.
         assertTrue(covered("> - a\n\n>   ```js\n> | a |\n> ```\n").none { it.second == CarveColors.TABLE_PIPE })
     }
