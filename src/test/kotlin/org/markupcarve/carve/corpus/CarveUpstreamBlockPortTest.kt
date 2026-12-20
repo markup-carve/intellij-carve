@@ -606,4 +606,43 @@ class CarveUpstreamBlockPortTest {
             assertTrue(scopesWith(grammar, src, "more").contains("string.quoted.double.$lang"))
         }
     }
+
+    @Test
+    fun paragraphContinuationsKeepTheirOriginalOwner() {
+        for (line in listOf("more", "%% note")) {
+            val src = "- item\n  $line\n  :: term\n  : ```js\n    code\n\n    *after*\n"
+            assertLacks(src, "code", fenced)
+            assertHas(src, "after", "markup.bold.carve")
+        }
+        val nested = "- item\n\n  :: term\n  : first\n  lazy\n  : ```js\n    code\n"
+        assertHas(nested, "code", fenced)
+        for (prefix in listOf(":: t\n", "- :: t\n  ")) {
+            assertLacks("$prefix:\t```js\n\n  *after*\n", "```js", fenced)
+        }
+    }
+
+    @Test
+    fun eachMarkerContributesToAChainedTermColumn() {
+        for (prefix in listOf("- - - ", "- - [x] ", "- - - - [ ] ")) {
+            for (shift in -1..1) {
+                val column = " ".repeat(prefix.length + shift)
+                val src = "${prefix}:: t\n$column: ```js\n$column  code\n"
+                if (shift == 0) assertHas(src, "code", fenced) else assertLacks(src, "code", fenced)
+            }
+        }
+        assertLacks("  ```carve\n  - x\n  ```\n# After\n", "After", fenced)
+    }
+
+    @Test
+    fun onlyTheFirstLogicalContainerRecordIsAHeader() {
+        for (lang in listOf("csv", "tsv")) {
+            val grammar = CarveTextMateTokenizer.grammarsTogether(File("src/main/resources/textmate/$lang.tmLanguage.json"))
+            val sep = if (lang == "csv") "," else "\t"
+            val src = "- ```$lang  \n  \"a\n  b\"${sep}c\n  1${sep}{}\n  2${sep}3\n  ```\n\n  *after*\n"
+            val tail = scopesWith(grammar, src, "b\"")
+            assertTrue(tail.contains("markup.heading.$lang") && tail.contains("string.quoted.double.$lang"))
+            assertFalse(scopesWith(grammar, src, "2").contains("markup.heading.$lang"))
+            assertFalse(scopesWith(grammar, src, "after").contains(fenced))
+        }
+    }
 }

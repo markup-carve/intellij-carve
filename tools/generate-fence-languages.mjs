@@ -96,9 +96,10 @@ function narrowLanguage(begin, words) {
 // The IDE does not unwind all nested scopes on a failed while guard. Keep
 // only lines with unclosed groups out of the foreign grammar. Quoted data,
 // comments and balanced subexpressions do not affect delimiter accounting.
+const triple = String.raw`"{3}(?:[^"\\]++|\\.|"(?!""))*+"{3}|'{3}(?:[^'\\]++|\\.|'(?!''))*+'{3}`
 const quoted = String.raw`(?!""")"(?:[^"\\]++|\\.)*+"|(?!''')'(?:[^'\\]++|\\.)*+'|\x60(?:[^\x60\\]++|\\.)*+\x60`
 const comment = String.raw`/\*(?:[^*]++|\*(?!/))*+\*/|//.*$`
-const atom = String.raw`(?:${quoted}|${comment}|[^"'\x60/(){}\[\]]++|/(?![*/]))`
+const atom = String.raw`(?:${triple}|${quoted}|${comment}|[^"'\x60/(){}\[\]]++|/(?![*/]))`
 const group = String.raw`(?<group>\((?:${atom}|\g<group>)*+\)|\[(?:${atom}|\g<group>)*+\]|\{(?:${atom}|\g<group>)*+\})`
 const multilineOpener = String.raw`^(?:${atom}|${group}|[)}\]])*+(?:[({\[]|/\*|\x60|"{3}|'{3}).*$`
 
@@ -106,13 +107,16 @@ function embeddedPatterns(id, scopes, key) {
   const container = key === 'fenced-code-languages-on-a-description-marker-line' ||
     key === 'fenced-code-languages-at-a-body-column' || key === 'fenced-code-languages-on-a-marker-line'
   const records = id === 'csv' || id === 'tsv'
-  const include = scopes.map((scope) => ({ include: container && records ? scope + '#container' : scope }))
+  const include = scopes.map((scope) => ({ include: container && records ? scope + (key === 'fenced-code-languages-at-a-body-column' ? '#definition' : '#container') : scope }))
   // IntelliJ drops only a single pair of scopes on a failed while guard.
   // Reserve lines with multiline openers for the parent fence rather than
   // creating an embedded region whose end can outlive its owner.
   if (!records && id !== 'carve' && (key === 'fenced-code-languages-at-an-indent' ||
     key === 'fenced-code-languages-on-a-description-marker-line' || key === 'fenced-code-languages-at-a-body-column')) {
     include.unshift({ match: multilineOpener })
+    if (['javascript', 'typescript', 'jsx', 'tsx'].includes(id)) {
+      include.unshift({ match: String.raw`^.*(?:=|=>|[+*/&|?,.:-])[ \t]*$` })
+    }
   }
   return include
 }
@@ -124,7 +128,7 @@ function languageRule(generic, [id, words, scopes], whileGuard, key) {
   const embedded = `meta.embedded.block.${id}`
   // A Carve body may hold fences of its own, so it always takes the outer rule's
   // exact-width closer rather than a guard that stops at the first bare fence.
-  if (id === 'carve' && key === 'fenced-code-languages-on-a-description-marker-line') {
+  if (id === 'carve' && !['fenced-code-languages', 'fenced-code-languages-on-a-quote-marker-line'].includes(key)) {
     // Let the exact-width fence own the closer. A paragraph in the embedded
     // document must not take a line outside the surrounding definition.
     include.splice(0, include.length, { include: '#headings' }, { include: '#heading-inline' })

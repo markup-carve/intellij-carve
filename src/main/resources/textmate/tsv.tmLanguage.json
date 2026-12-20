@@ -129,48 +129,116 @@
     "container": {
       "patterns": [
         {
-          "comment": "Start the header at the end of the language opener, before the first record. A field ending with the language name alone is data.",
-          "begin": "\\G(?:(?<=```(?i:csv|tsv))|(?<=``` (?i:csv|tsv))|(?<=[}\\]\"]))(?=$)",
-          "end": "^(?=[ \\t]*`{3,}[ \\t]*$)|^(.+)$",
-          "endCaptures": {
-            "1": {
-              "patterns": [
-                {
-                  "include": "#header-fields"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "match": "\\t",
-          "name": "keyword.operator.separator.tsv"
-        },
-        {
-          "begin": "(?:^ *|(?<=\\t))(\")",
+          "comment": "The first record. Its begin consumes the first field so #records, which starts at a line start, cannot open before the next line; no capture carries patterns, which the IntelliJ TextMate lexer ignores.",
+          "begin": "^(?![ \\t]*`{3,}[ \\t]*$)(?:( *)(\")|([^\\t\\r\\n]+)|(\\t))",
           "beginCaptures": {
-            "1": {
+            "2": {
               "name": "string.quoted.double.tsv punctuation.definition.string.begin.tsv"
+            },
+            "3": {
+              "name": "string.unquoted.tsv markup.heading.tsv"
+            },
+            "4": {
+              "name": "keyword.operator.separator.tsv"
             }
           },
-          "end": "\"(?!\")|(?=^[ \\t]*`{3,}[ \\t]*$)",
-          "endCaptures": {
-            "0": {
-              "name": "string.quoted.double.tsv punctuation.definition.string.end.tsv"
-            }
-          },
-          "contentName": "string.quoted.double.tsv",
+          "end": "(?=^[ \\t]*`{3,}[ \\t]*$)",
           "patterns": [
             {
-              "include": "#escape"
+              "include": "#container-records"
+            },
+            {
+              "begin": "\\G(?<=\")",
+              "end": "\"(?!\")|(?=^[ \\t]*`{3,}[ \\t]*$)",
+              "endCaptures": {
+                "0": {
+                  "name": "string.quoted.double.tsv punctuation.definition.string.end.tsv"
+                }
+              },
+              "contentName": "string.quoted.double.tsv markup.heading.tsv",
+              "patterns": [
+                {
+                  "include": "#escape"
+                }
+              ]
+            },
+            {
+              "include": "#header-fields"
             }
-          ]
+          ],
+          "while": "^(?=[ \\t]|$)"
         },
         {
-          "match": "[^\\t\\r\\n]+",
-          "name": "string.unquoted.tsv"
+          "include": "#container-records"
         }
       ]
+    },
+    "container-records": {
+      "begin": "^(?![ \\t]*`{3,}[ \\t]*$)",
+      "end": "(?=^[ \\t]*`{3,}[ \\t]*$)",
+      "patterns": [
+        {
+          "include": "#fields"
+        }
+      ],
+      "while": "^(?=[ \\t]|$)"
+    },
+    "definition": {
+      "patterns": [
+        {
+          "comment": "The first record. Its begin consumes the first field so #records, which starts at a line start, cannot open before the next line; no capture carries patterns, which the IntelliJ TextMate lexer ignores.",
+          "begin": "^(?![ \\t]*`{3,}[ \\t]*$)(?:( *)(\")|([^\\t\\r\\n]+)|(\\t))",
+          "beginCaptures": {
+            "2": {
+              "name": "string.quoted.double.tsv punctuation.definition.string.begin.tsv"
+            },
+            "3": {
+              "name": "string.unquoted.tsv markup.heading.tsv"
+            },
+            "4": {
+              "name": "keyword.operator.separator.tsv"
+            }
+          },
+          "end": "(?=^[ \\t]*`{3,}[ \\t]*$)",
+          "patterns": [
+            {
+              "include": "#definition-records"
+            },
+            {
+              "begin": "\\G(?<=\")",
+              "end": "\"(?!\")|(?=^[ \\t]*`{3,}[ \\t]*$)",
+              "endCaptures": {
+                "0": {
+                  "name": "string.quoted.double.tsv punctuation.definition.string.end.tsv"
+                }
+              },
+              "contentName": "string.quoted.double.tsv markup.heading.tsv",
+              "patterns": [
+                {
+                  "include": "#escape"
+                }
+              ]
+            },
+            {
+              "include": "#header-fields"
+            }
+          ],
+          "while": "^(?=[ \\t]|$)(?![ \\t]*: )"
+        },
+        {
+          "include": "#definition-records"
+        }
+      ]
+    },
+    "definition-records": {
+      "begin": "^(?![ \\t]*`{3,}[ \\t]*$)",
+      "end": "(?=^[ \\t]*`{3,}[ \\t]*$)",
+      "patterns": [
+        {
+          "include": "#fields"
+        }
+      ],
+      "while": "^(?=[ \\t]|$)(?![ \\t]*: )"
     }
   }
 }
