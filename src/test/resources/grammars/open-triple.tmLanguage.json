@@ -1,0 +1,6 @@
+{
+  "scopeName": "source.python",
+  "patterns": [
+    { "name": "string.quoted.triple.stub.python", "begin": "\"{3}", "end": "\"{3}" }
+  ]
+}

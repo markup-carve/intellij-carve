@@ -130,29 +130,22 @@
       "patterns": [
         {
           "comment": "The first record. Its begin consumes the first field so #records, which starts at a line start, cannot open before the next line; no capture carries patterns, which the IntelliJ TextMate lexer ignores.",
-          "begin": "^(?=([ \\t]*+))(?![ \\t]*`{3,}[ \\t]*$)(?:([ \\t]*)(\")|([^,\\r\\n]+)|(,))",
+          "begin": "^(?![ \\t]*`{3,}[ \\t]*$)(?:([ \\t]*)(\")|([^,\\r\\n]+)|(,))",
           "beginCaptures": {
-            "3": {
+            "2": {
               "name": "string.quoted.double.csv punctuation.definition.string.begin.csv"
             },
-            "4": {
+            "3": {
               "name": "string.unquoted.csv markup.heading.csv"
             },
-            "5": {
+            "4": {
               "name": "keyword.operator.separator.csv"
             }
           },
           "end": "(?=^[ \\t]*`{3,}[ \\t]*$)",
           "patterns": [
             {
-              "begin": "^(?=([ \\t]*+))(?![ \\t]*`{3,}[ \\t]*$)",
-              "end": "(?=^[ \\t]*`{3,}[ \\t]*$)",
-              "patterns": [
-                {
-                  "include": "#fields"
-                }
-              ],
-              "while": "^(?=\\1|[ \\t]*$)"
+              "include": "#container-records"
             },
             {
               "begin": "\\G(?<=\")",
@@ -173,19 +166,22 @@
               "include": "#header-fields"
             }
           ],
-          "while": "^(?=\\1|[ \\t]*$)"
+          "while": "^(?=[ \\t]|$)(?![ \\t]*:[ \\t])"
         },
         {
-          "begin": "^(?=([ \\t]*+))(?![ \\t]*`{3,}[ \\t]*$)",
-          "end": "(?=^[ \\t]*`{3,}[ \\t]*$)",
-          "patterns": [
-            {
-              "include": "#fields"
-            }
-          ],
-          "while": "^(?=\\1|[ \\t]*$)"
+          "include": "#container-records"
         }
       ]
+    },
+    "container-records": {
+      "begin": "^(?![ \\t]*`{3,}[ \\t]*$)",
+      "end": "(?=^[ \\t]*`{3,}[ \\t]*$)",
+      "patterns": [
+        {
+          "include": "#fields"
+        }
+      ],
+      "while": "^(?=[ \\t]|$)(?![ \\t]*:[ \\t])"
     }
   }
 }

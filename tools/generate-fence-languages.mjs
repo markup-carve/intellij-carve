@@ -93,6 +93,10 @@ function narrowLanguage(begin, words) {
   return begin.replace(LANGUAGE_PART(cls), `(?: ?((?i:${words.join('|')}))(?!${cls}))`)
 }
 
+// Only a final unmatched opener can start a region beyond the physical line.
+// Possessive runs keep the checks linear even on long lines of delimiters.
+const multilineOpener = String.raw`^(?:.*[({\[][^(){}\[\]]*+|.*/\*(?:(?!\*/|/\*).)*+|(?:[^\x60]*+\x60[^\x60]*+\x60)*+[^\x60]*+\x60[^\x60]*+|.*(?:\"{3}(?:(?!\"{3}).)*+|'{3}(?:(?!'{3}).)*+))$`
+
 function embeddedPatterns(id, scopes, key) {
   const container = key === 'fenced-code-languages-on-a-description-marker-line' ||
     key === 'fenced-code-languages-at-a-body-column' || key === 'fenced-code-languages-on-a-marker-line'
@@ -103,7 +107,7 @@ function embeddedPatterns(id, scopes, key) {
   // creating an embedded region whose end can outlive its owner.
   if (!records && id !== 'carve' && (key === 'fenced-code-languages-at-an-indent' ||
     key === 'fenced-code-languages-on-a-description-marker-line' || key === 'fenced-code-languages-at-a-body-column')) {
-    include.unshift({ match: String.raw`^(?:[^({\[/\x60]++|\([^()]*+\)|\[[^\[\]]*+\]|\{[^{}]*+\}|/(?!\*))*+(?:[({\[]|/\*|\x60).*$` })
+    include.unshift({ match: multilineOpener })
   }
   return include
 }
@@ -115,6 +119,11 @@ function languageRule(generic, [id, words, scopes], whileGuard, key) {
   const embedded = `meta.embedded.block.${id}`
   // A Carve body may hold fences of its own, so it always takes the outer rule's
   // exact-width closer rather than a guard that stops at the first bare fence.
+  if (id === 'carve' && key === 'fenced-code-languages-on-a-description-marker-line') {
+    // Let the exact-width fence own the closer. A paragraph in the embedded
+    // document must not take a line outside the surrounding definition.
+    include.splice(0, include.length, { include: '#description-body-content' })
+  }
   if (!whileGuard || id === 'carve') {
     // A scope name may carry several scopes, which is how the body keeps the raw
     // scope the generic rule gives it AND gains the embedded one.

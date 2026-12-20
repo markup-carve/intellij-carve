@@ -541,4 +541,39 @@ class CarveUpstreamBlockPortTest {
             assertHas(src, ": next", definition)
         }
     }
+
+    @Test
+    fun aSiblingWithCapturesStillEndsAnOpenFence() {
+        val heading = "  - # first\n    ```js\n    code\n  - # second\n"
+        assertLacks(heading, "second", fenced)
+        assertHas(heading, "second", "markup.heading.carve")
+        val definitionWithId = "- :: t\n  : ```js {#id}\n    code\n  : next {#next}\n"
+        assertLacks(definitionWithId, "next", fenced)
+        assertHas(definitionWithId, ": next", definition)
+        assertHas(":: t\n: ```carve\n  hello\n: next\n", ": next", definition)
+    }
+
+    @Test
+    fun aBalancedExpressionKeepsItsLanguageTokens() {
+        val grammar = CarveTextMateTokenizer.grammarsTogether(File("src/test/resources/grammars/open-blocks.tmLanguage.json"))
+        for (expr in listOf("f(g(42))", "`test`", "/* note */ 42")) {
+            val src = "- item\n\n  ```js\n  const x = $expr;\n  ```\n"
+            assertTrue("$src", scopesWith(grammar, src, "const").contains("keyword.control.stub.js"))
+        }
+        val py = CarveTextMateTokenizer.grammarsTogether(File("src/test/resources/grammars/open-triple.tmLanguage.json"))
+        val source = "  ```py\n  a = \"\"\"test\n  ```\n# After\n"
+        assertFalse(scopesWith(py, source, "After").contains(fenced))
+    }
+
+    @Test
+    fun whitespaceInAContainerRecordDoesNotSetTheOwnerColumn() {
+        for (lang in listOf("csv", "tsv")) {
+            val grammar = CarveTextMateTokenizer.grammarsTogether(File("src/main/resources/textmate/$lang.tmLanguage.json"))
+            val sep = if (lang == "csv") "," else "\t"
+            val src = "- ```$lang\n    a${sep}b\n  1${sep}2\n    3${sep}\"two\n  more\"\n  ```\n"
+            assertTrue(scopesWith(grammar, src, "a$sep").contains("markup.heading.$lang"))
+            assertFalse(scopesWith(grammar, src, "1").contains("markup.heading.$lang"))
+            assertTrue(scopesWith(grammar, src, "more").contains("string.quoted.double.$lang"))
+        }
+    }
 }
