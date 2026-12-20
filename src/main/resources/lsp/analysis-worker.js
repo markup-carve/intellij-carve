@@ -56073,8 +56073,8 @@ function attributeBlock(source) {
       for (let open2 = text2.indexOf("{", from); open2 >= 0; open2 = text2.indexOf("{", open2 + 1)) {
         const fallback = unquotedBlockEnd(text2, open2);
         if (fallback > 0) {
-          const quotedEnd2 = quoted3.end(open2);
-          const end = quotedEnd2 < 0 ? fallback : quotedEnd2;
+          const quotedEnd3 = quoted3.end(open2);
+          const end = quotedEnd3 < 0 ? fallback : quotedEnd3;
           return found(text2, open2, end, { block: [open2, end] });
         }
         const nextLine = text2.indexOf("\n", open2);
@@ -60806,32 +60806,6 @@ function smartPunctuationText(node) {
   return typeof candidate.value === "string" ? candidate.value : "";
 }
 
-// node_modules/@markup-carve/carve-lsp/dist/ast-walk.js
-function walkNodes(root, visit4) {
-  const ancestors = [];
-  const walk = (value) => {
-    if (Array.isArray(value)) {
-      for (const child of value)
-        walk(child);
-      return;
-    }
-    if (!value || typeof value !== "object")
-      return;
-    const node = value;
-    const typed = typeof node.type === "string";
-    if (typed && visit4(node, ancestors) === false)
-      return;
-    if (typed)
-      ancestors.push(node);
-    for (const [name, child] of Object.entries(node))
-      if (name !== "pos" && name !== "attrs")
-        walk(child);
-    if (typed)
-      ancestors.pop();
-  };
-  walk(root);
-}
-
 // node_modules/@markup-carve/carve-lsp/dist/position.js
 function codepointColumnToUtf16(lineText, column) {
   if (column <= 1)
@@ -61042,12 +61016,10 @@ function captionInlines(caption2) {
   const out = [];
   for (const block of caption2.children) {
     if ("children" in block && Array.isArray(block.children) && block.type === "paragraph")
-      out.push(...block.children);
+      for (const child of block.children)
+        out.push(child);
   }
   return out;
-}
-function isFigure(node) {
-  return node.type === "paragraph" && node.role === "image";
 }
 function footnoteEntries(doc) {
   const out = [];
@@ -61078,7 +61050,7 @@ function tableRows3(table3) {
   }
   return rows;
 }
-var ATTRIBUTE_OR_COMMENT = /^[ \t>]*(?:(?:\{[^{}]*\})+|%%(?!%).*)[ \t]*$/;
+var ATTRIBUTE_OR_COMMENT = /^\uFEFF?[ \t>]*(?:(?:\{(?:[^}"']|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')*\})+|%%(?!%).*)[ \t]*$/;
 function ownStartLine(pos, lines3) {
   const first = pos.startLine ?? 1;
   const last = (pos.endLine ?? first) - 1;
@@ -61102,6 +61074,11 @@ function panelLetter2(index2) {
     n = Math.floor(n / 26) - 1;
   } while (n >= 0);
   return out;
+}
+function isPanel(node) {
+  if (node.type === "figure_group")
+    return false;
+  return node.type === "table" || node.caption !== void 0;
 }
 
 // node_modules/@markup-carve/carve-lsp/dist/include-denial.js
@@ -61387,6 +61364,32 @@ function refusalKey(file, written) {
   return `${file ?? ""}\0${written}`;
 }
 
+// node_modules/@markup-carve/carve-lsp/dist/ast-walk.js
+function walkNodes(root, visit4) {
+  const ancestors = [];
+  const walk = (value) => {
+    if (Array.isArray(value)) {
+      for (const child of value)
+        walk(child);
+      return;
+    }
+    if (!value || typeof value !== "object")
+      return;
+    const node = value;
+    const typed = typeof node.type === "string";
+    if (typed && visit4(node, ancestors) === false)
+      return;
+    if (typed)
+      ancestors.push(node);
+    for (const [name, child] of Object.entries(node))
+      if (name !== "pos" && name !== "attrs")
+        walk(child);
+    if (typed)
+      ancestors.pop();
+  };
+  walk(root);
+}
+
 // node_modules/@markup-carve/carve-lsp/dist/parse-cache.js
 var LIMIT = 4;
 var entries2 = [];
@@ -61405,6 +61408,144 @@ function parsedSource(source) {
 }
 function resolvedDocument(source) {
   return parsedSource(source).document;
+}
+
+// node_modules/@markup-carve/carve-lsp/dist/attribute-tokens.js
+var NAME_END = /[ \t\r\n{}=%]/;
+function attributeTokens(line2, from = 0) {
+  const tokens = [];
+  let at = line2.indexOf("{", from);
+  while (at !== -1) {
+    const end = blockTokens(line2, at + 1, tokens);
+    at = end === -1 ? -1 : line2.indexOf("{", end);
+  }
+  return tokens;
+}
+function blockTokens(line2, from, tokens) {
+  let at = from;
+  while (at < line2.length) {
+    const char = line2[at];
+    if (char === "}")
+      return at + 1;
+    if (/[ \t\r\n]/.test(char)) {
+      at += 1;
+      continue;
+    }
+    if (char === "%") {
+      at = skipComment(line2, at);
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      at = quotedEnd2(line2, at);
+      continue;
+    }
+    at = nameToken(line2, at, tokens);
+  }
+  return -1;
+}
+function nameToken(line2, start, tokens) {
+  const sigil2 = line2[start] === "#" || line2[start] === "." ? line2[start] : "";
+  const nameStart = start + sigil2.length;
+  const nameEnd2 = scanName(line2, nameStart);
+  const name = line2.slice(nameStart, nameEnd2);
+  if (sigil2 || line2[nameEnd2] !== "=") {
+    if (name)
+      tokens.push({ kind: sigil2 === "#" ? "id" : sigil2 === "." ? "class" : "word", key: name, value: name, start, end: nameEnd2, valueStart: nameStart, valueEnd: nameEnd2 });
+    return Math.max(nameEnd2, start + 1);
+  }
+  const quote3 = line2[nameEnd2 + 1];
+  const quoted3 = quote3 === '"' || quote3 === "'";
+  const end = quoted3 ? quotedEnd2(line2, nameEnd2 + 1) : scanValue(line2, nameEnd2 + 1);
+  const valueStart = nameEnd2 + 1 + (quoted3 ? 1 : 0);
+  const valueEnd2 = quoted3 ? Math.max(valueStart, end - 1) : end;
+  const value = line2.slice(valueStart, valueEnd2).replace(/\\([!-/:-@[-`{-~])/g, "$1");
+  tokens.push({ kind: "pair", key: name, value, start, end, valueStart, valueEnd: valueEnd2 });
+  return end;
+}
+function scanValue(line2, from) {
+  let at = from;
+  while (at < line2.length && !/[ \t\r\n}]/.test(line2[at]))
+    at += 1;
+  return at;
+}
+function scanName(line2, from) {
+  let at = from;
+  while (at < line2.length && !NAME_END.test(line2[at]))
+    at += 1;
+  return at;
+}
+function quotedEnd2(line2, open2) {
+  const quote3 = line2[open2];
+  let at = open2 + 1;
+  while (at < line2.length && line2[at] !== quote3)
+    at += line2[at] === "\\" ? 2 : 1;
+  return Math.min(line2.length, at + 1);
+}
+function labelEnd4(line2, open2) {
+  const close = line2.indexOf("]", open2 + 1);
+  return close === -1 ? line2.length : close + 1;
+}
+function skipComment(line2, open2) {
+  const close = line2.indexOf("%", open2 + 1);
+  return close === -1 ? line2.length : close + 1;
+}
+function openerAttributesStart(line2, column) {
+  const opener = openerFence(line2, column);
+  if (!opener || !trimPadding(line2).endsWith("}"))
+    return -1;
+  let at = opener.start + opener.fence.length;
+  while (at < line2.length) {
+    const char = line2[at];
+    if (char === '"' || char === "'") {
+      at = quotedEnd2(line2, at);
+      continue;
+    }
+    if (char === "[") {
+      at = labelEnd4(line2, at);
+      continue;
+    }
+    if (char === "{")
+      return gluedRunEnds(line2, at) ? at : -1;
+    if (char === "`")
+      return -1;
+    at += 1;
+  }
+  return -1;
+}
+function openerFence(line2, column) {
+  const quoted3 = /^(\uFEFF?(?:[ \t]*>)*[ \t]*)(`{3,}|:{3,})/.exec(line2);
+  if (quoted3)
+    return { fence: quoted3[2], start: quoted3[1].length };
+  const at = /^(\uFEFF?[ \t]*)(`{3,}|:{3,})/.exec(line2.slice(column));
+  return at ? { fence: at[2], start: column + at[1].length } : null;
+}
+function openerRunAccepted(line2, column) {
+  const opener = openerFence(line2, column);
+  if (!opener)
+    return false;
+  const probe = `{table}
+${trimPadding(line2.slice(opener.start))}{data-carve-lsp-probe=1}
+${opener.fence}
+`;
+  const [block] = parse(probe).children;
+  return block?.attrs?.keyValues?.some(([key]) => key === "data-carve-lsp-probe") ?? false;
+}
+function gluedRunEnds(line2, open2) {
+  let at = open2;
+  while (line2[at] === "{") {
+    const tokens = [];
+    const end = blockTokens(line2, at + 1, tokens);
+    if (tokens.length === 0 || end === -1 || tokens.some((token) => /\s/.test(token.key)))
+      return false;
+    at = end;
+  }
+  return trimPadding(line2.slice(at)) === "";
+}
+function trimPadding(text2) {
+  let end = text2.length;
+  while (end > 0 && (text2[end - 1] === " " || text2[end - 1] === "	"))
+    end -= 1;
+  return text2.slice(0, end);
 }
 
 // node_modules/@markup-carve/carve-lsp/dist/table-diagnostics.js
@@ -61430,22 +61571,46 @@ var TableDiagnosticCollector = class {
       return;
     const rows = tableRows3(node);
     const columns2 = Math.max(0, ...rows.map((row) => row.cells?.length ?? 0));
-    for (let attrLine = node.pos.startLine - 1; attrLine < ownStartLine(node.pos, this.lines); attrLine += 1) {
-      for (const attr2 of positionalAttributes(this.lines[attrLine] ?? "")) {
-        if (attr2.values.length > columns2) {
-          this.diagnostics.push(diagnostic("table-column-arity", DiagnosticSeverity.Error, attrLine, attr2.start, attr2.end, `${attr2.name} has ${attr2.values.length} entries for a ${columns2}-column table.`));
-        }
+    const effective = /* @__PURE__ */ new Map();
+    const ownLine = ownStartLine(node.pos, this.lines);
+    for (let attrLine = node.pos.startLine - 1; attrLine < ownLine; attrLine += 1) {
+      const text2 = this.lines[attrLine] ?? "";
+      if (/^\s*(?:>\s*)*%%/.test(text2))
+        continue;
+      const from = attrLine === node.pos.startLine - 1 ? astColumnToCharacter(text2, node.pos.startColumn ?? 1) : 0;
+      for (const attr2 of positionalAttributes(text2, from))
+        merge(effective, { ...attr2, line: attrLine });
+    }
+    const column = astColumnToCharacter(this.lines[ownLine] ?? "", node.pos.startColumn ?? 1);
+    for (const attr2 of openerAttributes(this.lines[ownLine] ?? "", column))
+      merge(effective, { ...attr2, line: ownLine });
+    for (const attr2 of effective.values()) {
+      if (POSITIONAL.has(attr2.name) && attr2.values.length > columns2 && positionalListValid(attr2)) {
+        this.diagnostics.push(diagnostic("table-column-arity", DiagnosticSeverity.Error, attr2.line, attr2.start, attr2.end, `${attr2.name} has ${attr2.values.length} entries for a ${columns2}-column table.`));
       }
     }
   }
 };
-function positionalAttributes(line2) {
-  const attrs = [];
-  for (const match of line2.matchAll(/\b(aligns|valigns|widths)=(?:"([^"]*)"|'([^']*)'|([^\s}]+))/g)) {
-    const raw3 = match[2] ?? match[3] ?? match[4] ?? "";
-    attrs.push({ name: match[1], values: raw3.split(","), start: match.index, end: match.index + match[0].length });
-  }
-  return attrs;
+var POSITIONAL = /* @__PURE__ */ new Set(["aligns", "valigns", "widths"]);
+function merge(effective, attr2) {
+  const key = attr2.name.toLowerCase();
+  effective.set(key, { ...attr2, name: effective.get(key)?.name ?? attr2.name });
+}
+var COLUMN_FIELD = { aligns: "align", valigns: "valign", widths: "width" };
+function positionalListValid(attr2) {
+  const value = attr2.values.join(",").replace(/["\\]/g, "\\$&");
+  const [table3] = parse(`{${attr2.name}="${value}"}
+| x |
+`).children;
+  const field = COLUMN_FIELD[attr2.name];
+  return (table3?.columns ?? []).some((column) => column[field] !== void 0);
+}
+function positionalAttributes(line2, from = 0) {
+  return attributeTokens(line2, from).filter((token) => (token.kind === "pair" || token.kind === "word") && POSITIONAL.has(token.key.toLowerCase())).map((token) => ({ name: token.key, values: token.kind === "word" || token.value === "" ? [] : token.value.split(","), start: token.start, end: token.end }));
+}
+function openerAttributes(line2, column) {
+  const from = openerAttributesStart(line2, column);
+  return from === -1 || !openerRunAccepted(line2, column) ? [] : positionalAttributes(line2, from);
 }
 function diagnostic(code3, severity, line2, start, end, message2) {
   return { code: code3, severity, source: "carve", message: message2, range: {
@@ -61453,6 +61618,48 @@ function diagnostic(code3, severity, line2, start, end, message2) {
     end: { line: line2, character: end }
   } };
 }
+
+// node_modules/@markup-carve/carve-lsp/dist/lint-controls.js
+var CONTROL2 = /^(carve-lint-disable-line|carve-lint-disable-next-line|carve-lint-disable|carve-lint-enable)(?:[ ,]+(.*))?$/;
+var LintControls = class {
+  controls = [];
+  constructor(document, lines3) {
+    walkNodes(document, (node) => {
+      if (node.type !== "comment" || node.form !== "line" || typeof node.value !== "string" || !node.pos?.startLine)
+        return;
+      const line2 = node.pos.startLine - 1;
+      const text2 = lines3[line2] ?? "";
+      const marker = text2.indexOf("%%", astColumnToCharacter(text2, node.pos.startColumn ?? 1));
+      if (marker === -1 || !/^%% [^ ]/.test(text2.slice(marker)))
+        return;
+      const match = CONTROL2.exec(node.value);
+      if (!match)
+        return;
+      const rules = (match[2] ?? "").split(/[ ,]+/).filter(Boolean);
+      this.controls.push({ keyword: match[1], line: line2, column: node.pos.startColumn ?? 1, rules });
+    });
+    this.controls.sort((a, b) => a.line - b.line || a.column - b.column);
+  }
+  /** Whether `rule` is suppressed for a finding reported on the 0-based `line`. */
+  suppressed(rule, line2) {
+    let documentScope = false;
+    for (const control of this.controls) {
+      if (control.line > line2)
+        break;
+      if (control.rules.length > 0 && !control.rules.includes(rule))
+        continue;
+      if (control.keyword === "carve-lint-disable-line" && control.line === line2)
+        return true;
+      if (control.keyword === "carve-lint-disable-next-line" && control.line === line2 - 1)
+        return true;
+      if (control.keyword === "carve-lint-disable")
+        documentScope = true;
+      if (control.keyword === "carve-lint-enable")
+        documentScope = false;
+    }
+    return documentScope;
+  }
+};
 
 // node_modules/@markup-carve/carve-lsp/dist/colon-fences.js
 var OPAQUE_TYPES = /* @__PURE__ */ new Set(["code_block", "raw_block", "comment"]);
@@ -61669,13 +61876,13 @@ function footnotePos(doc, label) {
 // node_modules/@markup-carve/carve-lsp/dist/analysis-tree.js
 var OUTLINE_TYPES = /* @__PURE__ */ new Set(["heading", "figure_group", "snippet_definition"]);
 var INLINE_HOSTS2 = /* @__PURE__ */ new Set(["heading", "paragraph"]);
-function collectAnalysisTree(source, document, prepared) {
-  const tables = new TableDiagnosticCollector(source);
+function collectAnalysisTree(source, document, prepared, tableChecks = true) {
+  const tables = tableChecks ? new TableDiagnosticCollector(source) : void 0;
   const fences = new ColonFenceCollector(source, prepared);
   const outline = [];
   const headings = [];
   walkNodes(document.children, (node, ancestors) => {
-    tables.visit(node, ancestors);
+    tables?.visit(node, ancestors);
     fences.visit(node, ancestors);
     if (isHeading(node) && node.pos?.startLine !== void 0 && !ancestors.some((parent) => INLINE_HOSTS2.has(parent.type ?? ""))) {
       headings.push({ heading: node, ancestors: [...ancestors] });
@@ -61685,7 +61892,7 @@ function collectAnalysisTree(source, document, prepared) {
     }
   });
   outline.sort((a, b) => (a.pos?.startLine ?? 0) - (b.pos?.startLine ?? 0));
-  return { tables: tables.diagnostics, fences: fences.finish(), outline, headings };
+  return { tables: tables?.diagnostics ?? [], fences: fences.finish(), outline, headings };
 }
 function isHeading(node) {
   return node.type === "heading" && typeof node.level === "number";
@@ -61735,7 +61942,7 @@ function analyzeCarve(source, options = {}) {
   lintDiagnostics.push(...snippetRenderFindings(source, includes.documents, includeConfig));
   const included = includeConfig && lintDiagnostics.some((entry) => entry.file !== void 0) ? safeParse(source, v2IncludeConfig(options.includes ?? {})) : void 0;
   report5.engineFindings(lintDiagnostics, includes, included);
-  const tree = doc && prepared ? collectAnalysisTree(source, doc, prepared) : void 0;
+  const tree = doc && prepared ? collectAnalysisTree(source, doc, prepared, ruleOptedIn(options.lint?.severities, "table-column-arity")) : void 0;
   report5.structure(tree, doc, prepared);
   report5.includeWarnings(includes);
   return {
@@ -61799,7 +62006,11 @@ var AnalysisDiagnostics = class {
     }
   }
   structure(tree, doc, prepared) {
-    this.diagnostics.push(...tree?.tables ?? tableDiagnostics(this.source, doc ?? void 0));
+    if (ruleOptedIn(this.options.lint?.severities, "table-column-arity")) {
+      const tables = tree?.tables ?? tableDiagnostics(this.source, doc ?? void 0);
+      const controls = doc ? new LintControls(doc.children, sourceLines3(this.source)) : void 0;
+      this.diagnostics.push(...tables.filter((item) => !controls?.suppressed("table-column-arity", item.range.start.line)));
+    }
     for (const fence2 of (tree?.fences ?? colonFenceStructure(this.source, prepared)).diagnostics) {
       const duplicate = this.diagnostics.some((entry) => entry.code === fence2.code && entry.range.start.line === fence2.range.start.line && entry.range.start.character === fence2.range.start.character);
       if (!duplicate)
@@ -62042,9 +62253,6 @@ function walkOutline(doc) {
   });
   return entries3.sort((a, b) => (a.pos?.startLine ?? 0) - (b.pos?.startLine ?? 0));
 }
-function isPanel(node) {
-  return isFigure(node) || node.type === "table";
-}
 function figureGroupSymbol(group, lines3) {
   const range = blockRange(group, lines3);
   const panels = group.children.filter(isPanel);
@@ -62116,7 +62324,7 @@ function plainText2(nodes) {
     else if (node.type === "literal_inline")
       out += node.value;
     else if (node.type === "caption_number")
-      out += String(node.n);
+      out += node.n === void 0 ? "#" : String(node.n);
     else if (node.type === "symbol")
       out += `:${node.name}:`;
     else if (node.type === "mention")
@@ -62166,6 +62374,10 @@ function lintRules(severities) {
   if (known.length === 0)
     return void 0;
   return Object.fromEntries(known.map(([id, severity]) => [id, severity === "off" ? "off" : "on"]));
+}
+function ruleOptedIn(severities, id) {
+  const severity = severities?.[id];
+  return severity !== void 0 && severity !== "off";
 }
 function lintWithUpgrade(source, options, upgrade) {
   if (!upgrade)
