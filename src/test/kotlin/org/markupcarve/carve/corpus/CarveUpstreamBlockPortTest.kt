@@ -185,11 +185,39 @@ class CarveUpstreamBlockPortTest {
 
     @Test
     fun anUnterminatedEmbeddedStringStopsAtTheCloser() {
-        for (src in listOf("  ```csv\n  foo,\"unfinished\n  ```\n# After\n", ":: T\n: ```csv\n  foo,\"unfinished\n  ```\n# After\n")) {
+        for (
+            src in listOf(
+                "  ```csv\n  foo,\"unfinished\n  ```\n# After\n",
+                ":: T\n: ```csv\n  foo,\"unfinished\n  ```\n# After\n",
+                ":: t\n: a\n  ```csv\n  foo,\"unfinished\n  ```\n# After\n",
+            )
+        ) {
             val closer = scopesWith(withCsv, src, "```\n#")
             assertTrue("$src: closer lost its fence scope: $closer", closer.contains("keyword.control.raw.end.carve"))
             val after = scopesWith(withCsv, src, "After")
             assertFalse("$src: heading still in the CSV string: $after", after.contains("string.quoted.double.csv"))
         }
+    }
+
+    @Test
+    fun aNestedDefinitionFenceLeavesAShallowerCloserToTheItem() {
+        // The two-space fence opens a block of the item, holding `  y`.
+        val src = "- a\n\n  :: T\n  : ```js\n    x\n  ```\n    y\n  ```\n"
+        assertHas(src, "    y", fenced)
+    }
+
+    @Test
+    fun aMarkerLineTableKeepsItsOwnRowsOnly() {
+        // A column-0 row is a table of its own, outside the `<dd>`.
+        assertHas(":: T\n: | x |\n| y |\n+ z |\n", "| y |", row)
+        assertHas(":: T\n: | x |\n| y |\n+ z |\n", "+", continuation)
+        // C2-B-175: an indented comment-only line keeps the row open.
+        assertHas(":: T\n: | x |\n  %% note\n  + z |\n", "+", continuation)
+    }
+
+    @Test
+    fun aTermKeepsInlineMarkupAcrossItsLazyLines() {
+        // `<dt><strong>T\nhere</strong></dt>`.
+        assertHas(":: *T\n   here*\n: body\n", "here", "markup.bold.carve")
     }
 }

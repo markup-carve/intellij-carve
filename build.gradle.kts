@@ -491,6 +491,7 @@ val upstreamRulesCoveredLocally = mapOf(
     "description-lists-at-top-level" to CoveredLocally("description-lists", "definition-term-scope.crv"),
     "description-body-at-top-level" to CoveredLocally("description-body", "definition-term-scope.crv"),
     "lists-at-top-level" to CoveredLocally("lists", "bare-dot-ordered-markers.crv"),
+    "metadata-block" to CoveredLocally("frontmatter", "metadata-after-attributes.crv"),
 )
 
 // Upstream rule -> the local rule that highlights the same construct, for upstream rules
@@ -515,7 +516,6 @@ val upstreamRulesUnrunnableHere = mapOf(
     "fenced-code-languages-in-colon-container-5" to
         CoveredLocally("fenced-code-languages", "fence-in-colon-container-5.crv"),
     "fence-attributes-rest" to CoveredLocally("opener-attribute-run", "opener-attribute-run.crv"),
-    "metadata-block" to CoveredLocally("frontmatter", "metadata-after-blank-line.crv"),
 )
 
 // `rule=fixture;rule=fixture` - the one shape a system property can carry, and the shape
