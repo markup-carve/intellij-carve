@@ -218,6 +218,9 @@ class CarvePreviewPanel(
 
     init {
         panel.add(browser.component, BorderLayout.CENTER)
+        CarveSettings.getInstance(project).observeView(this) {
+            if (pageReady && !disposed) applyZoom(initial = false)
+        }
 
         copyQuery.addHandler { request ->
             val prefix = "$copyToken\n"
@@ -285,7 +288,7 @@ class CarvePreviewPanel(
                     pageReady = true
                     lastSyncedLine = -1 // fresh page: nothing has been synced to it yet
                     ApplicationManager.getApplication().invokeLater {
-                        if (!disposed) syncFromEditor()
+                        if (!disposed) applyZoom(initial = true)
                     }
                 }
             },
@@ -357,6 +360,7 @@ class CarvePreviewPanel(
     }
 
     val component: JComponent get() = panel
+    val focusComponent: JComponent get() = browser.component
 
     private fun isDarkTheme(): Boolean {
         val background = EditorColorsManager.getInstance().globalScheme.defaultBackground
@@ -367,6 +371,22 @@ class CarvePreviewPanel(
     private fun scheduleUpdate() {
         updatePending.set(true)
         updateTimer.restart()
+    }
+
+    /** On page load the editor always aligns the preview; a later zoom change does so only while the editor leads. */
+    private fun applyZoom(initial: Boolean) {
+        val percent = CarveSettings.getInstance(project).previewZoom
+        browser.cefBrowser.executeJavaScript(
+            "if (window.carveSetZoom) window.carveSetZoom($percent);",
+            browser.cefBrowser.url,
+            0,
+        )
+        val editorLeads = includeDependencies.none { it.resolved } &&
+            sourceEditor?.takeUnless { it.isDisposed }?.component?.isShowing == true
+        if (initial || editorLeads) {
+            lastSyncedLine = -1
+            syncFromEditor()
+        }
     }
 
     private fun updateTheme() {

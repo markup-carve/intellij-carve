@@ -620,6 +620,18 @@ $carveCss
             }
         };
 
+        // Zoom keeps the reading position by scroll ratio; without the guard the restore
+        // would report a source line and move a hidden editor.
+        window.carveSetZoom = function (percent) {
+            programmaticScrollUntil = Date.now() + 350;
+            userScrollIntentUntil = 0;
+            clearTimeout(scrollReportTimer);
+            var s = document.scrollingElement || document.documentElement;
+            var ratio = s.scrollHeight ? s.scrollTop / s.scrollHeight : 0;
+            document.documentElement.style.zoom = percent + '%';
+            s.scrollTop = ratio * s.scrollHeight;
+        };
+
         // Find the last source anchor at or above the top edge. A paragraph can
         // occupy more than one screen, so the first anchor below the edge is wrong.
         function topSourceLine() {

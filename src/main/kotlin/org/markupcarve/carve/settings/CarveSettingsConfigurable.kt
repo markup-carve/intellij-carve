@@ -156,6 +156,13 @@ class CarveSettingsConfigurable(private val project: Project) : BoundConfigurabl
                 }
             }
 
+            group("Preview layout") {
+                row { checkBox("Stack preview below editor").bindSelected(settings::verticalSplit) }
+                row("Preview zoom (%):") {
+                    spinner(CarveSettings.ZOOM_RANGE, 10).bindIntValue(settings::previewZoom)
+                }
+            }
+
             group("Preview Security") {
                 row {
                     checkBox("Render raw HTML in trusted projects")
