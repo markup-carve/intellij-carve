@@ -85,4 +85,25 @@ class CarveDefinitionBoundaryTest {
         assertFalse(scope(src, "x").contains("markup.bold.carve"))
         assertTrue(scope(src, "After").contains("markup.heading.carve"))
     }
+
+    @Test
+    fun aTermOnANestedMarkerLineHasItsOwnDefinitionColumn() {
+        val src = "- :: t\n  : :: inner\n    : ```js\n      code\n      ```\n  : next\n"
+        assertTrue(scope(src, "code").contains("meta.embedded.block.javascript"))
+        assertFalse(scope(src, "next").contains(raw))
+        for (marker in listOf("-   ", "1.  ", "- [x]   ")) {
+            val indent = "\t".repeat(marker.length / 4)
+            val term = "${marker}:: t\n$indent: body\n"
+            assertTrue(CarveTextMateTokenizer.tokenize(term).last { ":" in it.text }.scope.contains(definition))
+        }
+        val nested = "  ```carve\n  ```js\n  x\n  ```\n# After\n"
+        assertTrue(scope(nested, "After").contains("markup.heading.carve"))
+    }
+
+    @Test
+    fun pythonTripleQuotesKeepTheirContentsUntilTheCloser() {
+        val src = "- item\n\n  ```py\n  s = \"\"\"first\n  if x:\n  \"\"\"\n  ```\n# After\n"
+        assertTrue(scope(src, "if x").contains("string.quoted.multi.python"))
+        assertFalse(scope(src, "After").contains(raw))
+    }
 }

@@ -109,7 +109,7 @@ function cssPatterns(key, include) {
       ? `^(?!${BARE_FENCE})` : `^(?!${BARE_FENCE})(?=[ \\t]|$)`,
   }
   return [
-    { ...guard, name: 'comment.block.css', begin: String.raw`^[ \t]*/\*`, end: String.raw`\*/|^(?=${BARE_FENCE})` },
+    { ...guard, name: 'comment.block.css', begin: String.raw`^[ \t]*/\*(?!.*\*/)`, end: String.raw`\*/|^(?=${BARE_FENCE})` },
     {
       ...guard, begin: String.raw`^([^{}]*)(\{)[ \t]*$`, end: String.raw`\}|^(?=${BARE_FENCE})`,
       beginCaptures: {
@@ -147,6 +147,17 @@ function embeddedPatterns(id, scopes, key) {
       ? multilineOpener.replaceAll(comment, '#.*$').replaceAll('/(?![*/])', '/').replaceAll('/(){}', '/#(){}')
       : multilineOpener
     include.unshift({ match: opener })
+    if (python) {
+      const guard = key === 'fenced-code-languages-at-a-body-column' ? {} : {
+        while: key === 'fenced-code-languages-at-an-indent'
+          ? `^(?!${BARE_FENCE})` : `^(?!${BARE_FENCE})(?=[ \\t]|$)`,
+      }
+      include.unshift({
+        ...guard, begin: String.raw`^([^"'\n]*?)("{3}|'{3})(?!.*\2)`,
+        beginCaptures: { 2: { name: 'string.quoted.multi.python' } },
+        end: String.raw`\2|^(?=${BARE_FENCE})`, contentName: 'string.quoted.multi.python',
+      })
+    }
     if (['javascript', 'typescript', 'javascriptreact', 'typescriptreact'].includes(id)) {
       const tokens = { patterns: scopes.map((scope) => ({ include: scope })) }
       include[0] = { match: opener.replaceAll(comment,
@@ -196,7 +207,8 @@ function languageRule(generic, [id, words, scopes], whileGuard, key) {
         end: String.raw`^[ \t]*\1(?!%)[ \t]*$|^(?=${BARE_FENCE})` +
           (key === 'fenced-code-languages-on-a-description-marker-line' ? '|^(?=\\S)' : '') },
       { begin: String.raw`^[ \t]*(\x60{3,})(?=[^\x60\n]*\S)[^\x60\n]*$`,
-        end: String.raw`^[ \t]*\1[ \t]*$|^(?=[ \t]*\1\x60+[ \t]*$)`,
+        end: String.raw`^(?=${BARE_FENCE})` +
+          (key === 'fenced-code-languages-on-a-description-marker-line' ? '|^(?=\\S)' : ''),
         name: 'markup.raw.block.fenced.code.carve' },
       { include: '#divs' }, { include: '#headings' }, { include: '#tables' }, { include: '#block-quotes' },
       { match: String.raw`^[ \t]*([-*]) +(\[[ xX\-_>/!?]\] +)?`, name: 'markup.list.unnumbered.carve',
@@ -345,19 +357,29 @@ function splice(text, entries) {
 // on each line. Only the residual spaces must be captured literally.
 function termColumns(text, grammar) {
   const [wrapper, plain, bullet] = grammar.repository.lists.patterns
+  const markers = grammar.repository.lists.patterns.find((rule) => rule.beginCaptures?.[8] && !rule.while)
   const patterns = []
   for (let depth = 1; depth <= 99; depth++) {
     const stops = String.raw`(?: {4}| {0,3}\t){${depth}}`
     const column = stops + '\\1'
     patterns.push({
       ...plain,
-      patterns: plain.patterns.map((rule) => rule.beginCaptures ? {
+      patterns: plain.patterns.map((rule) => rule.beginCaptures && !rule.beginCaptures[4] ? {
         ...rule, begin: rule.begin.replace('([ \\t]+)', stops + '( {0,3})'),
         end: rule.end.replace('\\1', column), while: rule.while.replace('\\1', column),
       } : rule),
       begin: plain.begin.replace('([ \\t]+)', stops + '( {0,3})'),
       end: plain.end.replace('\\1', column), while: plain.while.replace('\\1', column),
     })
+    if (depth >= 4) {
+      const indent = String.raw`(?: {4}| {0,3}\t){${Math.floor(depth / 4)}}` + ' '.repeat(depth % 4)
+      patterns.push({
+        ...plain,
+        begin: markers.begin.replace('^', `^(?=[^\\t\\n]{${depth}}:: )`),
+        beginCaptures: markers.beginCaptures,
+        end: plain.end.replace('\\1', indent), while: plain.while.replace('\\1', indent),
+      })
+    }
     if (depth >= 5) {
       patterns.push(chainTerm(plain, bullet, depth, false), chainTerm(plain, bullet, depth, true))
     }
