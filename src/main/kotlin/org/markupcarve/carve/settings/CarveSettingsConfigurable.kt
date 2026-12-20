@@ -120,6 +120,13 @@ class CarveSettingsConfigurable(private val project: Project) : BoundConfigurabl
                 }
             }
 
+            group("Paste and Drop") {
+                row("Image folder:") {
+                    textField().bindText(settings::imageFolder)
+                        .comment("Relative to the Carve document. Leave empty to use images/.")
+                }
+            }
+
             group("Includes") {
                 row {
                     text(

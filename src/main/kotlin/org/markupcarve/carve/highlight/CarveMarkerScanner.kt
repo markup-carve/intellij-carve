@@ -144,7 +144,15 @@ object CarveMarkerScanner {
     private val DESCRIPTION_TERM = Regex("""^[ \t]*::[ \t]+\S""")
     private val ATTRIBUTE_LINE = Regex("""^[ \t]*$ATTR_BLOCK[ \t]*$""")
 
-    fun scan(text: String): List<Span> {
+    fun scan(text: String): List<Span> = scan(text) {}
+
+    fun inFence(text: String, offset: Int): Boolean {
+        var inside = false
+        scan(text) { if (offset in it) inside = true }
+        return inside
+    }
+
+    private fun scan(text: String, fenced: (IntRange) -> Unit): List<Span> {
         val spans = ArrayList<Span>()
         val lines = splitKeepingOffsets(text)
         var fence: Fence? = null
@@ -181,6 +189,7 @@ object CarveMarkerScanner {
             if (active != null) {
                 val offset = active.bodyOffset(line, depth)
                 if (offset != null) {
+                    fenced(lineStart..lineStart + line.length)
                     if (active.depth > 0) QUOTE.find(line)?.let {
                         spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.QUOTE_MARKER)
                     }
@@ -217,6 +226,7 @@ object CarveMarkerScanner {
                     (if (depth == 0) inList else depth == prevDepth && quoted.lastOrNull()?.list == true)
                 val opened = openFence(body, depth, opens)
                 if (opened != null) {
+                    fenced(lineStart..lineStart + line.length)
                     if (depth != prevDepth) quoted.clear()
                     if (depth > 0) prune(outer, line)
                     fence = opened.withOwners(body, depth, outer, quoted)

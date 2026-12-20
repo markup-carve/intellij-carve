@@ -24,6 +24,8 @@ The language server needs Node.js 20 or newer. It uses the executable set under 
 
 Use the editor toolbar to show the editor, preview, or both. The IDE remembers your choice per file. In **Settings → Carve → Preview layout**, stack the preview below the editor or change the project zoom. The toolbar also adjusts zoom from 50% to 300%. Click the percentage to reset it. With focus in the split editor, use **Ctrl+Alt+=**, **Ctrl+Alt+-**, or **Ctrl+Alt+0** to zoom in, zoom out, or reset.
 
+Paste rich HTML to import it as Carve, or paste tab-separated spreadsheet rows to make a table with the first row as headers. Undo once to restore the plain text. Inside fenced code, paste keeps the IDE default. Paste an image or drop an image file to copy it beside the document and insert a relative image link. Change the default `images/` folder under **Settings → Tools → Carve → Paste and Drop**. Existing files are preserved.
+
 Open a `.crv` file to edit beside its live preview. Right-click a Markdown or HTML file in the Project view and choose **Import as Carve** to create a `.crv` file beside it. Click a local link in the preview to open a file inside the project in the IDE; a `.crv` link with a heading fragment moves to that heading. Links outside the project root remain blocked. Scrolling either pane moves the other to the nearest source block when the renderer provides source lines. Reverse sync pauses for expanded includes, whose rendered lines do not identify positions in the open file.
 
 ### Export to PDF
