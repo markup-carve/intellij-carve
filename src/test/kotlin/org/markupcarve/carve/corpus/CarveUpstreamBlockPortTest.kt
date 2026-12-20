@@ -414,4 +414,53 @@ class CarveUpstreamBlockPortTest {
             assertHas(orphan, "after", "markup.bold.carve")
         }
     }
+
+    @Test
+    fun embeddedRecordsReleaseAllScopesAtTheCloser() {
+        for (language in listOf("csv", "tsv")) {
+            val grammar = CarveTextMateTokenizer.grammarsTogether(File("src/main/resources/textmate/$language.tmLanguage.json"))
+            val sep = if (language == "csv") "," else "\t"
+            for (prefix in listOf("  ", ":: t\n: ", "- :: t\n  : ", "- item\n\n  :: t\n  : desc\n    ")) {
+                val src = "$prefix```$language\n    a${sep}b\n    1${sep}2\n    ```\n\n    *after*\n"
+                assertTrue(scopesWith(grammar, src, "1").contains("meta.embedded.block.$language"))
+                val after = scopesWith(grammar, src, "after")
+                assertFalse("$src: $after", after.contains(fenced) || after.contains("meta.embedded.block"))
+                assertTrue("$src: $after", after.contains("markup.bold.carve"))
+            }
+        }
+    }
+
+    @Test
+    fun aTermCannotInterruptItemTextOrHoldAnIndependentFence() {
+        val lazy = "- item\n  :: term\n  : ```js\n    code\n\n    *after*\n"
+        assertLacks(lazy, "code", fenced)
+        assertHas(lazy, "after", "markup.bold.carve")
+        val block = "  :: T\n    ```js\nx\n    ```\n\n*after*\n"
+        assertHas(block, "x", "meta.embedded.block.javascript")
+        assertHas(block, "after", "markup.bold.carve")
+        val multiline = "  :: *first\n    term*\n  : *foo\n    bar*\n"
+        assertHas(multiline, "term", "markup.bold.carve")
+        assertHas(multiline, "bar", "markup.bold.carve")
+    }
+
+    @Test
+    fun orderedTermColumnsIncludeEveryDigit() {
+        for (width in 1..9) {
+            val marker = "1".repeat(width) + ". "
+            for (shift in -1..1) {
+                val indent = " ".repeat(marker.length + shift)
+                val src = "${marker}:: t\n$indent: ```js\n$indent  code\n"
+                if (shift == 0) assertHas(src, "code", fenced) else assertLacks(src, "code", fenced)
+            }
+        }
+    }
+
+    @Test
+    fun aMarkerLineBlockRespectsItsColumnAndFigurePrecedence() {
+        val sibling = "  - # H\n    ```js\n    x\n\n  - *next*\n"
+        assertLacks(sibling, "next", fenced)
+        assertHas(sibling, "next", "markup.bold.carve")
+        val group = "- # Heading\n\n  ::: figure\n  ![one](a.png)\n  :::\n  ^ Caption\n"
+        assertHas(group, "figure", "markup.other.figure-group.carve")
+    }
 }

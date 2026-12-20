@@ -107,6 +107,13 @@ function languageRule(generic, [id, words, scopes], whileGuard) {
     // The generic rule's own patterns come first: a quoted body line's `> ` belongs to the quote.
     return { ...rule, contentName, patterns: [...(generic.patterns ?? []), ...include] }
   }
+  // The bundled record grammars close their own nested scopes at a bare fence.
+  // Let those ends run before popping the embedding or the IDE retains parent scopes.
+  if (id === 'csv' || id === 'tsv') {
+    const boundary = whileGuard.replace(`(?!${BARE_FENCE})`, '')
+    const end = `^(?=${BARE_FENCE})`
+    return { ...rule, patterns: [{ begin: '\\G', while: boundary, end, contentName: embedded, patterns: include }] }
+  }
   // Measured: the IDE's TextMate engine honors `while` and resolves an include into
   // another registered grammar in the same syntax table (CarveFenceEmbedTest).
   return {

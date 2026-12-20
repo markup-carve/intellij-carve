@@ -12,7 +12,7 @@
   "repository": {
     "header": {
       "comment": "The first record. Its begin consumes the first field so #records, which starts at a line start, cannot open before the next line; no capture carries patterns, which the IntelliJ TextMate lexer ignores.",
-      "begin": "^(?:( *)(\")|([^\\t\\r\\n]+)|(\\t))",
+      "begin": "^(?![ \\t]*`{3,}[ \\t]*$)(?:( *)(\")|([^\\t\\r\\n]+)|(\\t))",
       "beginCaptures": {
         "2": {
           "name": "string.quoted.double.tsv punctuation.definition.string.begin.tsv"
@@ -24,14 +24,14 @@
           "name": "keyword.operator.separator.tsv"
         }
       },
-      "end": "(?=A)(?!A)",
+      "end": "(?=^[ \\t]*`{3,}[ \\t]*$)",
       "patterns": [
         {
           "include": "#records"
         },
         {
           "begin": "\\G(?<=\")",
-          "end": "\"(?!\")",
+          "end": "\"(?!\")|(?=^[ \\t]*`{3,}[ \\t]*$)",
           "endCaptures": {
             "0": {
               "name": "string.quoted.double.tsv punctuation.definition.string.end.tsv"
@@ -50,8 +50,8 @@
       ]
     },
     "records": {
-      "begin": "^",
-      "end": "(?=A)(?!A)",
+      "begin": "^(?![ \\t]*`{3,}[ \\t]*$)",
+      "end": "(?=^[ \\t]*`{3,}[ \\t]*$)",
       "patterns": [
         {
           "include": "#fields"
@@ -71,7 +71,7 @@
               "name": "string.quoted.double.tsv punctuation.definition.string.begin.tsv"
             }
           },
-          "end": "\"(?!\")",
+          "end": "\"(?!\")|(?=^[ \\t]*`{3,}[ \\t]*$)",
           "endCaptures": {
             "0": {
               "name": "string.quoted.double.tsv punctuation.definition.string.end.tsv"
@@ -103,7 +103,7 @@
               "name": "string.quoted.double.tsv punctuation.definition.string.begin.tsv"
             }
           },
-          "end": "\"(?!\")",
+          "end": "\"(?!\")|(?=^[ \\t]*`{3,}[ \\t]*$)",
           "endCaptures": {
             "0": {
               "name": "string.quoted.double.tsv punctuation.definition.string.end.tsv"
