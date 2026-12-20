@@ -105,7 +105,7 @@ internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKi
         val k = Regex.escape(key)
         val anchors = uses(source, """</#($k)>""") + fragments(source) + uses(source, """\{\{\s*\$($k)(?=[\s}|])""")
         if (to != null && to != from) return anchors to emptyList()
-        val footnoteDefined = Regex("""(?m)^ {0,3}\[\^$k]: +\S""").findAll(source).any { it.range.first !in excluded }
+        val footnoteDefined = Regex("""(?m)^ {0,3}\[\^$k]: [ \t]*\S""").findAll(source).any { it.range.first !in excluded }
         val labelDefined = Regex("""(?m)^ {0,3}\[([^\[\]]+)]:[ \t]+\S""").findAll(source)
             .any { it.range.first !in excluded && it.groupValues[1].replace(WHITESPACE, " ").trim() == key }
         val resolved = to != null

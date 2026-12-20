@@ -299,6 +299,8 @@ class DocumentLinksTest {
         for (bare in listOf("Some [^a].\n\n[^a]:", "Some [^a].\n\n[^a]:\tx")) {
             assertEquals(bare, bare.indexOf("a]"), use(LinkKind.REFERENCE, "a", bare, null))
         }
+        val tabbed = "Some [^a].\n\n[^a]: \tBody"
+        assertEquals(tabbed.indexOf("a]"), use(LinkKind.REFERENCE, "a", tabbed, source))
         val see = "[see @key]: important"
         assertEquals(see.indexOf("key"), use(LinkKind.CITATION, "key", see))
     }
