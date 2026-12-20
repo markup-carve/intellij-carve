@@ -1,5 +1,7 @@
 package org.markupcarve.carve.paste
 
+import com.intellij.codeInsight.editorActions.TextBlockTransferable
+import com.intellij.openapi.editor.CaretStateTransferableData
 import org.markupcarve.carve.CarveConverter
 import org.markupcarve.carve.CarveImportFormat
 import java.awt.Image
@@ -12,6 +14,7 @@ import java.nio.file.Path
 
 internal sealed interface TransferContent {
     val plain: String get() = ""
+    val isImage: Boolean get() = this is Picture || this is PictureFile
     fun convert(parent: Path, folder: String): String?
 
     class Html(override val plain: String, private val html: String) : TransferContent {
@@ -29,7 +32,7 @@ internal sealed interface TransferContent {
 
         private fun escape(cell: String) = buildString {
             for (char in cell) {
-                if (char in "\\|*/`[]{}$^") append('\\')
+                if (char in "<%\\|*/`[]{}$^") append('\\')
                 append(char)
             }
         }
@@ -60,6 +63,8 @@ internal sealed interface TransferContent {
         }
 
         private fun readFlavors(data: Transferable): TransferContent? {
+            // Native rich copies carry a styled HTML preformatted block for external applications.
+            if (data is TextBlockTransferable || data.isDataFlavorSupported(CaretStateTransferableData.FLAVOR)) return null
             if (data.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
                 val files = data.getTransferData(DataFlavor.javaFileListFlavor) as? List<*>
                 return (files?.singleOrNull() as? File)?.let(::imageFile)

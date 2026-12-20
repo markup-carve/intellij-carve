@@ -144,15 +144,16 @@ object CarveMarkerScanner {
     private val DESCRIPTION_TERM = Regex("""^[ \t]*::[ \t]+\S""")
     private val ATTRIBUTE_LINE = Regex("""^[ \t]*$ATTR_BLOCK[ \t]*$""")
 
-    fun scan(text: String): List<Span> = scan(text) {}
+    fun scan(text: String): List<Span> = scan(text, null)
 
     fun inFence(text: String, offset: Int): Boolean {
+        if (!text.contains("```") && !text.contains("~~~")) return false
         var inside = false
-        scan(text) { if (offset in it) inside = true }
+        scan(text, offset) { inside = true }
         return inside
     }
 
-    private fun scan(text: String, fenced: (IntRange) -> Unit): List<Span> {
+    private fun scan(text: String, caret: Int?, fenced: () -> Unit = {}): List<Span> {
         val spans = ArrayList<Span>()
         val lines = splitKeepingOffsets(text)
         var fence: Fence? = null
@@ -180,6 +181,7 @@ object CarveMarkerScanner {
 
         for (index in startIndex until lines.size) {
             val (line, lineStart) = lines[index]
+            if (caret != null && lineStart > caret) break
             if (index <= skipUntil) continue
 
             val prefix = QUOTE_PREFIX.find(line)
@@ -189,7 +191,7 @@ object CarveMarkerScanner {
             if (active != null) {
                 val offset = active.bodyOffset(line, depth)
                 if (offset != null) {
-                    fenced(lineStart..lineStart + line.length)
+                    if (caret != null && caret <= lineStart + line.length) fenced()
                     if (active.depth > 0) QUOTE.find(line)?.let {
                         spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.QUOTE_MARKER)
                     }
@@ -226,7 +228,7 @@ object CarveMarkerScanner {
                     (if (depth == 0) inList else depth == prevDepth && quoted.lastOrNull()?.list == true)
                 val opened = openFence(body, depth, opens)
                 if (opened != null) {
-                    fenced(lineStart..lineStart + line.length)
+                    if (caret != null && caret <= lineStart + line.length) fenced()
                     if (depth != prevDepth) quoted.clear()
                     if (depth > 0) prune(outer, line)
                     fence = opened.withOwners(body, depth, outer, quoted)
@@ -243,6 +245,7 @@ object CarveMarkerScanner {
 
             // A `%%` line is erased before layout, so the paragraph or table above continues past
             // it (markup-carve/carve#5012); a `%%%` block still ends them.
+            if (caret != null && lineStart > caret) break
             if (index <= skipUntil) {
                 paragraphOpen = false; lastWasTable = false
                 continue
@@ -297,7 +300,7 @@ object CarveMarkerScanner {
             val tableRow = TABLE_ROW.containsMatchIn(body) || (lastWasTable && CONTINUATION_ROW.containsMatchIn(body))
             if (tableRow) {
                 // Never a `|` inside an inline `code` span - that pipe is cell content.
-                for (m in PIPE.findAll(body)) {
+                if (caret == null) for (m in PIPE.findAll(body)) {
                     if (insideInlineCode(body, m.range.first)) continue
                     val at = lineStart + bodyStart + m.range.first
                     spans += Span(TextRange(at, at + 1), CarveColors.TABLE_PIPE)
@@ -335,7 +338,7 @@ object CarveMarkerScanner {
             val bullet = BULLET.find(line)
             val ordered = ORDERED.find(line)
             if (markersAllowed && (bullet != null || ordered != null)) {
-                bullet?.let { m ->
+                if (caret == null) bullet?.let { m ->
                     val chain = m.groups[2]!!.range
                     for (i in chain.first..chain.last) {
                         if (line[i] == '-' || line[i] == '*') {

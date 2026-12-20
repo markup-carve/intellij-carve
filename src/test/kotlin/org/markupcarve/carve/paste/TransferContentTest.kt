@@ -2,6 +2,7 @@ package org.markupcarve.carve.paste
 
 import org.junit.Assert.*
 import org.junit.Test
+import org.markupcarve.carve.CarveConverter
 import org.markupcarve.carve.highlight.CarveMarkerScanner
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
@@ -36,6 +37,15 @@ class TransferContentTest {
         for (text in listOf("paragraph", "a\tb\nc", "\t", "a\nb\tc")) {
             assertNull(TransferContent.read(StringSelection(text)))
         }
+    }
+
+    @Test
+    fun cellsCannotBecomeSpansOrComments() {
+        val content = requireNotNull(TransferContent.read(StringSelection("A\tB\n2\t<\n3\tabc %% remainder")))
+        val html = CarveConverter.toHtml(requireNotNull(content.convert(parent, "images")))
+        assertEquals(html, 4, Regex("<td[ >]").findAll(html).count())
+        assertTrue(html, "&lt;" in html)
+        assertTrue(html, "abc %% remainder" in html)
     }
 
     @Test

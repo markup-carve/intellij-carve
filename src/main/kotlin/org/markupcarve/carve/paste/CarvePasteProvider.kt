@@ -12,9 +12,11 @@ import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorModificationUtil
 import com.intellij.openapi.editor.FileDropEvent
 import com.intellij.openapi.editor.FileDropHandler
+import com.intellij.openapi.editor.RangeMarker
 import com.intellij.openapi.editor.actions.PasteAction
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.LocalFileSystem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -26,7 +28,9 @@ import java.nio.file.Path
 
 class CarvePasteProvider : PasteProvider {
     // PasteHandler calls enabled and perform consecutively. A clipboard Reader may only be read once.
-    private var pending: Pair<DataContext, TransferContent>? = null
+    private class Paste(val context: DataContext, val target: TransferTarget, val content: TransferContent)
+
+    private var pending: Paste? = null
 
     override fun getActionUpdateThread() = ActionUpdateThread.EDT
 
@@ -34,21 +38,22 @@ class CarvePasteProvider : PasteProvider {
         CommonDataKeys.EDITOR.getData(dataContext)?.let { TransferTarget.find(it) } != null
 
     override fun isPasteEnabled(dataContext: DataContext): Boolean {
-        if (!isPastePossible(dataContext)) return false
+        val editor = CommonDataKeys.EDITOR.getData(dataContext) ?: return false
+        val target = TransferTarget.find(editor) ?: return false
         val data = PasteAction.TRANSFERABLE_PROVIDER.getData(dataContext)?.produce() ?: return false
         val content = TransferContent.read(data) ?: return false
-        pending = dataContext to content
+        if (CarveMarkerScanner.inFence(editor.document.text, editor.caretModel.offset)) return false
+        pending = Paste(dataContext, target, content)
         ApplicationManager.getApplication().invokeLater {
-            if (pending?.first === dataContext) pending = null
+            if (pending?.context === dataContext) pending = null
         }
         return true
     }
 
     override fun performPaste(dataContext: DataContext) {
-        val content = pending?.takeIf { it.first === dataContext }?.second ?: return
+        val paste = pending?.takeIf { it.context === dataContext } ?: return
         pending = null
-        val editor = CommonDataKeys.EDITOR.getData(dataContext) ?: return
-        TransferTarget.find(editor)?.insert(content)
+        paste.target.insert(paste.content)
     }
 }
 
@@ -61,6 +66,7 @@ class CarveImageDropHandler : FileDropHandler {
             1 -> TransferContent.imageFile(e.files.single())
             else -> null
         } ?: return@withContext false
+        if (CarveMarkerScanner.inFence(editor.document.text, editor.caretModel.offset)) return@withContext false
         if (!EditorModificationUtil.requestWriting(editor)) return@withContext false
         target.insert(content)
         true
@@ -78,7 +84,8 @@ private class TransferTarget(val editor: Editor, val project: Project, val paren
             replace(start, caret.selectionEnd, plain, "Paste Text")
         }
         val end = if (plain.isEmpty()) caret.selectionEnd else start + plain.length
-        val stamp = document.modificationStamp
+        val marker = document.createRangeMarker(start, end)
+        val original = document.getText(TextRange(start, end))
         val folder = CarveSettings.getInstance(project).imageFolder
         val app = ApplicationManager.getApplication()
         app.executeOnPooledThread {
@@ -87,19 +94,42 @@ private class TransferTarget(val editor: Editor, val project: Project, val paren
             } catch (_: IOException) {
                 null
             }
-            if (result != null && (content is TransferContent.Picture || content is TransferContent.PictureFile)) {
-                LocalFileSystem.getInstance().refreshAndFindFileByNioFile(parent.resolve(result.removePrefix("![](").removeSuffix(")")))
+            if (content.isImage && result != null) {
+                val relative = result.removePrefix("![](").removeSuffix(")")
+                LocalFileSystem.getInstance().refreshAndFindFileByNioFile(parent.resolve(relative))
             }
             app.invokeLater {
-                if (project.isDisposed || editor.isDisposed || !document.isWritable) return@invokeLater
-                if (stamp != document.modificationStamp) return@invokeLater
-                if (result == null) {
-                    HintManager.getInstance().showErrorHint(editor, "Could not import clipboard content or image")
-                } else if (result != plain) {
-                    replace(start, end, result, "Convert to Carve")
+                try {
+                    if (!project.isDisposed && !editor.isDisposed) finish(marker, original, content, result)
+                } finally {
+                    marker.dispose()
                 }
             }
         }
+    }
+
+    private fun finish(marker: RangeMarker, original: String, content: TransferContent, result: String?) {
+        if (result == null) {
+            HintManager.getInstance().showErrorHint(editor, "Could not import clipboard content or image")
+            return
+        }
+        val range = if (marker.isValid) TextRange(marker.startOffset, marker.endOffset) else null
+        if (range == null || !document.isWritable || document.getText(range) != original) {
+            if (content.isImage) {
+                HintManager.getInstance().showErrorHint(editor, "Image insertion canceled. Saved link: $result")
+            }
+            return
+        }
+        val text = if (content is TransferContent.Cells) tableBlock(range, result, content.plain) else result
+        if (text != content.plain) replace(range.startOffset, range.endOffset, text, "Convert to Carve")
+    }
+
+    private fun tableBlock(range: TextRange, table: String, plain: String): String {
+        val chars = document.charsSequence
+        val before = if (range.startOffset > 0 && chars[range.startOffset - 1] != '\n') "\n" else ""
+        val followedByText = range.endOffset < chars.length && chars[range.endOffset] != '\n'
+        val after = if (followedByText || plain.endsWith('\n')) "\n" else ""
+        return before + table + after
     }
 
     private fun replace(start: Int, end: Int, text: String, name: String) {
@@ -122,7 +152,6 @@ private class TransferTarget(val editor: Editor, val project: Project, val paren
             val document = editor.document
             val file = FileDocumentManager.getInstance().getFile(document) ?: return null
             if (file.fileType != CarveFileType || !file.isInLocalFileSystem || !document.isWritable) return null
-            if (CarveMarkerScanner.inFence(document.text, editor.caretModel.offset)) return null
             return TransferTarget(editor, project, file.toNioPath().parent ?: return null)
         }
     }
