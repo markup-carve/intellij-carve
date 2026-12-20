@@ -18,7 +18,8 @@ Carve 0.2.3 highlights attribute blocks on fence and div openers, keeps code fen
 
 ### Improvements
 
-- Built on Carve 0.2.3: preview, export and import apply attribute blocks on fence and div openers, and the eight style lint rules are off by default. The language server keeps carve-lsp 0.2.2 with the 0.2.3 engine, and preview highlighting keeps carve-grammars 0.2.5 (#373).
+- Built on Carve 0.2.3: preview, export and import apply attribute blocks on fence and div openers, and the eight style lint rules are off by default. Preview highlighting keeps carve-grammars 0.2.5 (#373).
+- The bundled language server is carve-lsp 0.2.4. Table actions insert, delete and move rows and columns, set column alignment and sort rows by a column. Fragment links follow render order, and references, rename and cross-reference targets follow the engine (#377, #378).
 
 **Full Changelog**: https://github.com/markup-carve/intellij-carve/compare/0.2.2...0.2.3
 
