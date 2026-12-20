@@ -303,4 +303,39 @@ class CarveUpstreamBlockPortTest {
         assertHas(src, "outside", "markup.bold.carve")
         assertLacks(src, "outside", fenced)
     }
+
+    @Test
+    fun aCommentOnlyLineKeepsADescriptionOrFootnoteBodyOpen() {
+        // C2-B-137: the fence stays in the `<dd>` and ends at the heading.
+        val src = ":: t\n: a\n\n%% note\n  ```js\n  x\n# Outside\n\n*after*\n"
+        assertHas(src, "Outside", "markup.heading.carve")
+        assertHas(src, "after", "markup.bold.carve")
+        val note = "[^n]: a\n\n%% note\n  ```js\n  x\n# Outside\n"
+        assertHas(note, "Outside", "markup.heading.carve")
+    }
+
+    @Test
+    fun aFenceOnAFootnoteMarkerLineIsAFencedBlock() {
+        // `<li id="fn1"><pre><code class="language-js">x</code></pre><p><strong>more</strong></p>`.
+        val src = "[^n]: ```js\n  x\n  ```\n\n  *more*\n\nSee [^n].\n"
+        assertHas(src, "x\n", "meta.embedded.block.javascript")
+        assertHas(src, "more", "markup.bold.carve")
+        assertHas(src, "[^n]:", "entity.name.reference.footnote.carve")
+    }
+
+    @Test
+    fun aNestedDefinitionFenceEndsAtItsOwnColumn() {
+        // `<dl><dt>inner</dt><dd><pre>…</pre></dd><dd><strong>next</strong></dd></dl>` inside the outer `<dd>`.
+        val src = ":: outer\n: a\n\n  :: inner\n  : ```js\n    x\n\n  : *next*\n: end\n"
+        assertHas(src, "next", "markup.bold.carve")
+        assertHas(src, ": end", definition)
+    }
+
+    @Test
+    fun aWideMarkerSeparatorStillOpensTheParagraph() {
+        // `<dd>description - x</dd><dd>second</dd>`.
+        val src = ":: t\n:     description\n- x\n: second\n"
+        assertLacks(src, "- x", "markup.list.unnumbered.carve")
+        assertHas(src, ": second", definition)
+    }
 }
