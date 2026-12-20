@@ -79,8 +79,9 @@ const VARIANTS = [
   ['fenced-code-languages', 'code-blocks', `(^|\\G)(?!${BARE_FENCE})`],
   ['fenced-code-languages-on-a-marker-line', 'code-fence-on-marker-line', null],
   ['fenced-code-languages-at-a-body-column', 'code-fence-at-body-column', null],
-  ['fenced-code-languages-at-an-indent', 'code-block-at-an-indent', null],
-  ['fenced-code-languages-on-a-description-marker-line', 'description-body-fence-at-column-zero', null],
+  ['fenced-code-languages-at-an-indent', 'code-block-at-an-indent', `(^|\\G)(?!${BARE_FENCE})`],
+  // The body also ends at a column-0 line, which the outer end cannot see past an open embedded region.
+  ['fenced-code-languages-on-a-description-marker-line', 'description-body-fence-at-column-zero', `(^|\\G)(?!${BARE_FENCE})(?=[ \\t]|$)`],
   ['fenced-code-languages-on-a-quote-marker-line', 'code-fence-on-quote-marker-line', null],
 ]
 

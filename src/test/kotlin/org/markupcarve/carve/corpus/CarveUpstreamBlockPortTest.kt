@@ -3,6 +3,7 @@ package org.markupcarve.carve.corpus
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * Block shapes vscode-carve v0.2.4 gets right through rules the IDE's TextMate engine cannot
@@ -99,12 +100,96 @@ class CarveUpstreamBlockPortTest {
         val table = ":: t\n: | a |\n  + b |\n"
         assertHas(table, "| a |", row)
         assertHas(table, "+", continuation)
-        // On an indented definition's marker line, inside a list item.
-        val nested = "- :: t\n  : ```js\n    x\n    ```\n"
+        // On an indented definition's marker line, inside a list item's body.
+        val nested = "- item\n\n  :: t\n  : ```js\n    x\n    ```\n"
         assertHas(nested, "```js", fenced)
         assertLacks(nested, "```js", inlineRaw)
         assertHas(nested, ":", definition)
         // A fence at the body column, under the marker line.
         assertHas(":: t\n: a\n  ```js\n  x\n  ```\n", "```js", fenced)
+    }
+
+    private val withCsv by lazy {
+        CarveTextMateTokenizer.grammarsTogether(File("src/main/resources/textmate/csv.tmLanguage.json"))
+    }
+
+    private fun scopesWith(grammar: CarveTextMateTokenizer.Grammar, src: String, needle: String): String {
+        val at = src.lastIndexOf(needle)
+        assertTrue("test input has no $needle", at >= 0)
+        var offset = 0
+        return buildString {
+            for (token in grammar.tokenize(src)) {
+                val start = offset
+                offset += token.text.length
+                if (start < at + needle.length && offset > at) append(token.scope).append(' ')
+            }
+        }
+    }
+
+    @Test
+    fun aContinuationRowFoldsAcrossAComment() {
+        // C2-B-175: `<tr><td>a b</td></tr>`.
+        assertHas("| a |\n%% note\n+ b |\n", "+", continuation)
+    }
+
+    @Test
+    fun aContinuationRowInADescriptionBodyNeedsARowAboveIt() {
+        // `<dd>+ b |</dd>`.
+        assertLacks(":: t\n: + b |\n", "+", continuation)
+        assertLacks(":: t\n: d\n  + b |\n", "+", continuation)
+    }
+
+    @Test
+    fun aDescriptionListOutlivesLazyLinesAndComments() {
+        // Two `<dd>`s, and C2-B-137: a comment-only line is not a block boundary.
+        assertHas(":: t\n: first\nlazy\n: second\n", ": second", definition)
+        assertHas(":: term\n%% note\n: description\n", ": description", definition)
+        // A paragraph after a blank line ends the list: `<p>para\n: x</p>`.
+        assertLacks(":: t\n: d\n\npara\n: x\n", ": x", definition)
+    }
+
+    @Test
+    fun aFenceInADescriptionBodyEndsAtTheContainerBoundary() {
+        // C2-B-111: the heading is outside the `<dd>`.
+        assertLacks(":: t\n: a\n  ```js\n  x\n# Outside\n", "# Outside", fenced)
+        assertLacks(":: T\n: ```js\n  x\n# Outside\n", "# Outside", fenced)
+    }
+
+    @Test
+    fun anIndentedDefinitionFenceEndsAtTheNextDefinition() {
+        val src = "- item\n\n  :: t\n  : ```js\n    x\n  : next\n"
+        assertLacks(src, ": next", fenced)
+        assertHas(src, ": next", definition)
+        // C2-B-074: no term above it, so `<p>: ```js</p>`.
+        assertLacks("  : ```js\n\n  *more*\n", "```js", fenced)
+        assertHas("  : ```js\n\n  *more*\n", "*more*", "markup.bold.carve")
+    }
+
+    @Test
+    fun aTermEndsAtEveryBlockInterrupter() {
+        assertLacks(":: t\n   %%%abc\nx\n%%%\nafter\n", "after", "comment")
+    }
+
+    @Test
+    fun aDescriptionBodyReadsTheRootPatternsButTheParagraphRegion() {
+        @Suppress("UNCHECKED_CAST")
+        val grammar = groovy.json.JsonSlurper().parse(File("src/main/resources/textmate/carve.tmLanguage.json"), "UTF-8") as Map<String, Any?>
+        fun includes(patterns: Any?) = (patterns as List<Map<String, Any?>>).map { it["include"] }
+        @Suppress("UNCHECKED_CAST")
+        val content = (grammar["repository"] as Map<String, Map<String, Any?>>).getValue("description-body-content")
+        assertTrue(
+            "description-body-content drifted from the root patterns",
+            includes(grammar["patterns"]) - setOf("#description-lists", "#caption-paragraph") == includes(content["patterns"]),
+        )
+    }
+
+    @Test
+    fun anUnterminatedEmbeddedStringStopsAtTheCloser() {
+        for (src in listOf("  ```csv\n  foo,\"unfinished\n  ```\n# After\n", ":: T\n: ```csv\n  foo,\"unfinished\n  ```\n# After\n")) {
+            val closer = scopesWith(withCsv, src, "```\n#")
+            assertTrue("$src: closer lost its fence scope: $closer", closer.contains("keyword.control.raw.end.carve"))
+            val after = scopesWith(withCsv, src, "After")
+            assertFalse("$src: heading still in the CSV string: $after", after.contains("string.quoted.double.csv"))
+        }
     }
 }

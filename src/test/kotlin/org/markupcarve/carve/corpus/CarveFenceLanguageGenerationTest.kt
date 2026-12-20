@@ -104,27 +104,32 @@ class CarveFenceLanguageGenerationTest {
             ?: error("the generic fence rule has no info-string capture: $genericBegin")
 
     @Test
-    fun `only the column-0 family guards its body with a while region`() {
+    fun `only the families without a captured boundary guard their body with a while region`() {
         // A `while` guard cannot see the begin rule's captures in the IDE's engine, so the
         // two container families cannot express their container boundary in one and include
         // the language directly instead; their generic rule's own `end` closes the block.
         // The column-0 family has no capture in its boundary, so it keeps the guard, which
         // is what stops an unterminated construct in the embedded language from running
         // past the closer.
-        rules("fenced-code-languages").forEach { rule ->
-            val json = JsonOutput.toJson(rule)
-            val isCarve = json.contains("meta.embedded.block.carve\"")
-            assertEquals(
-                "fenced-code-languages: a ${if (isCarve) "carve" else "language"} body has the wrong body shape: $json",
-                !isCarve,
-                json.contains("\"while\""),
-            )
+        // The two families from #382 have no capture in their boundary either, so they keep it too.
+        listOf(
+            "fenced-code-languages",
+            "fenced-code-languages-at-an-indent",
+            "fenced-code-languages-on-a-description-marker-line",
+        ).forEach { family ->
+            rules(family).forEach { rule ->
+                val json = JsonOutput.toJson(rule)
+                val isCarve = json.contains("meta.embedded.block.carve\"")
+                assertEquals(
+                    "$family: a ${if (isCarve) "carve" else "language"} body has the wrong body shape: $json",
+                    !isCarve,
+                    json.contains("\"while\""),
+                )
+            }
         }
         listOf(
             "fenced-code-languages-on-a-marker-line",
             "fenced-code-languages-at-a-body-column",
-            "fenced-code-languages-at-an-indent",
-            "fenced-code-languages-on-a-description-marker-line",
         ).forEach { family ->
             rules(family).forEach { rule ->
                 assertTrue(

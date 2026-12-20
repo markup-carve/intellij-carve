@@ -434,7 +434,7 @@ val divergedByDesign =
             "Opens at the body's `\\G` behind its separator, with this grammar's fence groups. " +
                 "Pinned by CarveUpstreamBlockPortTest.",
         "description-body-fence-at-a-body-column" to
-            "A whole-line match from `lists` where upstream nests a body region. " +
+            "A region reached from a list item's body, ending at the marker's column, where upstream nests a body region. " +
                 "Pinned by CarveUpstreamBlockPortTest.",
         "frontmatter" to
             "IntelliJ's TextMate engine treats the document-start anchor \\A like ^, so upstream's " +
@@ -504,16 +504,16 @@ val upstreamRulesUnrunnableHere = mapOf(
     "caption" to CoveredLocally("tables", "table-caption.crv"),
     "code-block-behind-a-container-prefix" to
         CoveredLocally("code-fence-at-body-column", "code-fence-in-list-item.crv"),
-    "code-blocks-in-colon-container-3" to CoveredLocally("code-blocks", "fence-in-colon-container.crv"),
-    "code-blocks-in-colon-container-4" to CoveredLocally("code-blocks", "fence-in-colon-container.crv"),
-    "code-blocks-in-colon-container-5" to CoveredLocally("code-blocks", "fence-in-colon-container.crv"),
-    "code-blocks-in-long-colon-container" to CoveredLocally("code-blocks", "fence-in-colon-container.crv"),
+    "code-blocks-in-colon-container-3" to CoveredLocally("code-blocks", "fence-in-colon-container-3.crv"),
+    "code-blocks-in-colon-container-4" to CoveredLocally("code-blocks", "fence-in-colon-container-4.crv"),
+    "code-blocks-in-colon-container-5" to CoveredLocally("code-blocks", "fence-in-colon-container-5.crv"),
+    "code-blocks-in-long-colon-container" to CoveredLocally("code-blocks", "fence-in-colon-container-6.crv"),
     "fenced-code-languages-in-colon-container-3" to
-        CoveredLocally("fenced-code-languages", "fence-in-colon-container.crv"),
+        CoveredLocally("fenced-code-languages", "fence-in-colon-container-3.crv"),
     "fenced-code-languages-in-colon-container-4" to
-        CoveredLocally("fenced-code-languages", "fence-in-colon-container.crv"),
+        CoveredLocally("fenced-code-languages", "fence-in-colon-container-4.crv"),
     "fenced-code-languages-in-colon-container-5" to
-        CoveredLocally("fenced-code-languages", "fence-in-colon-container.crv"),
+        CoveredLocally("fenced-code-languages", "fence-in-colon-container-5.crv"),
     "fence-attributes-rest" to CoveredLocally("opener-attribute-run", "opener-attribute-run.crv"),
     "metadata-block" to CoveredLocally("frontmatter", "metadata-after-blank-line.crv"),
 )
@@ -612,7 +612,8 @@ fun compareGrammars(localFile: File, upstreamFile: File): GrammarComparison {
         upstream = upstream,
         upstreamRawNames = upstreamRaw.keys,
         shared = shared,
-        pluginOnly = (local.keys - upstream.keys).filterNot { it == "heading-inline" && grammarRuleIsStructuralOnly(local[it]) }.sorted(),
+        // A local pattern list highlights nothing either, the mirror of `structuralOnly`.
+        pluginOnly = (local.keys - upstream.keys).filterNot { grammarRuleIsStructuralOnly(local[it]) }.sorted(),
         upstreamOnly = unmatched - structuralOnly.toSet(),
         structuralOnly = structuralOnly,
         diverged =
