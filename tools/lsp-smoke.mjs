@@ -77,6 +77,18 @@ try {
   const titles = (actions ?? []).map(action => action.title);
   console.log(`Code actions: ${titles.join(', ') || '(none)'}`);
   if (!titles.includes('Align table')) fail('Missing Align table code action');
+  const linkUri = 'file:///smoke/link.crv';
+  send({ method: 'textDocument/didOpen', params: { textDocument: {
+    uri: linkUri, languageId: 'carve', version: 1, text: '= Intro\n\nSee [the intro](#Intro) and *strong*.\n',
+  } } });
+  const hover = await request('textDocument/hover', { textDocument: { uri: linkUri }, position: { line: 2, character: 21 } });
+  if (!hover?.contents) fail('Missing hover on a fragment link');
+  const definition = await request('textDocument/definition', { textDocument: { uri: linkUri }, position: { line: 2, character: 21 } });
+  const targets = [definition ?? []].flat();
+  console.log(`Definition: ${JSON.stringify(targets.map(t => t.range ?? t.targetRange))}`);
+  if (!targets.some(t => (t.uri ?? t.targetUri) === linkUri && (t.range ?? t.targetRange).start.line === 0)) {
+    fail('Fragment link definition does not resolve to the heading');
+  }
   await request('shutdown', null);
   send({ method: 'exit' });
   child.stdin.end();
