@@ -122,21 +122,28 @@ function embeddedPatterns(id, scopes, key) {
       } },
       { include: 'source.yaml#comment' }, { include: 'source.yaml#flow-scalar-plain-out-implicit-type' },
     ]
-    include.unshift({ match: multilineOpener })
+    const python = id === 'python'
+    const opener = python
+      ? multilineOpener.replaceAll(comment, '#.*$').replaceAll('/(?![*/])', '/').replaceAll('/(){}', '/#(){}')
+      : multilineOpener
+    include.unshift({ match: opener })
     if (['javascript', 'typescript', 'jsx', 'tsx'].includes(id)) {
+      const tokens = { patterns: scopes.map((scope) => ({ include: scope })) }
       include.unshift({ match: String.raw`^(?!.*//).*?(?:=|=>|[+&|?:-])[ \t]*$` })
-    }
-    if (['javascript', 'typescript', 'jsx', 'tsx'].includes(id)) {
       include.unshift({
-        match: String.raw`^([ \t]*(?:const|let|var)\b.+),[ \t]*$`,
-        captures: { 1: { patterns: scopes.map((scope) => ({ include: scope })) } },
+        match: String.raw`^([ \t]*(?:const|let|var)\b[^({\[\n]+),[ \t]*$`,
+        captures: { 1: tokens },
       }, {
-        begin: String.raw`^[ \t]*/\*(?!.*\*/)`, end: String.raw`\*/|^(?=${BARE_FENCE})`,
+        match: String.raw`^([ \t]*(?:(?:export|async) +)*function\b[^{}]*\))\s*\{[ \t]*$`,
+        captures: { 1: tokens },
+      }, {
+        begin: String.raw`^((?:${quoted}|[^"'/\x60\n]++)*+)(/\*)(?!.*\*/)`,
+        beginCaptures: { 1: tokens, 2: { name: 'comment.block.js' } }, end: String.raw`\*/|^(?=${BARE_FENCE})`,
         ...(key === 'fenced-code-languages-at-a-body-column' ? {} : {
           while: key === 'fenced-code-languages-at-an-indent'
             ? `^(?!${BARE_FENCE})` : `^(?!${BARE_FENCE})(?=[ \t]|$)`,
         }),
-        name: 'comment.block.js',
+        contentName: 'comment.block.js',
       })
     }
     if (scopes.some((scope) => /^text\.(?:html|xml)/.test(scope))) {
@@ -158,7 +165,8 @@ function languageRule(generic, [id, words, scopes], whileGuard, key) {
     // document must not take a line outside the surrounding definition.
     include.splice(0, include.length,
       { begin: String.raw`^[ \t]*(%{3,}).*$`, name: 'comment.block.carve',
-        end: String.raw`^[ \t]*\1(?!%)[ \t]*$|^(?=${BARE_FENCE})` },
+        end: String.raw`^[ \t]*\1(?!%)[ \t]*$|^(?=${BARE_FENCE})` +
+          (key === 'fenced-code-languages-on-a-description-marker-line' ? '|^(?=\\S)' : '') },
       { include: '#divs' }, { include: '#headings' }, { include: '#tables' }, { include: '#block-quotes' },
       { match: String.raw`^[ \t]*([-*]) +(\[[ xX\-_>/!?]\] +)?`, name: 'markup.list.unnumbered.carve',
         captures: { 1: { name: 'keyword.control.list.begin.carve' }, 2: { name: 'keyword.control.task-list.carve' } } },
@@ -202,6 +210,17 @@ export function generate(grammar, langs = languages()) {
     const generic = grammar.repository[source].patterns.filter((rule) => rule.begin)[0]
     entries[key] = { patterns: langs.map((language) => languageRule(generic, language, whileGuard, key)) }
   }
+  // The definition guard anchors an owned record beyond column zero.
+  // A zero anchor instead lets every quoted field, record and the fence
+  // itself end before the peer marker, without consulting field whitespace.
+  const owner = 'description-body-fence-at-a-body-column'
+  const [records, ...rest] = grammar.repository[owner].patterns
+  const body = entries['fenced-code-languages-at-a-body-column'].patterns
+  const patterns = body.filter((rule) => /\.block\.(csv|tsv)$/.test(rule.contentName)).map((rule) => ({
+    ...rule, end: rule.end + String.raw`|^(?=[ \t]*::? )`,
+    patterns: rule.patterns.map(({ include }) => ({ include: include.replace('#container', '#definition') })),
+  }))
+  entries[owner] = { patterns: [{ ...records, patterns: [...patterns, { include: '#attribute-text-inline' }] }, ...rest] }
   return entries
 }
 
@@ -251,7 +270,10 @@ function splice(text, entries) {
   for (const [key, value] of Object.entries(entries)) {
     const span = valueSpan(text, key)
     if (span) {
-      text = text.slice(0, span[0]) + indentValue(value) + text.slice(span[1])
+      const rendered = key === 'description-body-fence-at-a-body-column'
+        ? JSON.stringify(value, null, 2).replaceAll('\n', '\n    ')
+        : indentValue(value)
+      text = text.slice(0, span[0]) + rendered + text.slice(span[1])
     } else {
       const anchor = valueSpan(text, 'code-fence-at-body-column')
       text = `${text.slice(0, anchor[1])},\n    "${key}": ${indentValue(value)}${text.slice(anchor[1])}`

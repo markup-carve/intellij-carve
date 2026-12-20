@@ -752,4 +752,21 @@ class CarveUpstreamBlockPortTest {
         val src = "- :: T\n  : d\n  {#id}\n"
         assertHas(src, "#id", "meta.attributes.carve entity.other.attribute-name.id.carve")
     }
+
+    @Test
+    fun openFieldsAndCommentsReleaseTheNextDefinition() {
+        for (lang in listOf("csv", "tsv")) {
+            val grammar = CarveTextMateTokenizer.grammarsTogether(File("src/main/resources/textmate/$lang.tmLanguage.json"))
+            val sep = if (lang == "csv") "," else "\t"
+            val src = "- :: t\n  : ```$lang\n    a${sep}b\n    1${sep}\"two\n  : next\n\n# After\n"
+            assertFalse(scopesWith(grammar, src, "next").contains(fenced))
+            assertFalse(scopesWith(grammar, src, "After").contains("meta.embedded.block"))
+        }
+        val example = ":: t\n: ```carve\n  %%%\n  example\n: next\n\n# After\n"
+        assertHas(example, ": next", definition)
+        assertLacks(example, "After", fenced)
+        val js = CarveTextMateTokenizer.grammarsTogether(File("src/test/resources/grammars/open-blocks.tmLanguage.json"))
+        val comment = "- item\n\n  ```js\n  const x = 1; /* start\n  hidden\n  */\n  ```\n"
+        assertTrue(scopesWith(js, comment, "hidden").contains("comment.block.js"))
+    }
 }
