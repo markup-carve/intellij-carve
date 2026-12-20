@@ -388,4 +388,30 @@ class CarveUpstreamBlockPortTest {
         }
         assertLacks("| a |\n%% #region x\n+ b |\n", "+", continuation)
     }
+
+    @Test
+    fun aBlockOnTheItemMarkerKeepsLaterBlocksInThatItem() {
+        for (first in listOf("::: note", "%%%\n  comment\n  %%%", "```\n  first\n  ```")) {
+            val src = "- $first\n  ```js\n  code\n\n# After\n"
+            assertHas(src, "code", "meta.embedded.block.javascript")
+            assertHas(src, "After", "markup.heading.carve")
+        }
+        val nested = "- # h\n\n  - %%%\n    text\n    %%%\n\n# After\n"
+        assertHas(nested, "text", "comment.block")
+        assertHas(nested, "After", "markup.heading.carve")
+    }
+
+    @Test
+    fun aNestedDefinitionOwnsBlocksBelowTheMarker() {
+        val src = "- item\n\n  :: term\n  : desc\n    ```js\n    code\n    ```\n    | cell |\n  : next\n"
+        assertHas(src, "code", "meta.embedded.block.javascript")
+        assertHas(src, "cell", row)
+        assertHas(src, ": next", definition)
+        for (prefix in listOf("- - item\n\n  ", "- :: t\n    ", "1. :: t\n    ", "- [x] :: t\n       ")) {
+            val orphan = "$prefix: ```js\n        code\n\n        *after*\n"
+            assertLacks(orphan, ": ```js", definition)
+            assertLacks(orphan, "code", fenced)
+            assertHas(orphan, "after", "markup.bold.carve")
+        }
+    }
 }

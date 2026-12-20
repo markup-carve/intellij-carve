@@ -115,8 +115,14 @@ class CarveGrammarDeclarationTest {
         val upstream = requireUpstream()
         assertTrue("no covered-locally declarations to check", coveredLocally.isNotEmpty())
         val local = CarveTextMateTokenizer.grammarFrom(localGrammar)
-        for ((rule, fixture) in coveredLocally) {
+        for ((rule, localAndFixture) in coveredLocally) {
+            val localRule = localAndFixture.substringBefore('@')
+            val fixture = localAndFixture.substringAfter('@')
             val text = fixtureText(rule, fixture)
+            assertTrue(
+                "$rule is declared covered by local '$localRule', which owns nothing in $fixture",
+                ownedSpans(localGrammar, localRule, text).isNotEmpty(),
+            )
             val spans = ownedSpans(upstream, rule, text)
             assertTrue(
                 "$rule is declared covered by a local rule, but the upstream rule owns nothing in " +

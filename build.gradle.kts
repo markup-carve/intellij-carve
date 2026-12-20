@@ -463,8 +463,8 @@ val groupedUnmeasurableUpstream =
 val upstreamRulesCoveredLocally = mapOf(
     "braced-comment-in-bold" to CoveredLocally("inline-comment-in-bold", "comment-in-bold.crv"),
     // `braced-emphasis.crv` carries `{^x^}`, `{,x,}`, `{*x*}`, `{/x/}`, `{_x_}`, `{~x~}`.
-    "forced-emphasis" to CoveredLocally("emphasis", "braced-emphasis.crv"),
-    "sup-sub" to CoveredLocally("emphasis", "braced-emphasis.crv"),
+    "forced-emphasis" to CoveredLocally("emphasis-in-run", "braced-emphasis.crv"),
+    "sup-sub" to CoveredLocally("emphasis-in-run", "braced-emphasis.crv"),
     // A block quote opened on a list item's own marker line. Upstream needs a
     // separate \G-anchored rule because its `#block-quotes` begin is anchored on
     // ^ and the container has already consumed the marker; this grammar's
@@ -484,10 +484,10 @@ val upstreamRulesCoveredLocally = mapOf(
     "caption-quote-prefix" to CoveredLocally("block-quotes", "quoted-blocks.crv"),
     "definitions-at-top-level" to CoveredLocally("definitions", "reference-definition-attribute-separator.crv"),
     "description-list-in-quote" to CoveredLocally("block-quote-body", "quoted-blocks.crv"),
-    "emphasis-in-quote" to CoveredLocally("emphasis", "quoted-blocks.crv"),
+    "emphasis-in-quote" to CoveredLocally("emphasis-in-run", "quoted-blocks.crv"),
     "list-item-in-quote" to CoveredLocally("block-quote-body", "quoted-blocks.crv"),
     "table-rows-behind-a-container-prefix" to
-        CoveredLocally("table-row-behind-a-container-prefix", "marker-line-block-openers.crv"),
+        CoveredLocally("table-row-on-marker-line", "marker-line-block-openers.crv"),
     "description-lists-at-top-level" to CoveredLocally("description-lists", "definition-term-scope.crv"),
     "description-body-at-top-level" to CoveredLocally("description-body", "definition-term-scope.crv"),
     "lists-at-top-level" to CoveredLocally("lists", "bare-dot-ordered-markers.crv"),
@@ -936,7 +936,7 @@ tasks {
         )
         systemProperty(
             "carve.declarations.coveredLocally",
-            encodeDeclarations(upstreamRulesCoveredLocally.mapValues { (_, d) -> d.fixture }),
+            encodeDeclarations(upstreamRulesCoveredLocally.mapValues { (_, d) -> "${d.localRule}@${d.fixture}" }),
         )
         systemProperty(
             "carve.declarations.unrunnableUpstream",

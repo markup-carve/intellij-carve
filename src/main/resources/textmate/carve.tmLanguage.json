@@ -1600,28 +1600,43 @@
       "patterns": [
         {
           "comment": "Only a term region admits a definition. End its embedded scopes at the marker column, even inside a string.",
-          "begin": "^([ \\t]+)(:)[ \\t]++(?=`{3,}[^\\n`]*$)",
+          "begin": "^([ \\t]+)(:)[ \\t]++(?=\\S)",
           "beginCaptures": {
-            "2": {
-              "name": "markup.list.definition.carve keyword.control.list.begin.carve"
-            }
-          },
-          "while": "\\G(?!^)|^(?=[ \\t]*$|\\1[ \\t])",
-          "end": "$",
-          "patterns": [
-            {
-              "include": "#code-fence-at-body-column"
-            }
-          ]
-        },
-        {
-          "name": "markup.list.definition.carve",
-          "match": "^([ \\t]+)(:)[ \\t]+(?![ \\t]*$)",
-          "captures": {
+            "0": {
+              "name": "markup.list.definition.carve"
+            },
             "2": {
               "name": "keyword.control.list.begin.carve"
             }
-          }
+          },
+          "while": "\\G(?!^)|^(?=[ \\t]*$|\\1[ \\t])",
+          "end": "^(?![ \\t]*$)(?!\\1[ \\t])",
+          "patterns": [
+            {
+              "include": "#code-fence-at-body-column"
+            },
+            {
+              "include": "#tables"
+            },
+            {
+              "include": "#lists"
+            },
+            {
+              "include": "#comments"
+            },
+            {
+              "include": "#divs"
+            },
+            {
+              "include": "#headings"
+            },
+            {
+              "include": "#block-quotes"
+            },
+            {
+              "include": "#heading-inline"
+            }
+          ]
         }
       ]
     },
@@ -2453,73 +2468,211 @@
               "include": "#lists"
             },
             {
-              "include": "#links"
+              "include": "#heading-inline"
+            }
+          ]
+        },
+        {
+          "comment": "Keep the term column across its definitions. A marker prefix puts the term inside the item, past the bullet.",
+          "begin": "^([ \\t]*)(([-*])( ++))((::) +)(?=\\S)",
+          "beginCaptures": {
+            "2": {
+              "name": "markup.list.unnumbered.carve"
+            },
+            "3": {
+              "name": "keyword.control.list.begin.carve"
+            },
+            "5": {
+              "name": "markup.list.definition.term.carve"
+            },
+            "6": {
+              "name": "keyword.control.list.begin.carve"
+            }
+          },
+          "end": "^(?![ \\t]*$)(?![ \\t]*%%(?!%))(?!\\1 \\4:[ \\t])(?!\\1 \\4[ \\t]++(?!:))",
+          "patterns": [
+            {
+              "include": "#description-body-fence-at-a-body-column"
             },
             {
-              "include": "#images"
+              "include": "#comments"
             },
             {
-              "include": "#footnotes"
+              "include": "#lists"
             },
             {
-              "include": "#citations"
+              "include": "#heading-inline"
+            }
+          ]
+        },
+        {
+          "comment": "Keep the term column across its definitions. A marker prefix puts the term inside the item, past the bullet.",
+          "begin": "^([ \\t]*)(([0-9A-Za-z][.)])( ++))((::) +)(?=\\S)",
+          "beginCaptures": {
+            "2": {
+              "name": "markup.list.numbered.carve"
+            },
+            "3": {
+              "name": "keyword.control.list.begin.carve"
+            },
+            "5": {
+              "name": "markup.list.definition.term.carve"
+            },
+            "6": {
+              "name": "keyword.control.list.begin.carve"
+            }
+          },
+          "end": "^(?![ \\t]*$)(?![ \\t]*%%(?!%))(?!\\1  \\4:[ \\t])(?!\\1  \\4[ \\t]++(?!:))",
+          "patterns": [
+            {
+              "include": "#description-body-fence-at-a-body-column"
             },
             {
-              "include": "#code-callouts"
+              "include": "#comments"
             },
             {
-              "include": "#critic-markup"
+              "include": "#lists"
             },
             {
-              "include": "#emphasis"
+              "include": "#heading-inline"
+            }
+          ]
+        },
+        {
+          "comment": "Keep the term column across its definitions. A marker prefix puts the term inside the item, past the bullet.",
+          "begin": "^([ \\t]*)(([-*])( ++)(\\[[ xX\\-_>/!?]\\]( ++)))((::) +)(?=\\S)",
+          "beginCaptures": {
+            "2": {
+              "name": "markup.list.unnumbered.carve"
+            },
+            "3": {
+              "name": "keyword.control.list.begin.carve"
+            },
+            "5": {
+              "name": "keyword.control.task-list.carve"
+            },
+            "7": {
+              "name": "markup.list.definition.term.carve"
+            },
+            "8": {
+              "name": "keyword.control.list.begin.carve"
+            }
+          },
+          "end": "^(?![ \\t]*$)(?![ \\t]*%%(?!%))(?!\\1 \\4   \\6:[ \\t])(?!\\1 \\4   \\6[ \\t]++(?!:))",
+          "patterns": [
+            {
+              "include": "#description-body-fence-at-a-body-column"
             },
             {
-              "include": "#attribute-text-guards"
+              "include": "#comments"
             },
             {
-              "include": "#attributes"
+              "include": "#lists"
             },
             {
-              "include": "#raw-inline"
+              "include": "#heading-inline"
+            }
+          ]
+        },
+        {
+          "comment": "Keep the term column across its definitions. A marker prefix puts the term inside the item, past the bullet.",
+          "begin": "^([ \\t]*)(([-*])( ++)([-*])( ++))((::) +)(?=\\S)",
+          "beginCaptures": {
+            "2": {
+              "name": "markup.list.unnumbered.carve"
+            },
+            "3": {
+              "name": "keyword.control.list.begin.carve"
+            },
+            "5": {
+              "name": "keyword.control.list.begin.carve"
+            },
+            "7": {
+              "name": "markup.list.definition.term.carve"
+            },
+            "8": {
+              "name": "keyword.control.list.begin.carve"
+            }
+          },
+          "end": "^(?![ \\t]*$)(?![ \\t]*%%(?!%))(?!\\1 \\4 \\6:[ \\t])(?!\\1 \\4 \\6[ \\t]++(?!:))",
+          "patterns": [
+            {
+              "include": "#description-body-fence-at-a-body-column"
             },
             {
-              "include": "#inline-literal"
+              "include": "#comments"
             },
             {
-              "include": "#inline-code"
+              "include": "#lists"
             },
             {
-              "include": "#inline-comment"
+              "include": "#heading-inline"
+            }
+          ]
+        },
+        {
+          "comment": "Keep the term column across its definitions. A marker prefix puts the term inside the item, past the bullet.",
+          "begin": "^([ \\t]*)((\\.)( ++))((::) +)(?=\\S)",
+          "beginCaptures": {
+            "2": {
+              "name": "markup.list.numbered.carve"
+            },
+            "3": {
+              "name": "keyword.control.list.begin.carve"
+            },
+            "5": {
+              "name": "markup.list.definition.term.carve"
+            },
+            "6": {
+              "name": "keyword.control.list.begin.carve"
+            }
+          },
+          "end": "^(?![ \\t]*$)(?![ \\t]*%%(?!%))(?!\\1 \\4:[ \\t])(?!\\1 \\4[ \\t]++(?!:))",
+          "patterns": [
+            {
+              "include": "#description-body-fence-at-a-body-column"
             },
             {
-              "include": "#trailing-comment"
+              "include": "#comments"
             },
             {
-              "include": "#math"
+              "include": "#lists"
             },
             {
-              "include": "#cross-reference"
+              "include": "#heading-inline"
+            }
+          ]
+        },
+        {
+          "comment": "Keep the term column across its definitions. A marker prefix puts the term inside the item, past the bullet.",
+          "begin": "^([ \\t]*)(((?:[0-9]{2}|[ivxlcdmIVXLCDM]{2})[.)])( ++))((::) +)(?=\\S)",
+          "beginCaptures": {
+            "2": {
+              "name": "markup.list.numbered.carve"
+            },
+            "3": {
+              "name": "keyword.control.list.begin.carve"
+            },
+            "5": {
+              "name": "markup.list.definition.term.carve"
+            },
+            "6": {
+              "name": "keyword.control.list.begin.carve"
+            }
+          },
+          "end": "^(?![ \\t]*$)(?![ \\t]*%%(?!%))(?!\\1   \\4:[ \\t])(?!\\1   \\4[ \\t]++(?!:))",
+          "patterns": [
+            {
+              "include": "#description-body-fence-at-a-body-column"
             },
             {
-              "include": "#autolink"
+              "include": "#comments"
             },
             {
-              "include": "#extension-inline"
+              "include": "#lists"
             },
             {
-              "include": "#snippet-use"
-            },
-            {
-              "include": "#include-directive"
-            },
-            {
-              "include": "#mentions-tags"
-            },
-            {
-              "include": "#smart-typography"
-            },
-            {
-              "include": "#hard-break"
+              "include": "#heading-inline"
             }
           ]
         },
@@ -2561,73 +2714,7 @@
               "include": "#lists"
             },
             {
-              "include": "#links"
-            },
-            {
-              "include": "#images"
-            },
-            {
-              "include": "#footnotes"
-            },
-            {
-              "include": "#citations"
-            },
-            {
-              "include": "#code-callouts"
-            },
-            {
-              "include": "#critic-markup"
-            },
-            {
-              "include": "#emphasis"
-            },
-            {
-              "include": "#attribute-text-guards"
-            },
-            {
-              "include": "#attributes"
-            },
-            {
-              "include": "#raw-inline"
-            },
-            {
-              "include": "#inline-literal"
-            },
-            {
-              "include": "#inline-code"
-            },
-            {
-              "include": "#inline-comment"
-            },
-            {
-              "include": "#trailing-comment"
-            },
-            {
-              "include": "#math"
-            },
-            {
-              "include": "#cross-reference"
-            },
-            {
-              "include": "#autolink"
-            },
-            {
-              "include": "#extension-inline"
-            },
-            {
-              "include": "#snippet-use"
-            },
-            {
-              "include": "#include-directive"
-            },
-            {
-              "include": "#mentions-tags"
-            },
-            {
-              "include": "#smart-typography"
-            },
-            {
-              "include": "#hard-break"
+              "include": "#heading-inline"
             }
           ]
         },
@@ -2960,9 +3047,6 @@
             },
             {
               "include": "#block-quotes"
-            },
-            {
-              "include": "#description-body-fence-at-a-body-column"
             },
             {
               "include": "#lists"
@@ -6365,7 +6449,7 @@
       "patterns": [
         {
           "comment": "Keep the item boundary when a marker-line block consumes the bullet before lists can open.",
-          "begin": "^(?=([ \\t]*)(?:(((?:[-*] +)*[-*] +)(\\[[ xX\\-_>/!?]\\] +)?)|(([0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)(?:\\)|\\.(?= |\\{(?:[^}\"'\\\\\\n]|\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*')*\\} ))|\\.) +))[ \\t]*(?:#{1,6} |={1,6} |\\|[^\\n]*\\||> |\\*{3,}[ \\t]*$))",
+          "begin": "^(?![ \\t]*(?:[-*] ++){2,}(?:\\[[ xX\\-_>/!?]\\] ++)?`{3,})(?=([ \\t]*)(?:(((?:[-*] +)*[-*] +)(\\[[ xX\\-_>/!?]\\] +)?)|(([0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)(?:\\)|\\.(?= |\\{(?:[^}\"'\\\\\\n]|\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*')*\\} ))|\\.) +))[ \\t]*(?:%{3,}|:{3,}|`{3,}[^\\n`]*$|#{1,6} |={1,6} |\\|[^\\n]*\\||> |\\*{3,}[ \\t]*$))",
           "end": "^(?!\\G)(?![ \\t]*$)(?!\\1[ \\t])",
           "patterns": [
             {
@@ -6396,100 +6480,28 @@
               }
             },
             {
+              "include": "#heading-on-marker-line"
+            },
+            {
+              "include": "#comment-fence-on-marker-line"
+            },
+            {
+              "include": "#divs"
+            },
+            {
               "include": "#table-row-on-marker-line"
             },
             {
               "include": "#block-quotes"
             },
             {
-              "include": "#heading-on-marker-line"
+              "include": "#code-fence-on-marker-line"
             },
             {
               "include": "#code-fence-at-body-column"
             },
             {
-              "include": "#lists"
-            },
-            {
-              "include": "#comments"
-            },
-            {
-              "include": "#tables"
-            },
-            {
-              "include": "#headings"
-            },
-            {
-              "include": "#caption-paragraph"
-            },
-            {
-              "include": "#links"
-            },
-            {
-              "include": "#images"
-            },
-            {
-              "include": "#footnotes"
-            },
-            {
-              "include": "#citations"
-            },
-            {
-              "include": "#code-callouts"
-            },
-            {
-              "include": "#critic-markup"
-            },
-            {
-              "include": "#emphasis"
-            },
-            {
-              "include": "#attribute-text-guards"
-            },
-            {
-              "include": "#attributes"
-            },
-            {
-              "include": "#raw-inline"
-            },
-            {
-              "include": "#inline-literal"
-            },
-            {
-              "include": "#inline-code"
-            },
-            {
-              "include": "#inline-comment"
-            },
-            {
-              "include": "#trailing-comment"
-            },
-            {
-              "include": "#math"
-            },
-            {
-              "include": "#cross-reference"
-            },
-            {
-              "include": "#autolink"
-            },
-            {
-              "include": "#extension-inline"
-            },
-            {
-              "include": "#snippet-use"
-            },
-            {
-              "include": "#include-directive"
-            },
-            {
-              "include": "#mentions-tags"
-            },
-            {
-              "include": "#smart-typography"
-            },
-            {
-              "include": "#hard-break"
+              "include": "$self"
             }
           ]
         }
