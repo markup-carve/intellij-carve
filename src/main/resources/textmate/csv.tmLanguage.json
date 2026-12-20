@@ -129,59 +129,48 @@
     "container": {
       "patterns": [
         {
-          "comment": "The first record. Its begin consumes the first field so #records, which starts at a line start, cannot open before the next line; no capture carries patterns, which the IntelliJ TextMate lexer ignores.",
-          "begin": "^(?![ \\t]*`{3,}[ \\t]*$)(?:([ \\t]*)(\")|([^,\\r\\n]+)|(,))",
-          "beginCaptures": {
-            "2": {
-              "name": "string.quoted.double.csv punctuation.definition.string.begin.csv"
-            },
-            "3": {
-              "name": "string.unquoted.csv markup.heading.csv"
-            },
-            "4": {
-              "name": "keyword.operator.separator.csv"
-            }
-          },
-          "end": "(?=^[ \\t]*`{3,}[ \\t]*$)",
-          "patterns": [
-            {
-              "include": "#container-records"
-            },
-            {
-              "begin": "\\G(?<=\")",
-              "end": "\"(?!\")|(?=^[ \\t]*`{3,}[ \\t]*$)",
-              "endCaptures": {
-                "0": {
-                  "name": "string.quoted.double.csv punctuation.definition.string.end.csv"
-                }
-              },
-              "contentName": "string.quoted.double.csv markup.heading.csv",
+          "comment": "Start the header at the end of the language opener, before the first record. A field ending with the language name alone is data.",
+          "begin": "\\G(?:(?<=```(?i:csv|tsv))|(?<=``` (?i:csv|tsv))|(?<=[}\\]\"]))(?=$)",
+          "end": "^(?=[ \\t]*`{3,}[ \\t]*$)|^(.+)$",
+          "endCaptures": {
+            "1": {
               "patterns": [
                 {
-                  "include": "#escape"
+                  "include": "#header-fields"
                 }
               ]
-            },
-            {
-              "include": "#header-fields"
             }
-          ],
-          "while": "^(?=[ \\t]|$)(?![ \\t]*:[ \\t])"
+          }
         },
         {
-          "include": "#container-records"
+          "match": ",",
+          "name": "keyword.operator.separator.csv"
+        },
+        {
+          "begin": "(?:^[ \\t]*|(?<=,))(\")",
+          "beginCaptures": {
+            "1": {
+              "name": "string.quoted.double.csv punctuation.definition.string.begin.csv"
+            }
+          },
+          "end": "\"(?!\")|(?=^[ \\t]*`{3,}[ \\t]*$)",
+          "endCaptures": {
+            "0": {
+              "name": "string.quoted.double.csv punctuation.definition.string.end.csv"
+            }
+          },
+          "contentName": "string.quoted.double.csv",
+          "patterns": [
+            {
+              "include": "#escape"
+            }
+          ]
+        },
+        {
+          "match": "[^,\\r\\n]+",
+          "name": "string.unquoted.csv"
         }
       ]
-    },
-    "container-records": {
-      "begin": "^(?![ \\t]*`{3,}[ \\t]*$)",
-      "end": "(?=^[ \\t]*`{3,}[ \\t]*$)",
-      "patterns": [
-        {
-          "include": "#fields"
-        }
-      ],
-      "while": "^(?=[ \\t]|$)(?![ \\t]*:[ \\t])"
     }
   }
 }

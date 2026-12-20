@@ -164,9 +164,37 @@ class CarveGrammarDeclarationTest {
             )
             assertTrue(
                 "$rule is declared highlighted by local '$localRule', which owns nothing in $fixture",
-                ownedSpans(localGrammar, localRule, text).isNotEmpty(),
+                ownedSpans(localGrammar, localRule, text).any { span ->
+                    span.start in constructRange(rule, text)
+                },
             )
         }
+    }
+
+    private fun constructRange(rule: String, text: String): IntRange {
+        if (rule == "caption") {
+            val caption = text.indexOf("\n^ ")
+            require(caption > 0 && text.startsWith("|"))
+            return caption + 1 until text.length
+        }
+        if (rule == "fence-attributes-rest") {
+            val opener = text.substringBefore('\n')
+            require(opener.startsWith("```") && opener.contains(" {") && opener.endsWith("}"))
+            return opener.indexOf('{') until opener.length
+        }
+        if (rule == "code-block-behind-a-container-prefix") {
+            val item = text.lastIndexOf("\n- item\n\n  ```")
+            require(item >= 0)
+            val fence = text.indexOf("  ```", item)
+            return fence until text.length
+        }
+        val opener = text.substringBefore('\n')
+        val delimiter = opener.takeWhile { it == ':' }
+        val width = if (rule.endsWith("-long-colon-container")) 6 else rule.substringAfterLast('-').toInt()
+        require(delimiter.length == width && opener.startsWith("$delimiter "))
+        val end = text.trimEnd().lastIndexOf("\n$delimiter")
+        require(end > opener.length && text.trimEnd().endsWith("\n$delimiter"))
+        return opener.length + 1 until end
     }
 
     companion object {

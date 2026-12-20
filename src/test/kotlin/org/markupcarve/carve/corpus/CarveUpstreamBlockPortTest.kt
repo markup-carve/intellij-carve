@@ -576,4 +576,34 @@ class CarveUpstreamBlockPortTest {
             assertTrue(scopesWith(grammar, src, "more").contains("string.quoted.double.$lang"))
         }
     }
+
+    @Test
+    fun aNestedItemKeepsTheParentFenceBoundary() {
+        val src = "- # H\n  - item\n\n  ```js\n  x\n- sibling\n\n# After\n"
+        assertHas(src, "x", fenced)
+        assertLacks(src, "sibling", fenced)
+        assertHas(src, "After", "markup.heading.carve")
+        assertLacks(":: outer\n: :: inner\n    : ```js\n      code\n    : next\n", "code", fenced)
+        assertLacks("Vim. :: t\n    : body\n", ": body", definition)
+    }
+
+    @Test
+    fun anEmbeddedOpenerBeforeABalancedCallStopsAtTheFence() {
+        val grammar = CarveTextMateTokenizer.grammarsTogether(File("src/test/resources/grammars/open-blocks.tmLanguage.json"))
+        val src = "  ```js\n  const fn = () => { run();\n  ```\n# After\n"
+        assertFalse(scopesWith(grammar, src, "After").contains(fenced))
+        val literal = "  ```js\n  const s = \"{\";\n  ```\n"
+        assertTrue(scopesWith(grammar, literal, "const").contains("keyword.control.stub.js"))
+        assertHas(":: t\n: ```carve\n  %%%\n  ```\n# After\n", "After", "markup.heading.carve")
+    }
+
+    @Test
+    fun aColonInsideAQuotedRecordIsData() {
+        for (lang in listOf("csv", "tsv")) {
+            val grammar = CarveTextMateTokenizer.grammarsTogether(File("src/main/resources/textmate/$lang.tmLanguage.json"))
+            val sep = if (lang == "csv") "," else "\t"
+            val src = "- ```$lang\n  a${sep}b\n  y${sep}\"two\n  : more\"\n  ```\n"
+            assertTrue(scopesWith(grammar, src, "more").contains("string.quoted.double.$lang"))
+        }
+    }
 }

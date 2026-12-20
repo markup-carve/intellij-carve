@@ -93,9 +93,14 @@ function narrowLanguage(begin, words) {
   return begin.replace(LANGUAGE_PART(cls), `(?: ?((?i:${words.join('|')}))(?!${cls}))`)
 }
 
-// Only a final unmatched opener can start a region beyond the physical line.
-// Possessive runs keep the checks linear even on long lines of delimiters.
-const multilineOpener = String.raw`^(?:.*[({\[][^(){}\[\]]*+|.*/\*(?:(?!\*/|/\*).)*+|(?:[^\x60]*+\x60[^\x60]*+\x60)*+[^\x60]*+\x60[^\x60]*+|.*(?:\"{3}(?:(?!\"{3}).)*+|'{3}(?:(?!'{3}).)*+))$`
+// The IDE does not unwind all nested scopes on a failed while guard. Keep
+// only lines with unclosed groups out of the foreign grammar. Quoted data,
+// comments and balanced subexpressions do not affect delimiter accounting.
+const quoted = String.raw`(?!""")"(?:[^"\\]++|\\.)*+"|(?!''')'(?:[^'\\]++|\\.)*+'|\x60(?:[^\x60\\]++|\\.)*+\x60`
+const comment = String.raw`/\*(?:[^*]++|\*(?!/))*+\*/|//.*$`
+const atom = String.raw`(?:${quoted}|${comment}|[^"'\x60/(){}\[\]]++|/(?![*/]))`
+const group = String.raw`(?<group>\((?:${atom}|\g<group>)*+\)|\[(?:${atom}|\g<group>)*+\]|\{(?:${atom}|\g<group>)*+\})`
+const multilineOpener = String.raw`^(?:${atom}|${group}|[)}\]])*+(?:[({\[]|/\*|\x60|"{3}|'{3}).*$`
 
 function embeddedPatterns(id, scopes, key) {
   const container = key === 'fenced-code-languages-on-a-description-marker-line' ||
@@ -122,7 +127,7 @@ function languageRule(generic, [id, words, scopes], whileGuard, key) {
   if (id === 'carve' && key === 'fenced-code-languages-on-a-description-marker-line') {
     // Let the exact-width fence own the closer. A paragraph in the embedded
     // document must not take a line outside the surrounding definition.
-    include.splice(0, include.length, { include: '#description-body-content' })
+    include.splice(0, include.length, { include: '#headings' }, { include: '#heading-inline' })
   }
   if (!whileGuard || id === 'carve') {
     // A scope name may carry several scopes, which is how the body keeps the raw
