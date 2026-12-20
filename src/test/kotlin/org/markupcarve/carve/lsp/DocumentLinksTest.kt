@@ -247,4 +247,33 @@ class DocumentLinksTest {
         assertEquals(text.indexOf("test"), use(LinkKind.CITATION, "test", text))
         assertTrue((System.nanoTime() - started) / 1_000_000 < 1_500)
     }
+
+    @Test
+    fun shortcutReferencesAndIncompleteDefinitions() {
+        val shortcut = "See [abc]\n\n[abc]: url"
+        assertEquals(shortcut.indexOf("abc"), use(LinkKind.REFERENCE, "abc", shortcut, source))
+        val incomplete = "See [link][foo]\n\n[foo]:text"
+        assertEquals(incomplete.indexOf("foo"), use(LinkKind.REFERENCE, "foo", incomplete, null))
+    }
+
+    @Test
+    fun citationItemsKeepTheirOwnMarkupAndFencedDirectivesAreIgnored() {
+        val items = "See :cite[*test*; *two*]"
+        assertEquals(items.indexOf("test") - 1, use(LinkKind.CITATION, "test", items))
+        assertEquals(items.indexOf("two") - 1, use(LinkKind.CITATION, "two", items))
+        val fenced = "```\n::: references\n```\nSee :cite[x]\n\n:::"
+        assertEquals(fenced.indexOf("x]"), use(LinkKind.CITATION, "x", fenced))
+    }
+
+    @Test
+    fun repeatedUsesAndDirectiveExamplesStayLinear() {
+        val line = "[@test] ".repeat(30_000)
+        var started = System.nanoTime()
+        assertEquals(line.indexOf("test"), use(LinkKind.CITATION, "test", line))
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 1_500)
+        val directives = "```\n" + "::: references\n".repeat(4_000) + "```\nSee :cite[x]"
+        started = System.nanoTime()
+        assertEquals(directives.indexOf("x]"), use(LinkKind.CITATION, "x", directives))
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 1_500)
+    }
 }

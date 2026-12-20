@@ -56,7 +56,9 @@ private const val SCAN_LIMIT = 4096
 private val WHITESPACE = Regex("\\s+")
 private const val CITE_LIMIT = 1024
 private val SOFT_BREAK = Regex("""[ \t]*\n[ \t]*""")
-private val BIBLIOGRAPHY = Regex("""(?ms)^ {0,3}(:{3,})[ \t]*(?:references|bibliography)\b.*?^ {0,3}\1[ \t]*$""")
+private val DIRECTIVE_OPEN = Regex("""^ {0,3}(:{3,})[ \t]*(?:references|bibliography)\b""")
+private val LABEL = Regex("""]\[([^\[\]]+)]|\[([^\[\]]+)]\[]""")
+private val LABEL_OR_SHORTCUT = Regex("""]\[([^\[\]]+)]|\[([^\[\]]+)]\[]|(?<![\]!])\[([^\[\]]+)](?![\[(:])""")
 
 internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKind, val key: String) {
     companion object {
@@ -103,13 +105,13 @@ internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKi
         val k = Regex.escape(key)
         val anchors = uses(source, """</#($k)>""") + fragments(source) + uses(source, """\{\{\s*\$($k)(?=[\s}|])""")
         if (to != null && to != from) return anchors to emptyList()
-        val footnoteDefined = Regex("""(?m)^ {0,3}\[\^$k]:""").findAll(source).any { it.range.first !in excluded }
-        val labelDefined = Regex("""(?m)^ {0,3}\[([^\[\]]+)]:""").findAll(source)
+        val footnoteDefined = Regex("""(?m)^ {0,3}\[\^$k]:(?:[ \t]|$)""").findAll(source).any { it.range.first !in excluded }
+        val labelDefined = Regex("""(?m)^ {0,3}\[([^\[\]]+)]:(?:[ \t]|$)""").findAll(source)
             .any { it.range.first !in excluded && it.groupValues[1].replace(WHITESPACE, " ").trim() == key }
         val resolved = to != null
         val footnotes = uses(source, """\[\^($k)]""").filterNot { definition(source, it) }
         val local = footnotes.takeIf { footnoteDefined == resolved }.orEmpty() +
-            labels(source).takeIf { labelDefined == resolved }.orEmpty()
+            labels(source, shortcuts = resolved).takeIf { labelDefined == resolved }.orEmpty()
         return local to anchors
     }
 
@@ -153,6 +155,7 @@ internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKi
             while (start < end && text[start].isWhitespace()) start++
             while (end > start && text[end - 1].isWhitespace()) end--
             if (end - start < 2 || text[start] !in "*/`" || text[end - 1] != text[start]) break
+            if (text.indexOf(text[start], start + 1) != end - 1) break
             start++
             end--
         }
@@ -172,23 +175,30 @@ internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKi
         return value
     }
 
-    // Full and collapsed references, matched with the server's label normalization (case-sensitive).
-    private fun labels(text: String): List<Int> =
-        Regex("""]\[([^\[\]]+)]|\[([^\[\]]+)]\[]""").findAll(text).mapNotNull { match ->
-            val group = match.groups[1] ?: match.groups[2] ?: return@mapNotNull null
+    // Full and collapsed references, and shortcut ones when a local definition exists, matched with
+    // the server's label normalization (case-sensitive).
+    private fun labels(text: String, shortcuts: Boolean): List<Int> {
+        val pattern = if (shortcuts) LABEL_OR_SHORTCUT else LABEL
+        return pattern.findAll(text).mapNotNull { match ->
+            val shortcut = if (shortcuts) match.groups[3] else null
+            val group = match.groups[1] ?: match.groups[2] ?: shortcut ?: return@mapNotNull null
             if (escaped(text, group.range.first - 1)) return@mapNotNull null
+            if (shortcut != null && definition(text, group.range.first)) return@mapNotNull null
             val label = group.value
             if (label.replace(WHITESPACE, " ").trim() != key) return@mapNotNull null
             group.range.first + label.indexOfFirst { !it.isWhitespace() }
         }.toList()
+    }
 
-    // `[^key]:` and `[@key]:` define only at a line start indented at most three spaces.
+    // `[^key]: ` and `[@key]: ` define only at a line start indented at most three spaces.
     private fun definition(text: String, at: Int): Boolean {
         val open = text.lastIndexOf('[', at)
-        val lineStart = text.lastIndexOf('\n', open) + 1
+        if (open < 0) return false
+        var indent = 0
+        while (indent <= 3 && open - indent > 0 && text[open - indent - 1] == ' ') indent++
+        if (indent > 3 || open - indent > 0 && text[open - indent - 1] != '\n') return false
         val close = text.indexOf(']', at)
-        return open - lineStart <= 3 && text.substring(lineStart, open).isBlank() &&
-            close >= 0 && text.getOrNull(close + 1) == ':'
+        return close >= 0 && text.getOrNull(close + 1) == ':' && text.getOrNull(close + 2).let { it == null || it.isWhitespace() }
     }
 }
 
@@ -281,7 +291,7 @@ private class CiteSpans(text: String, excluded: Excluded) {
     val uses: SortedRanges
 
     init {
-        val directives = SortedRanges(BIBLIOGRAPHY.findAll(text).map { it.range }.toList())
+        val directives = bibliographies(text, excluded)
         val every = ArrayList<IntRange>()
         val used = ArrayList<IntRange>()
         var from = 0
@@ -297,6 +307,29 @@ private class CiteSpans(text: String, excluded: Excluded) {
         }
         all = SortedRanges(every)
         uses = SortedRanges(used)
+    }
+
+    // References and bibliography directives, found line by line outside verbatim text.
+    private fun bibliographies(text: String, excluded: Excluded): SortedRanges {
+        val ranges = ArrayList<IntRange>()
+        var open = -1
+        var run = ""
+        var lineStart = 0
+        while (lineStart <= text.length) {
+            val lineEnd = text.indexOf('\n', lineStart).let { if (it < 0) text.length else it }
+            if (lineStart !in excluded) {
+                val line = text.substring(lineStart, lineEnd)
+                if (open < 0) {
+                    DIRECTIVE_OPEN.find(line)?.let { open = lineStart; run = it.groupValues[1] }
+                } else if (line.trim() == run) {
+                    ranges += open..lineEnd
+                    open = -1
+                }
+            }
+            lineStart = lineEnd + 1
+        }
+        if (open >= 0) ranges += open until text.length
+        return SortedRanges(ranges)
     }
 
     private fun closing(text: String, start: Int): Int? {
