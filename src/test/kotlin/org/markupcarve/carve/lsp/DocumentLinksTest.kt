@@ -150,7 +150,7 @@ class DocumentLinksTest {
 
     @Test
     fun formattedCitationKeysAndColonUses() {
-        for (text in listOf("See :cite[*test*]", "See :cite[`test`]", "See :cite[a; _test_]")) {
+        for (text in listOf("See :cite[*test*]", "See :cite[`test`]", "See :cite[a; /test/]")) {
             assertEquals(text, text.indexOf("test") - 1, use(LinkKind.CITATION, "test", text))
         }
         val footnote = "[^b]: early\nSee [^b]: this"
@@ -185,5 +185,34 @@ class DocumentLinksTest {
         assertEquals(text.indexOf("title]"), use(LinkKind.REFERENCE, "title", text, source))
         val fenced = "```\n[go](other.crv)\n```\n"
         assertEquals(fenced.indexOf("other.crv"), use(LinkKind.LINK, "other.crv", fenced))
+    }
+
+    @Test
+    fun citationKeysKeepLiteralPunctuationAndSkipBibliographies() {
+        val text = "See :cite[_test_] and :cite[test]"
+        assertEquals(text.indexOf("_test_"), use(LinkKind.CITATION, "_test_", text))
+        assertEquals(text.lastIndexOf("test"), use(LinkKind.CITATION, "test", text))
+        val code = "Some `:cite[` and :cite[test]"
+        assertEquals(code.lastIndexOf("test"), use(LinkKind.CITATION, "test", code))
+        val bibliography = "::: references\n:cite[def]\n:::\n\nSee :cite[def]"
+        assertEquals(bibliography.lastIndexOf("def"), use(LinkKind.CITATION, "def", bibliography))
+    }
+
+    @Test
+    fun unresolvedEdgesSkipLocallyDefinedUsesAndEscapedFragments() {
+        val text = "See [^a] and </#a>\n\n[^a]: Body"
+        assertEquals(text.indexOf("a>"), use(LinkKind.REFERENCE, "a", text, null))
+        assertEquals(text.indexOf("a]"), use(LinkKind.REFERENCE, "a", text, source))
+        val fragment = "See \\[x](#foo) and [x](#foo)"
+        assertEquals(fragment.lastIndexOf("foo"), use(LinkKind.REFERENCE, "foo", fragment))
+    }
+
+    @Test
+    fun unmatchedCiteOpenersStayLinear() {
+        val text = "```\n" + ":cite[\n".repeat(16_000) + "```\n[go](c.crv)"
+        val started = System.nanoTime()
+        assertEquals(text.lastIndexOf("c.crv"), use(LinkKind.LINK, "c.crv", text))
+        assertEquals(0, use(LinkKind.CITATION, "missing", text))
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 1_000)
     }
 }
