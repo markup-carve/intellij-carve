@@ -59,8 +59,10 @@ class DocumentLinksTest {
 
     @Test
     fun referenceLabelsAreNotUsesAndDefinitionsAreSkipped() {
-        val edge = LinkEdge(source, target, LinkKind.REFERENCE, "target")
         for (use in listOf("</#target>", "[click](#target \"Title\")", "{{ \$target }}", "[x][target]", "[^target]", "[target][]")) {
+            // Footnotes and link references are file-local, so the server resolves them to their own document.
+            val local = use.startsWith("[x]") || use.startsWith("[^") || use.endsWith("[]")
+            val edge = LinkEdge(source, if (local) source else target, LinkKind.REFERENCE, "target")
             val text = "[^target]: definition\nRead [target](b.crv) then $use"
             assertEquals(use, text.lastIndexOf("target"), edge.offset(text))
         }
@@ -75,7 +77,7 @@ class DocumentLinksTest {
         }
     }
 
-    private fun use(kind: LinkKind, key: String, text: String) = LinkEdge(source, target, kind, key).offset(text)
+    private fun use(kind: LinkKind, key: String, text: String, to: String? = target) = LinkEdge(source, to, kind, key).offset(text)
 
     @Test
     fun manyOpenBracketsStayLinear() {
@@ -92,15 +94,15 @@ class DocumentLinksTest {
             assertEquals(text, text.lastIndexOf("test"), use(LinkKind.CITATION, "test", text))
         }
         val reference = "`[x][abc]` [y][abc]\n\n[abc]: u"
-        assertEquals(reference.indexOf("abc", 10), use(LinkKind.REFERENCE, "abc", reference))
+        assertEquals(reference.indexOf("abc", 10), use(LinkKind.REFERENCE, "abc", reference, source))
     }
 
     @Test
     fun referenceLabelsFollowServerNormalization() {
         val cased = "[label][ABC] [label][abc]\n\n[abc]: u"
-        assertEquals(cased.indexOf("abc"), use(LinkKind.REFERENCE, "abc", cased))
+        assertEquals(cased.indexOf("abc"), use(LinkKind.REFERENCE, "abc", cased, source))
         val spaced = "[go][A   B] and [A\n B][]"
-        assertEquals(spaced.indexOf("A   B"), use(LinkKind.REFERENCE, "A B", spaced))
+        assertEquals(spaced.indexOf("A   B"), use(LinkKind.REFERENCE, "A B", spaced, null))
     }
 
     @Test
@@ -116,5 +118,42 @@ class DocumentLinksTest {
         assertEquals(text.lastIndexOf("test"), use(LinkKind.CITATION, "test", text))
         val indented = "    [@test]: not a definition"
         assertEquals(indented.indexOf("test"), use(LinkKind.CITATION, "test", indented))
+    }
+
+    @Test
+    fun commentsAndFrontMatterAreNotUses() {
+        for (text in listOf(
+            "%% :cite[test]\nRead :cite[test]",
+            "a %% :cite[test]\nRead :cite[test]",
+            "%%%\n:cite[test]\n%%%\nRead :cite[test]",
+            "---\ntitle: :cite[test]\n---\nRead :cite[test]",
+            "``\n:cite[test]\n`` :cite[test]",
+        )) {
+            assertEquals(text, text.lastIndexOf("test"), use(LinkKind.CITATION, "test", text))
+        }
+    }
+
+    @Test
+    fun manyFencedExamplesScanOnce() {
+        val text = "```\n" + "[example](c.crv)\n".repeat(4_000) + "```\n[real](c.crv)"
+        val started = System.nanoTime()
+        assertEquals(text.lastIndexOf("c.crv"), use(LinkKind.LINK, "c.crv", text))
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 1_000)
+    }
+
+    @Test
+    fun fileLocalReferencesOnlyMatchLocalEdges() {
+        val text = "See [^B] then </#B>\n\n[^B]: Foo"
+        assertEquals(text.indexOf("B"), use(LinkKind.REFERENCE, "B", text, source))
+        assertEquals(text.indexOf("B>"), use(LinkKind.REFERENCE, "B", text, "file:///book/b.crv"))
+    }
+
+    @Test
+    fun formattedCitationKeysAndColonUses() {
+        for (text in listOf("See :cite[*test*]", "See :cite[`test`]", "See :cite[a; _test_]")) {
+            assertEquals(text, text.indexOf("test") - 1, use(LinkKind.CITATION, "test", text))
+        }
+        val footnote = "[^b]: early\nSee [^b]: this"
+        assertEquals(footnote.lastIndexOf("b]"), use(LinkKind.REFERENCE, "b", footnote, source))
     }
 }

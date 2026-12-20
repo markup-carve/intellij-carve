@@ -54,6 +54,7 @@ internal enum class LinkKind(val wire: String) {
 
 private const val SCAN_LIMIT = 4096
 private val WHITESPACE = Regex("\\s+")
+private val INLINE_MARKUP = Regex("[*_/`~^=+{}]")
 
 internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKind, val key: String) {
     companion object {
@@ -69,25 +70,28 @@ internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKi
     }
 
     // The server deduplicates by kind/from/to/key and sends no range. Find the first use in live text,
-    // skipping verbatim code as the server's index does. Runs off the EDT.
+    // skipping the regions the server's index skips. Runs off the EDT.
     fun offset(text: CharSequence): Int {
         if (key.isEmpty()) return 0
         val source = text.toString()
         val k = Regex.escape(key)
+        // Footnotes and link references resolve only inside their own document.
+        val local = to == null || to == from
         val candidates = when (kind) {
             LinkKind.LINK -> targets(source, image = false)
             LinkKind.ASSET -> targets(source, image = true)
             LinkKind.INCLUDE -> uses(source, """\{\{\s*(?:"($k)"|'($k)'|($k)(?=[\s}|]))""")
-            LinkKind.CITATION -> uses(source, """:cite\[(?:[^]\n]*?;)?\s*($k)(?=\s*[;\]])""") +
+            LinkKind.CITATION -> citations(source) +
                 uses(source, """\[[^\[\]\n]*?@($k)(?![\p{L}\p{N}_:.+\-])(?=[^\[\]\n]*])""")
-                    .filterNot { legacyDefinition(source, it) }
+                    .filterNot { definition(source, it) }
             LinkKind.REFERENCE -> uses(source, """</#($k)>""") +
-                uses(source, """\[\^($k)](?!:)""") +
                 uses(source, """\]\(#($k)(?=[\s)])""") +
                 uses(source, """\{\{\s*\$($k)(?=[\s}|])""") +
-                labels(source)
+                if (local) uses(source, """\[\^($k)]""").filterNot { definition(source, it) } + labels(source) else emptyList()
         }
-        return candidates.sorted().firstOrNull { !verbatim(source, it) } ?: 0
+        if (candidates.isEmpty()) return 0
+        val excluded = Excluded(source)
+        return candidates.sorted().firstOrNull { probe(source, it) !in excluded } ?: 0
     }
 
     private fun uses(text: String, pattern: String): List<Int> =
@@ -113,6 +117,25 @@ internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKi
         return null
     }
 
+    // `:cite[a; *key*]`: the server keys each item by its plain text, so inline markup is ignored.
+    private fun citations(text: String): List<Int> =
+        Regex(""":cite\[([^\]\n]*)]""").findAll(text).flatMap { match ->
+            val group = match.groups[1] ?: return@flatMap emptySequence()
+            var start = group.range.first
+            group.value.split(';').asSequence().mapNotNull { item ->
+                val at = start + item.indexOfFirst { !it.isWhitespace() }.coerceAtLeast(0)
+                start += item.length + 1
+                at.takeIf { item.replace(INLINE_MARKUP, "").trim() == key }
+            }
+        }.toList()
+
+    // A code-formatted citation key must not hide its `:cite`, so citations are checked at the marker.
+    private fun probe(text: String, at: Int): Int {
+        if (kind != LinkKind.CITATION) return at
+        val marker = text.lastIndexOf(":cite[", at)
+        return if (marker >= 0 && text.indexOf(']', marker) >= at) marker else at
+    }
+
     // Full and collapsed references, matched with the server's label normalization (case-sensitive).
     private fun labels(text: String): List<Int> =
         Regex("""]\[([^\[\]]+)]|\[([^\[\]]+)]\[]""").findAll(text).mapNotNull { match ->
@@ -122,35 +145,78 @@ internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKi
             group.range.first + label.indexOfFirst { !it.isWhitespace() }
         }.toList()
 
-    // `[@key]: ...` defines a legacy citation only at a line start indented at most three spaces.
-    private fun legacyDefinition(text: String, at: Int): Boolean {
+    // `[^key]:` and `[@key]:` define only at a line start indented at most three spaces.
+    private fun definition(text: String, at: Int): Boolean {
         val open = text.lastIndexOf('[', at)
         val lineStart = text.lastIndexOf('\n', open) + 1
         val close = text.indexOf(']', at)
         return open - lineStart <= 3 && text.substring(lineStart, open).isBlank() &&
             close >= 0 && text.getOrNull(close + 1) == ':'
     }
+}
 
-    private fun verbatim(text: String, at: Int): Boolean {
-        if (CarveMarkerScanner.inFence(text, at)) return true
-        val lineStart = text.lastIndexOf('\n', at - 1) + 1
-        return inlineCode(text, lineStart, at)
-    }
+/** Regions the server does not index: front matter, fenced code, comments and inline code spans. */
+private class Excluded(text: String) {
+    private val starts: IntArray
+    private val ends: IntArray
 
-    // A backtick run opens code that only a run of the same length closes.
-    private fun inlineCode(text: String, from: Int, at: Int): Boolean {
-        var index = from
-        var open = 0
-        while (index < at) {
-            if (text[index] != '`') {
-                index++
+    init {
+        val ranges = ArrayList(CarveMarkerScanner.verbatimRanges(text))
+        val blocks = ranges.toList()
+        var block = 0
+        var index = 0
+        var codeStart = -1
+        var codeRun = 0
+        while (index < text.length) {
+            while (block < blocks.size && blocks[block].last < index) block++
+            if (block < blocks.size && index >= blocks[block].first) {
+                index = blocks[block].last + 1
+                codeStart = -1
                 continue
             }
-            var run = 0
-            while (index < text.length && text[index] == '`') { run++; index++ }
-            if (open == 0) open = run else if (open == run) open = 0
-            if (index > at) return open != 0
+            val char = text[index]
+            when {
+                char == '\\' && codeStart < 0 -> index += 2
+                char == '`' -> {
+                    var run = 0
+                    val runStart = index
+                    while (index < text.length && text[index] == '`') { run++; index++ }
+                    if (codeStart < 0) {
+                        codeStart = runStart
+                        codeRun = run
+                    } else if (run == codeRun) {
+                        ranges += codeStart until index
+                        codeStart = -1
+                    }
+                }
+                char == '\n' && codeStart >= 0 && text.startsWith("\n", index + 1) -> {
+                    codeStart = -1
+                    index++
+                }
+                char == '%' && codeStart < 0 && text.startsWith("%%", index) -> {
+                    val end = text.indexOf('\n', index).let { if (it < 0) text.length else it }
+                    ranges += index until end
+                    index = end
+                }
+                else -> index++
+            }
         }
-        return open != 0
+        ranges.sortBy { it.first }
+        starts = IntArray(ranges.size) { ranges[it].first }
+        ends = IntArray(ranges.size) { ranges[it].last }
+    }
+
+    operator fun contains(at: Int): Boolean {
+        var low = 0
+        var high = starts.size - 1
+        while (low <= high) {
+            val mid = (low + high) ushr 1
+            when {
+                at < starts[mid] -> high = mid - 1
+                at > ends[mid] -> low = mid + 1
+                else -> return true
+            }
+        }
+        return false
     }
 }
