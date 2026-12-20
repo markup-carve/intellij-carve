@@ -134,11 +134,40 @@ class CarveGrammarDeclarationTest {
         }
     }
 
+    /**
+     * Upstream rules the IDE's engine cannot run own nothing here, so the span-by-span check
+     * above has nothing to compare. Both halves are measured instead: the upstream rule still
+     * owns nothing in the fixture (once it fires, the entry belongs in the covered map), and
+     * the named local rule owns the construct there.
+     */
+    @Test
+    fun anUnrunnableUpstreamRuleIsStillUnrunnableAndItsConstructIsHighlightedLocally() {
+        val upstream = requireUpstream()
+        assertTrue("no unrunnable-upstream declarations to check", unrunnableUpstream.isNotEmpty())
+        for ((rule, localAndFixture) in unrunnableUpstream) {
+            val localRule = localAndFixture.substringBefore('@')
+            val fixture = localAndFixture.substringAfter('@')
+            val text = fixtureText(rule, fixture)
+            val upstreamSpans = ownedSpans(upstream, rule, text)
+            assertTrue(
+                "$rule is declared unrunnable in the IDE's engine, but it owns " +
+                    "${upstreamSpans.joinToString { it.text.trim() }} in $fixture. Move it to " +
+                    "upstreamRulesCoveredLocally, where each of those spans is measured.",
+                upstreamSpans.isEmpty(),
+            )
+            assertTrue(
+                "$rule is declared highlighted by local '$localRule', which owns nothing in $fixture",
+                ownedSpans(localGrammar, localRule, text).isNotEmpty(),
+            )
+        }
+    }
+
     companion object {
         private const val PLUGIN_ONLY = "carve.declarations.pluginOnly"
         private const val GROUPED = "carve.declarations.groupedUpstream"
         private const val COVERED = "carve.declarations.coveredLocally"
         private const val UNMEASURABLE = "carve.declarations.unmeasurableUpstream"
+        private const val UNRUNNABLE = "carve.declarations.unrunnableUpstream"
 
         private val repoRoot: File by lazy {
             var dir: File? = File(System.getProperty("user.dir")).absoluteFile
@@ -166,6 +195,7 @@ class CarveGrammarDeclarationTest {
         private val pluginOnly: List<Pair<String, String>> by lazy { declarations(PLUGIN_ONLY) }
         private val groupedUpstream: List<Pair<String, String>> by lazy { declarations(GROUPED) }
         private val coveredLocally: List<Pair<String, String>> by lazy { declarations(COVERED) }
+        private val unrunnableUpstream: List<Pair<String, String>> by lazy { declarations(UNRUNNABLE) }
         private val unmeasurableUpstream: Map<String, List<String>> by lazy {
             declarations(UNMEASURABLE).associate { (rule, rules) -> rule to rules.split(',').filter { it.isNotBlank() } }
         }

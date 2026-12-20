@@ -204,7 +204,7 @@ kotlin {
 
 val textmateDir = "src/main/resources/textmate"
 // Release builds compare with a published tag; the scheduled drift job overrides this with main.
-val upstreamGrammarRef = providers.gradleProperty("upstreamGrammarRef").getOrElse("v0.2.3")
+val upstreamGrammarRef = providers.gradleProperty("upstreamGrammarRef").getOrElse("v0.2.4")
 val grammarUrl =
     "https://raw.githubusercontent.com/markup-carve/vscode-carve/$upstreamGrammarRef/syntaxes/carve.tmLanguage.json"
 
@@ -380,6 +380,10 @@ val localRulesGroupedUpstream =
         "emphasis-in-run" to GroupedUpstream("emphasis", "braced-emphasis.crv"),
         "fenced-code-languages-on-a-quote-marker-line" to
             GroupedUpstream("code-fence-on-quote-marker-line", "quoted-fence-language.crv"),
+        // Generated per-language copies of `description-body-fence-at-column-zero`. Upstream
+        // scopes the fence through that rule and leaves the body in no language.
+        "fenced-code-languages-on-a-description-marker-line" to
+            GroupedUpstream("description-body-fence-at-column-zero", "description-marker-line-fence.crv"),
     )
 
 // Shared rules whose divergence from upstream is BY DESIGN. Same fixture rule as
@@ -409,6 +413,29 @@ val divergedByDesign =
         "fenced-code-languages-at-a-body-column" to
             "Generated from `code-fence-at-body-column`, the half of upstream's container rule this " +
                 "grammar keeps as a rule of its own. Pinned by CarveFenceEmbedTest.",
+        // Ported from vscode-carve 0.2.4 (#382). Upstream reaches these constructs through
+        // `applyEndPatternLast`, variable-length lookbehinds and `\G` container bodies the
+        // IDE's engine does not run, so each local rule matches the same lines its own way.
+        "table-rows" to
+            "A region only a pipe row opens; its end refuses a row so no `applyEndPatternLast` is needed. " +
+                "Pinned by CarveUpstreamBlockPortTest.",
+        "code-block-at-an-indent" to
+            "Reached from the root only; the closer may sit at any indent, as in `code-blocks`. " +
+                "Pinned by CarveUpstreamBlockPortTest and CarveBodyColumnFenceTest.",
+        "fenced-code-languages-at-an-indent" to
+            "Generated from this grammar's own `code-block-at-an-indent`. Pinned by CarveFenceLanguageGenerationTest.",
+        "description-lists" to
+            "A column-0 term opens the region; terms and bodies at an indent stay with `lists`. " +
+                "Pinned by CarveUpstreamBlockPortTest.",
+        "description-body" to
+            "Holds its indented lines and reads the rest through the document's own patterns. " +
+                "Pinned by CarveUpstreamBlockPortTest.",
+        "description-body-fence-at-column-zero" to
+            "Opens at the body's `\\G` behind its separator, with this grammar's fence groups. " +
+                "Pinned by CarveUpstreamBlockPortTest.",
+        "description-body-fence-at-a-body-column" to
+            "A whole-line match from `lists` where upstream nests a body region. " +
+                "Pinned by CarveUpstreamBlockPortTest.",
         "frontmatter" to
             "IntelliJ's TextMate engine treats the document-start anchor \\A like ^, so upstream's " +
                 "\\A-anchored bare `---` open fence would fire mid-document and swallow the rest of the " +
@@ -451,8 +478,44 @@ val upstreamRulesCoveredLocally = mapOf(
     // half - the first was ported long ago and the second landed with the list region that
     // makes it reachable. `code-fence-in-list-item.crv` carries both spellings AND the
     // document-level indented fence that must NOT become a block.
+    // Measured against vscode-carve 0.2.4 (#382): each upstream rule fires in the IDE's
+    // engine over its fixture, and this grammar highlights every span it owns there.
+    "caption-colon-tokenizer" to CoveredLocally("figure-group", "composite-figure.crv"),
+    "caption-quote-prefix" to CoveredLocally("block-quotes", "quoted-blocks.crv"),
+    "definitions-at-top-level" to CoveredLocally("definitions", "reference-definition-attribute-separator.crv"),
+    "description-list-in-quote" to CoveredLocally("block-quote-body", "quoted-blocks.crv"),
+    "emphasis-in-quote" to CoveredLocally("emphasis", "quoted-blocks.crv"),
+    "list-item-in-quote" to CoveredLocally("block-quote-body", "quoted-blocks.crv"),
+    "table-rows-behind-a-container-prefix" to
+        CoveredLocally("table-row-behind-a-container-prefix", "marker-line-block-openers.crv"),
+    "description-lists-at-top-level" to CoveredLocally("description-lists", "definition-term-scope.crv"),
+    "description-body-at-top-level" to CoveredLocally("description-body", "definition-term-scope.crv"),
+    "lists-at-top-level" to CoveredLocally("lists", "bare-dot-ordered-markers.crv"),
+)
+
+// Upstream rule -> the local rule that highlights the same construct, for upstream rules
+// the IDE's TextMate engine CANNOT RUN: they hang off `applyEndPatternLast`, a
+// variable-length lookbehind or a capture-only include, so through this engine they own
+// nothing anywhere and `upstreamRulesCoveredLocally` has nothing to measure (#382).
+// CarveGrammarDeclarationTest asserts both halves over the fixture: the upstream rule
+// still owns nothing there (once it does, the entry must move to the map above, where it
+// is measured span by span), and the named local rule owns the construct.
+val upstreamRulesUnrunnableHere = mapOf(
+    "caption" to CoveredLocally("tables", "table-caption.crv"),
     "code-block-behind-a-container-prefix" to
         CoveredLocally("code-fence-at-body-column", "code-fence-in-list-item.crv"),
+    "code-blocks-in-colon-container-3" to CoveredLocally("code-blocks", "fence-in-colon-container.crv"),
+    "code-blocks-in-colon-container-4" to CoveredLocally("code-blocks", "fence-in-colon-container.crv"),
+    "code-blocks-in-colon-container-5" to CoveredLocally("code-blocks", "fence-in-colon-container.crv"),
+    "code-blocks-in-long-colon-container" to CoveredLocally("code-blocks", "fence-in-colon-container.crv"),
+    "fenced-code-languages-in-colon-container-3" to
+        CoveredLocally("fenced-code-languages", "fence-in-colon-container.crv"),
+    "fenced-code-languages-in-colon-container-4" to
+        CoveredLocally("fenced-code-languages", "fence-in-colon-container.crv"),
+    "fenced-code-languages-in-colon-container-5" to
+        CoveredLocally("fenced-code-languages", "fence-in-colon-container.crv"),
+    "fence-attributes-rest" to CoveredLocally("opener-attribute-run", "opener-attribute-run.crv"),
+    "metadata-block" to CoveredLocally("frontmatter", "metadata-after-blank-line.crv"),
 )
 
 // `rule=fixture;rule=fixture` - the one shape a system property can carry, and the shape
@@ -662,7 +725,16 @@ tasks {
             cmp.structuralOnly.forEach { println("    = $it") }
             if (cmp.structuralOnly.isEmpty()) println("    (none)")
 
-            val trulyMissing = cmp.upstreamOnly.filterNot { it in upstreamRulesCoveredLocally }
+            println("\n  Upstream rules the IDE's engine cannot run, construct highlighted by a local rule (expected):")
+            val unrunnable = cmp.upstreamOnly.filter { it in upstreamRulesUnrunnableHere }
+            unrunnable.forEach {
+                val d = upstreamRulesUnrunnableHere.getValue(it)
+                println("    = $it (highlighted by '${d.localRule}', measured on ${d.fixture})")
+            }
+            if (unrunnable.isEmpty()) println("    (none)")
+
+            val trulyMissing =
+                cmp.upstreamOnly.filterNot { it in upstreamRulesCoveredLocally || it in upstreamRulesUnrunnableHere }
             println("\n  Upstream-only rules (ACTIONABLE - features this plugin is missing):")
             trulyMissing.forEach { println("    + $it") }
             if (trulyMissing.isEmpty()) println("    (none)")
@@ -745,6 +817,18 @@ tasks {
             (upstreamRulesCoveredLocally.keys - cmp.upstreamOnly.toSet()).sorted().forEach {
                 problems += "$it is declared in upstreamRulesCoveredLocally but is not an upstream-only rule any more - drop the entry"
             }
+            (upstreamRulesUnrunnableHere.keys - cmp.upstreamOnly.toSet()).sorted().forEach {
+                problems += "$it is declared in upstreamRulesUnrunnableHere but is not an upstream-only rule any more - drop the entry"
+            }
+            (upstreamRulesUnrunnableHere.keys intersect upstreamRulesCoveredLocally.keys).sorted().forEach {
+                problems += "$it is declared both covered locally and unrunnable here - keep one"
+            }
+            upstreamRulesUnrunnableHere.forEach { (rule, declaration) ->
+                if (declaration.localRule !in cmp.local.keys) {
+                    problems += "$rule is declared as highlighted by local '${declaration.localRule}', " +
+                        "which this grammar no longer has"
+                }
+            }
             upstreamRulesCoveredLocally.forEach { (rule, declaration) ->
                 if (declaration.localRule !in cmp.local.keys) {
                     problems += "$rule is declared as covered by local '${declaration.localRule}', " +
@@ -758,7 +842,8 @@ tasks {
             val declaredFixtures =
                 pluginOnlyGrammarRules.map { (rule, fixture) -> rule to fixture } +
                     localRulesGroupedUpstream.map { (rule, d) -> rule to d.fixture } +
-                    upstreamRulesCoveredLocally.map { (rule, d) -> rule to d.fixture }
+                    upstreamRulesCoveredLocally.map { (rule, d) -> rule to d.fixture } +
+                    upstreamRulesUnrunnableHere.map { (rule, d) -> rule to d.fixture }
             declaredFixtures.forEach { (rule, fixture) ->
                 if (!file("src/test/resources/fixtures/$fixture").isFile) {
                     problems += "$rule names the fixture '$fixture', which does not exist in " +
@@ -851,6 +936,10 @@ tasks {
         systemProperty(
             "carve.declarations.coveredLocally",
             encodeDeclarations(upstreamRulesCoveredLocally.mapValues { (_, d) -> d.fixture }),
+        )
+        systemProperty(
+            "carve.declarations.unrunnableUpstream",
+            encodeDeclarations(upstreamRulesUnrunnableHere.mapValues { (_, d) -> "${d.localRule}@${d.fixture}" }),
         )
         systemProperty(
             "carve.declarations.unmeasurableUpstream",
