@@ -394,6 +394,10 @@ function termColumns(text, grammar) {
       const indent = String.raw`(?: {4}| {0,3}\t){${Math.floor(depth / 4)}}` + ' '.repeat(depth % 4)
       patterns.push({
         ...plain,
+        patterns: plain.patterns.map((rule) => rule.beginCaptures && !rule.beginCaptures[4] ? {
+          ...rule, begin: rule.begin.replace('([ \\t]+)', '(' + indent + ')'),
+          end: rule.end.replace('\\1', indent), while: rule.while.replace('\\1', indent),
+        } : rule),
         begin: markers.begin.replace('^', `^(?=[^\\t\\n]{${depth}}:: )`),
         beginCaptures: markers.beginCaptures,
         end: plain.end.replace('\\1', indent), while: plain.while.replace('\\1', indent),

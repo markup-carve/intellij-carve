@@ -130,4 +130,15 @@ class CarveDefinitionBoundaryTest {
         val py = "- item\n\n  ```py\n  # Special \"\"\" string\n  print(1)\n  ```\n"
         assertFalse(scope(py, "print").contains("string.quoted.multi.python"))
     }
+
+    @Test
+    fun aMarkerRowOwnsItsContinuationAndThreeBlanksEndABody() {
+        assertTrue(scope("- | a |\n  + b |\n", "+").contains("markup.table.continuation.carve"))
+        for (src in listOf(":: term\n: body\n\n\n\n: next\n", "- :: term\n  : body\n\n\n\n  : next\n")) {
+            assertFalse(CarveTextMateTokenizer.tokenize(src).last { ":" in it.text }.scope.contains(definition))
+        }
+        val ordered = "12. :: t\n\t: ```js\n      body\n      ```\n\t: next\n"
+        assertTrue(scope(ordered, "body").contains(raw))
+        assertFalse(scope(ordered, "next").contains(raw))
+    }
 }
