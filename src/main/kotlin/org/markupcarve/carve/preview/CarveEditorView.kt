@@ -41,12 +41,19 @@ internal class CarveEditorView(
     private var dividerProportion = 0.5
     var mode = initial
         private set
+    private val toggles = HashMap<EditorMode, JToggleButton>()
+
+    /** Navigation to a source position needs the editor pane; preview-only switches to both panes. */
+    fun revealSource() {
+        if (mode == EditorMode.PREVIEW) toggles.getValue(EditorMode.BOTH).doClick(0)
+    }
 
     init {
         val toolbar = JToolBar().apply { isFloatable = false }
         val group = ButtonGroup()
         for (choice in EditorMode.entries) {
             val toggle = JToggleButton(choice.label, choice == initial)
+            toggles[choice] = toggle
             group.add(toggle)
             toolbar.add(toggle)
             toggle.addActionListener {

@@ -109,4 +109,15 @@ class CarveEditorViewTest : BasePlatformTestCase() {
         view.click("Editor and preview")
         assertTrue(split.dividerLocation < 200)
     }
+
+    fun testRevealSourceLeavesPreviewOnly() {
+        saved = EditorMode.PREVIEW.name
+        val view = createView()
+        assertFalse(editor.isVisible)
+        view.revealSource()
+        assertEquals(EditorMode.BOTH, view.mode)
+        assertTrue(editor.isVisible && preview.isVisible)
+        view.revealSource()
+        assertEquals(EditorMode.BOTH, view.mode)
+    }
 }

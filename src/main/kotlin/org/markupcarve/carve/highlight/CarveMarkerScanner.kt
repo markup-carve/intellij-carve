@@ -149,11 +149,23 @@ object CarveMarkerScanner {
     fun inFence(text: String, offset: Int): Boolean {
         if (!text.contains("```") && !text.contains("~~~")) return false
         var inside = false
-        scan(text, offset) { inside = true }
+        scan(text, offset, fenced = { inside = true })
         return inside
     }
 
-    private fun scan(text: String, caret: Int?, fenced: () -> Unit = {}): List<Span> {
+    /** Front matter, fenced code lines and `%%%` comment blocks, in document order. */
+    fun verbatimRanges(text: String): List<IntRange> {
+        val ranges = ArrayList<IntRange>()
+        scan(text, null, verbatim = { ranges += it })
+        return ranges
+    }
+
+    private fun scan(
+        text: String,
+        caret: Int?,
+        fenced: () -> Unit = {},
+        verbatim: (IntRange) -> Unit = {},
+    ): List<Span> {
         val spans = ArrayList<Span>()
         val lines = splitKeepingOffsets(text)
         var fence: Fence? = null
@@ -177,6 +189,7 @@ object CarveMarkerScanner {
             val close = (1 until lines.size).firstOrNull { FRONT_MATTER_CLOSE.matches(lines[it].first) }
             // Without a closer the frontmatter runs to the end of the document (markup-carve/carve#5016).
             startIndex = if (close != null) close + 1 else lines.size
+            verbatim(0 until (lines.getOrNull(startIndex)?.second ?: text.length))
         }
 
         for (index in startIndex until lines.size) {
@@ -192,6 +205,7 @@ object CarveMarkerScanner {
                 val offset = active.bodyOffset(line, depth)
                 if (offset != null) {
                     if (caret != null && caret <= lineStart + line.length) fenced()
+                    verbatim(lineStart..lineStart + line.length)
                     if (active.depth > 0) QUOTE.find(line)?.let {
                         spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.QUOTE_MARKER)
                     }
@@ -220,7 +234,10 @@ object CarveMarkerScanner {
                     COMMENT_FENCE.find(lines[it].first)?.groupValues?.get(1)?.length == len
                 }
                 // Without a closer ahead the line is an ordinary `%%` comment.
-                if (close != null) skipUntil = close
+                if (close != null) {
+                    skipUntil = close
+                    verbatim(lineStart..lines[close].second + lines[close].first.length)
+                }
             }
 
             if (body.contains("```") || body.contains("~~~")) {
@@ -229,6 +246,7 @@ object CarveMarkerScanner {
                 val opened = openFence(body, depth, opens)
                 if (opened != null) {
                     if (caret != null && caret <= lineStart + line.length) fenced()
+                    verbatim(lineStart..lineStart + line.length)
                     if (depth != prevDepth) quoted.clear()
                     if (depth > 0) prune(outer, line)
                     fence = opened.withOwners(body, depth, outer, quoted)
