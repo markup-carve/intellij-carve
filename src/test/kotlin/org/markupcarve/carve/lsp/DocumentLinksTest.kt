@@ -293,4 +293,13 @@ class DocumentLinksTest {
         assertEquals(unclosed.indexOf("k]"), use(LinkKind.CITATION, "k", unclosed))
         assertTrue((System.nanoTime() - started) / 1_000_000 < 1_500)
     }
+
+    @Test
+    fun incompleteFootnotesAndNonAtDeclarations() {
+        for (bare in listOf("Some [^a].\n\n[^a]:", "Some [^a].\n\n[^a]:\tx")) {
+            assertEquals(bare, bare.indexOf("a]"), use(LinkKind.REFERENCE, "a", bare, null))
+        }
+        val see = "[see @key]: important"
+        assertEquals(see.indexOf("key"), use(LinkKind.CITATION, "key", see))
+    }
 }

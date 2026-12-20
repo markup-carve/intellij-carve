@@ -9,6 +9,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.fileEditor.FileDocumentManager
+import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
@@ -119,7 +120,8 @@ private class DocumentLinksPanel(private val project: Project, private val windo
             status.text = "Cannot open ${row.uri}"
             return
         }
-        val source = row.source ?: return OpenFileDescriptor(project, file, 0).navigate(true)
+        // A document row has no source position: open it as it was, keeping its caret and layout.
+        val source = row.source ?: return run { FileEditorManager.getInstance(project).openFile(file, true) }
         val app = ApplicationManager.getApplication()
         app.executeOnPooledThread {
             // Only the snapshot is taken under the read lock; the scan runs outside it.

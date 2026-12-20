@@ -105,7 +105,7 @@ internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKi
         val k = Regex.escape(key)
         val anchors = uses(source, """</#($k)>""") + fragments(source) + uses(source, """\{\{\s*\$($k)(?=[\s}|])""")
         if (to != null && to != from) return anchors to emptyList()
-        val footnoteDefined = Regex("""(?m)^ {0,3}\[\^$k]:(?:[ \t]|$)""").findAll(source).any { it.range.first !in excluded }
+        val footnoteDefined = Regex("""(?m)^ {0,3}\[\^$k]: +\S""").findAll(source).any { it.range.first !in excluded }
         val labelDefined = Regex("""(?m)^ {0,3}\[([^\[\]]+)]:[ \t]+\S""").findAll(source)
             .any { it.range.first !in excluded && it.groupValues[1].replace(WHITESPACE, " ").trim() == key }
         val resolved = to != null
@@ -200,7 +200,7 @@ internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKi
         if (indent > 3 || open - indent > 0 && text[open - indent - 1] != '\n') return false
         val close = text.indexOf(']', at)
         if (close < 0 || text.getOrNull(close + 1) != ':') return false
-        return legacy || text.getOrNull(close + 2).let { it == null || it.isWhitespace() }
+        return if (legacy) text.getOrNull(open + 1) == '@' else text.getOrNull(close + 2).let { it == null || it.isWhitespace() }
     }
 }
 
