@@ -59,4 +59,30 @@ class CarveDefinitionBoundaryTest {
         assertTrue(scope(nested, "sub").contains(raw))
         assertFalse(scope(nested, "next").contains(raw))
     }
+
+    @Test
+    fun aTermCanSpanACommentButCannotTakeTheNextItem() {
+        val src = "- :: term\n%% note\n  : description\n- sibling\n"
+        assertTrue(scope(src, ":").contains("markup.list.definition.term.carve"))
+        val tokens = CarveTextMateTokenizer.tokenize(src)
+        assertTrue(tokens.last { ":" in it.text }.scope.contains(definition))
+        assertTrue(tokens.last { "-" in it.text }.scope.contains("markup.list.unnumbered.carve"))
+        val body = "    :: term\n    : ```js\n\t  code\n\t  ```\n    : next\n"
+        assertTrue(scope(body, "code").contains(raw))
+        assertFalse(scope(body, "next").contains(raw))
+        val terms = ":: outer\n: :: inner\n  : first\n  :: other\n  : second\n"
+        val subsequent = CarveTextMateTokenizer.tokenize(terms).last { "::" in it.text }
+        assertTrue(subsequent.scope.contains("markup.list.definition.term.carve"))
+        for (depth in listOf(2, 5)) {
+            val task = "- ".repeat(depth) + "[x] :: term\n" + " ".repeat(2 * depth + 4) + ": body\n"
+            assertTrue(scope(task, "[x]").contains("keyword.control.task-list.carve"))
+        }
+    }
+
+    @Test
+    fun innerCodeStaysRawWithinAWiderCarveExample() {
+        val src = "- ````carve\n  ```js\n  *x*\n  ```\n  ````\n# After\n"
+        assertFalse(scope(src, "x").contains("markup.bold.carve"))
+        assertTrue(scope(src, "After").contains("markup.heading.carve"))
+    }
 }

@@ -103,6 +103,25 @@ const atom = String.raw`(?:${triple}|${quoted}|${comment}|[^"'\x60/(){}\[\]]++|/
 const group = String.raw`(?<group>\((?:${atom}|\g<group>)*+\)|\[(?:${atom}|\g<group>)*+\]|\{(?:${atom}|\g<group>)*+\})`
 const multilineOpener = String.raw`^(?:${atom}|${group}|[)}\]])*+(?:[({\[]|/\*|\x60|"{3}|'{3}).*$`
 
+function cssPatterns(key, include) {
+  const guard = key === 'fenced-code-languages-at-a-body-column' ? {} : {
+    while: key === 'fenced-code-languages-at-an-indent'
+      ? `^(?!${BARE_FENCE})` : `^(?!${BARE_FENCE})(?=[ \\t]|$)`,
+  }
+  return [
+    { ...guard, name: 'comment.block.css', begin: String.raw`^[ \t]*/\*`, end: String.raw`\*/|^(?=${BARE_FENCE})` },
+    {
+      ...guard, begin: String.raw`^([^{}]*)(\{)[ \t]*$`, end: String.raw`\}|^(?=${BARE_FENCE})`,
+      beginCaptures: {
+        1: { patterns: [{ include: 'source.css#selector-innards' }] },
+        2: { name: 'punctuation.section.property-list.begin.bracket.curly.css' },
+      },
+      contentName: 'meta.property-list.css', patterns: [{ include: 'source.css#rule-list-innards' }],
+    },
+    ...include,
+  ]
+}
+
 function embeddedPatterns(id, scopes, key) {
   const container = key === 'fenced-code-languages-on-a-description-marker-line' ||
     key === 'fenced-code-languages-at-a-body-column' || key === 'fenced-code-languages-on-a-marker-line'
@@ -115,7 +134,7 @@ function embeddedPatterns(id, scopes, key) {
     key === 'fenced-code-languages-on-a-description-marker-line' || key === 'fenced-code-languages-at-a-body-column')) {
     // Block-oriented grammars keep a document or collection open even on
     // plain text. Embed their inline rules without the document wrapper.
-    if (id === 'css' || id === 'scss') return include
+    if (id === 'css' || id === 'scss') return cssPatterns(key, include)
     if (id === 'markdown') return [{ include: 'text.html.markdown#inline' }]
     if (id === 'yaml') return [
       { match: String.raw`^([ \t]*)([^:#\n]+)(:)(?= |$)`, captures: {
@@ -130,6 +149,8 @@ function embeddedPatterns(id, scopes, key) {
     include.unshift({ match: opener })
     if (['javascript', 'typescript', 'javascriptreact', 'typescriptreact'].includes(id)) {
       const tokens = { patterns: scopes.map((scope) => ({ include: scope })) }
+      include[0] = { match: opener.replaceAll(comment,
+        String.raw`${comment}|/(?![*/])(?:\\.|[^/\\\n])++/[dgimsuvy]*`) }
       include.unshift({ match: String.raw`^(?!.*//).*?(?:=|=>|(?:[&|?:]|(?<!\+)\+|(?<!-)\-))[ \t]*$` })
       include.unshift({
         match: String.raw`^(?=(?<prefix>[ \t]*(?:export +)?(?:const|let|var)\b[^({\[\n=]+)=[ \t]*[\[{])${opener}`,
@@ -138,7 +159,10 @@ function embeddedPatterns(id, scopes, key) {
         match: String.raw`^([ \t]*(?:export +)?(?:const|let|var)\b[^({\[\n]+),[ \t]*(//.*)?$`,
         captures: { 1: tokens, 2: { name: 'comment.line.double-slash.js' } },
       }, {
-        match: String.raw`^([ \t]*(?:(?:(?:export|async) +)*function\b|(?:if|for|while|switch)\b)[^{}]*\))\s*\{[ \t]*$`,
+        match: String.raw`^[ \t]*(?:(?:export|async) +)*(function)\s*\*?\s*([\w$]*)\s*\([^{}]*\)\s*\{[ \t]*$`,
+        captures: { 1: { name: 'storage.type.function.js' }, 2: { name: 'entity.name.function.js' } },
+      }, {
+        match: String.raw`^([ \t]*(?:if|for|while|switch)\b[^{}]*\))\s*\{[ \t]*$`,
         captures: { 1: tokens },
       }, {
         begin: String.raw`^((?:${quoted}|[^"'/\x60\n]++)*+)(/\*)(?!.*\*/)`,
@@ -171,6 +195,9 @@ function languageRule(generic, [id, words, scopes], whileGuard, key) {
       { begin: String.raw`^[ \t]*(%{3,}).*$`, name: 'comment.block.carve',
         end: String.raw`^[ \t]*\1(?!%)[ \t]*$|^(?=${BARE_FENCE})` +
           (key === 'fenced-code-languages-on-a-description-marker-line' ? '|^(?=\\S)' : '') },
+      { begin: String.raw`^[ \t]*(\x60{3,})(?=[^\x60\n]*\S)[^\x60\n]*$`,
+        end: String.raw`^[ \t]*\1[ \t]*$|^(?=[ \t]*\1\x60+[ \t]*$)`,
+        name: 'markup.raw.block.fenced.code.carve' },
       { include: '#divs' }, { include: '#headings' }, { include: '#tables' }, { include: '#block-quotes' },
       { match: String.raw`^[ \t]*([-*]) +(\[[ xX\-_>/!?]\] +)?`, name: 'markup.list.unnumbered.carve',
         captures: { 1: { name: 'keyword.control.list.begin.carve' }, 2: { name: 'keyword.control.task-list.carve' } } },
@@ -251,11 +278,10 @@ export function generate(grammar, langs = languages()) {
   const body = entries['fenced-code-languages-at-a-body-column'].patterns
   const generic = grammar.repository['code-fence-at-body-column'].patterns.find((rule) => rule.begin)
   const patterns = [...body, generic].map(definitionFence)
-  const [branch] = grammar.repository[owner].patterns
-  const rest = branch.patterns.filter((rule) =>
+  const rest = grammar.repository[owner].patterns.filter((rule) =>
     !rule.contentName?.includes('meta.embedded.block.') &&
     rule.include !== '#code-fence-at-body-column' && rule.name !== generic.name)
-  entries[owner] = { patterns: [{ ...branch, patterns: [...patterns, ...rest] }] }
+  entries[owner] = { patterns: [...patterns, ...rest] }
   return entries
 }
 
@@ -301,21 +327,11 @@ function skipValue(text, i) {
 const indentValue = (value) =>
   `{\n      "patterns": [\n${value.patterns.map((rule) => `        ${JSON.stringify(rule)}`).join(',\n')}\n      ]\n    }`
 
-// Keep one generated language per line inside the definition branch too.
-function renderDefinition({ patterns: [branch] }) {
-  const { patterns, ...guard } = branch
-  const lines = patterns.map((rule) => JSON.stringify(rule)).join(',\n            ')
-  const header = JSON.stringify(guard, null, 2).slice(0, -2).replaceAll('\n', '\n        ')
-  return `{\n      "patterns": [\n        ${header},\n          "patterns": [\n            ${lines}\n          ]\n        }\n      ]\n    }`
-}
-
 function splice(text, entries) {
   for (const [key, value] of Object.entries(entries)) {
     const span = valueSpan(text, key)
     if (span) {
-      const rendered = key === 'description-body-fence-at-a-body-column'
-        ? renderDefinition(value)
-        : indentValue(value)
+      const rendered = indentValue(value)
       text = text.slice(0, span[0]) + rendered + text.slice(span[1])
     } else {
       const anchor = valueSpan(text, 'code-fence-at-body-column')
@@ -334,7 +350,12 @@ function termColumns(text, grammar) {
     const stops = String.raw`(?: {4}| {0,3}\t){${depth}}`
     const column = stops + '\\1'
     patterns.push({
-      ...plain, begin: plain.begin.replace('([ \\t]+)', stops + '( {0,3})'),
+      ...plain,
+      patterns: plain.patterns.map((rule) => rule.beginCaptures ? {
+        ...rule, begin: rule.begin.replace('([ \\t]+)', stops + '( {0,3})'),
+        end: rule.end.replace('\\1', column), while: rule.while.replace('\\1', column),
+      } : rule),
+      begin: plain.begin.replace('([ \\t]+)', stops + '( {0,3})'),
       end: plain.end.replace('\\1', column), while: plain.while.replace('\\1', column),
     })
     if (depth >= 5) {
@@ -354,16 +375,17 @@ function termColumns(text, grammar) {
 // Like chainBoundary, keep each separator so wider gaps count toward the owner.
 function chainTerm(plain, bullet, depth, task) {
   const prefix = '([-*])( ++)' + '[-*]( ++)'.repeat(depth - 1)
-  const checkbox = task ? String.raw`\[[ xX\-_>/!?]\]( ++)` : ''
-  const term = depth + 4 + Number(task)
+  const checkbox = task ? String.raw`(\[[ xX\-_>/!?]\])( ++)` : ''
+  const term = depth + 4 + 2 * Number(task)
   let column = '\\1'
   for (let i = 4; i < depth + 4; i++) column += ` \\${i}`
-  if (task) column += `   \\${depth + 4}`
+  if (task) column += `   \\${depth + 5}`
   return {
     ...plain,
     begin: String.raw`^([ \t]*)(${prefix}${checkbox})((::) +)(?=[ \t]*\S)`,
     beginCaptures: {
       2: bullet.beginCaptures[2], 3: bullet.beginCaptures[3],
+      ...(task ? { [term - 2]: { name: 'keyword.control.task-list.carve' } } : {}),
       [term]: plain.beginCaptures[2], [term + 1]: plain.beginCaptures[3],
     },
     end: plain.end.replace('\\1', column), while: plain.while.replace('\\1', column),
@@ -378,7 +400,7 @@ function chainBoundary(text, grammar) {
   const rules = grammar.repository.lists.patterns
   const wrapper = rules.find((rule) => rule.patterns?.[0]?.comment === 'Generated chain boundary')
   const template = wrapper.patterns[0]
-  const item = rules.find((rule) => rule.beginCaptures?.[6]?.name === 'keyword.control.task-list.carve')
+  const item = rules.find((rule) => rule.beginCaptures?.[0]?.name === 'markup.list.unnumbered.carve' && rule.beginCaptures?.[6]?.name === 'keyword.control.task-list.carve')
   const [fence, markers] = template.patterns.filter((rule) => rule.comment !== 'Nested item')
   const body = [fence, markers, ...item.patterns.slice(1)]
   const lazy = item.end.split(String.raw`(?!\1(?:\2[ \t]| {0,3}\t))(?!`)[1].slice(0, -1)
