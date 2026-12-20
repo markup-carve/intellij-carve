@@ -13,15 +13,13 @@ import javax.imageio.ImageIO
 import javax.swing.ImageIcon
 
 internal class ImageStore(parent: Path, folder: String) {
-    private val relative = folder.trim().trimEnd('/').ifEmpty { "images" }
+    private val relative = normalize(folder)
     private val directory: Path
 
     init {
+        folderError(folder)?.let { throw IOException(it) }
         var current = parent.toRealPath()
         for (part in relative.split('/')) {
-            if (!part.matches(Regex("[a-zA-Z0-9_.-]+")) || part == "." || part == "..") {
-                throw IOException("Choose a relative image folder without traversal or special characters.")
-            }
             current = current.resolve(part)
             try {
                 Files.createDirectory(current)
@@ -66,5 +64,16 @@ internal class ImageStore(parent: Path, folder: String) {
                 index++
             }
         }
+    }
+
+    companion object {
+        private val segment = Regex("[a-zA-Z0-9_.-]+")
+
+        private fun normalize(folder: String) = folder.trim().trimEnd('/').ifEmpty { "images" }
+
+        /** Shared with the settings page, so a folder the store would refuse cannot be saved. */
+        fun folderError(folder: String): String? =
+            if (normalize(folder).split('/').all { it.matches(segment) && it != "." && it != ".." }) null
+            else "Use a relative folder of letters, digits, '_', '.' and '-' segments, without '..'."
     }
 }

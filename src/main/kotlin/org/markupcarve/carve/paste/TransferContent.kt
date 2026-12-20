@@ -30,9 +30,11 @@ internal sealed interface TransferContent {
                 row.joinToString("", postfix = "|") { marker + escape(it) + " " }
             }.joinToString("\n")
 
+        // Cells are literal: escape markup openers and the smart punctuation the renderer would rewrite.
         private fun escape(cell: String) = buildString {
-            for (char in cell) {
-                if (char in "<%\\|*/`[]{}$^") append('\\')
+            cell.forEachIndexed { index, char ->
+                val next = cell.getOrNull(index + 1)
+                if (char in "<%\\|*/`[]{}$^@#'\"(" || (char == '-' || char == '.') && next == char) append('\\')
                 append(char)
             }
         }
@@ -47,6 +49,14 @@ internal sealed interface TransferContent {
     }
 
     companion object {
+        /** Larger clipboards keep the IDE's default paste, including its own size check. */
+        const val LIMIT = 1 shl 20
+
+        private val blockStart = Regex("^(=+ |[-*+.] |\\d+[.)] |> |\\| |:{1,2} |\\*\\*\\*|---)")
+
+        /** Imported HTML that must stand apart from neighboring text, unlike an inline span. */
+        fun isBlock(carve: String) = '\n' in carve || blockStart.containsMatchIn(carve)
+
         private val extensions = setOf("png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif")
 
         fun imageFile(file: File): PictureFile? =
@@ -81,12 +91,22 @@ internal sealed interface TransferContent {
             val flavors = data.transferDataFlavors.filter { it.isMimeTypeEqual("text/html") }
             val flavor = flavors.firstOrNull { it.getParameter("document") == "fragment" }
                 ?: flavors.firstOrNull() ?: return null
-            val html = flavor.getReaderForText(data).use { it.readText() }
+            val html = flavor.getReaderForText(data).use { reader ->
+                val buffer = CharArray(LIMIT + 1)
+                var length = 0
+                while (length <= LIMIT) {
+                    val read = reader.read(buffer, length, buffer.size - length)
+                    if (read < 0) break
+                    length += read
+                }
+                if (length > LIMIT) return null
+                String(buffer, 0, length)
+            }
             return if (html.isBlank()) null else Html(plain, html)
         }
 
         private fun cells(plain: String): Cells? {
-            if ('\t' !in plain) return null
+            if ('\t' !in plain || plain.length > LIMIT) return null
             val rows = plain.removeSuffix("\n").split('\n').map { it.split('\t') }
             if (rows.first().size < 2 || rows.any { it.size != rows.first().size }) return null
             if (rows.all { row -> row.all { it.isBlank() } }) return null

@@ -7,6 +7,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogPanel
 import com.intellij.ui.dsl.builder.*
 import org.markupcarve.carve.lsp.CarveLspRestart
+import org.markupcarve.carve.paste.ImageStore
 import javax.swing.event.HyperlinkEvent
 
 class CarveSettingsConfigurable(private val project: Project) : BoundConfigurable("Carve") {
@@ -123,6 +124,8 @@ class CarveSettingsConfigurable(private val project: Project) : BoundConfigurabl
             group("Paste and Drop") {
                 row("Image folder:") {
                     textField().bindText(settings::imageFolder)
+                        .validationOnInput { ImageStore.folderError(it.text)?.let { message -> error(message) } }
+                        .validationOnApply { ImageStore.folderError(it.text)?.let { message -> error(message) } }
                         .comment("Relative to the Carve document. Leave empty to use images/.")
                 }
             }

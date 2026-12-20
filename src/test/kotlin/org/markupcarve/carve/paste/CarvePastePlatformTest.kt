@@ -79,4 +79,18 @@ class CarvePastePlatformTest : BasePlatformTestCase() {
         paste("```\n")
         assertEquals("```\nA\tB", myFixture.editor.document.text)
     }
+
+    fun testBlockHtmlDoesNotSwallowFollowingText() {
+        open("following")
+        myFixture.editor.caretModel.moveToOffset(0)
+        CopyPasteManager.getInstance().setContents(object : Transferable {
+            override fun getTransferDataFlavors() = arrayOf(DataFlavor.fragmentHtmlFlavor, DataFlavor.stringFlavor)
+            override fun isDataFlavorSupported(flavor: DataFlavor) = flavor in transferDataFlavors
+            override fun getTransferData(flavor: DataFlavor) =
+                if (flavor == DataFlavor.stringFlavor) "snippet" else "<pre>snippet</pre>"
+        })
+        myFixture.performEditorAction(IdeActions.ACTION_EDITOR_PASTE)
+        PlatformTestUtil.waitWhileBusy { "```" !in myFixture.editor.document.text }
+        assertEquals("```\nsnippet\n```\n\nfollowing", myFixture.editor.document.text)
+    }
 }

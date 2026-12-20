@@ -159,11 +159,11 @@ class CarveSettings : PersistentStateComponent<CarveSettings.State> {
         get() = state.previewRawHtml
         set(value) { state.previewRawHtml = value }
 
-    /** Sent to the language server as `lint.upgrade`: run the 0.1 migration rules (C2-W-156). */
     var imageFolder: String
         get() = state.imageFolder
         set(value) { state.imageFolder = value }
 
+    /** Sent to the language server as `lint.upgrade`: run the 0.1 migration rules (C2-W-156). */
     var lintUpgrade: Boolean
         get() = state.lintUpgrade
         set(value) { state.lintUpgrade = value }

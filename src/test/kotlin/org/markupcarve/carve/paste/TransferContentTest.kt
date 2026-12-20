@@ -96,4 +96,46 @@ class TransferContentTest {
             assertThrows(IOException::class.java) { ImageStore(parent, "link/images") }
         }
     }
+
+    @Test
+    fun cellsKeepSmartPunctuationMentionsAndTagsLiteral() {
+        val values = listOf("--help", "a...b", "(tm)", "@jack", "#ABC", "it's", "\"q\"", "---")
+        val content = requireNotNull(TransferContent.read(StringSelection(values.joinToString("\t"))))
+        val html = CarveConverter.toHtml(requireNotNull(content.convert(parent, "images")))
+        for (value in values) {
+            assertTrue("$value in $html", value in html.replace("&quot;", "\"").replace("&#39;", "'"))
+        }
+        assertFalse(html, "mention" in html || "tag" in html.replace("<t", ""))
+    }
+
+    @Test
+    fun blockImportsStandApartFromInlineOnes() {
+        for (carve in listOf("== T", "- a", ". a", "1. a", "> q", "| a |", ":: t", "***", "```\ns\n```", "a\n\nb")) {
+            assertTrue(carve, TransferContent.isBlock(carve))
+        }
+        for (carve in listOf("*b*", "hi /x/", "-1 degrees", "[link](u)")) {
+            assertFalse(carve, TransferContent.isBlock(carve))
+        }
+    }
+
+    @Test
+    fun oversizedClipboardsKeepTheDefaultPaste() {
+        val row = "a\tb\n"
+        val cells = row.repeat(TransferContent.LIMIT / row.length + 1)
+        assertNull(TransferContent.read(StringSelection(cells)))
+        val html = "<p>" + "x".repeat(TransferContent.LIMIT) + "</p>"
+        assertNull(TransferContent.read(object : Transferable {
+            override fun getTransferDataFlavors() = arrayOf(DataFlavor.fragmentHtmlFlavor)
+            override fun isDataFlavorSupported(flavor: DataFlavor) = flavor in transferDataFlavors
+            override fun getTransferData(flavor: DataFlavor) = html
+        }))
+    }
+
+    @Test
+    fun settingsRejectFoldersTheStoreRefuses() {
+        for (folder in listOf("", "images", "assets/img/", "a_b.c-d")) assertNull(folder, ImageStore.folderError(folder))
+        for (folder in listOf("My Images", "bilder/ä", "a\\b", "../x", "/tmp", "a/./b")) {
+            assertNotNull(folder, ImageStore.folderError(folder))
+        }
+    }
 }

@@ -53,7 +53,7 @@ class CarvePasteProvider : PasteProvider {
     override fun performPaste(dataContext: DataContext) {
         val paste = pending?.takeIf { it.context === dataContext } ?: return
         pending = null
-        paste.target.insert(paste.content)
+        paste.target.insert(paste.content, replaceSelection = true)
     }
 }
 
@@ -68,7 +68,7 @@ class CarveImageDropHandler : FileDropHandler {
         } ?: return@withContext false
         if (CarveMarkerScanner.inFence(editor.document.text, editor.caretModel.offset)) return@withContext false
         if (!EditorModificationUtil.requestWriting(editor)) return@withContext false
-        target.insert(content)
+        target.insert(content, replaceSelection = false)
         true
     }
 }
@@ -76,14 +76,16 @@ class CarveImageDropHandler : FileDropHandler {
 private class TransferTarget(val editor: Editor, val project: Project, val parent: Path) {
     private val document = editor.document
 
-    fun insert(content: TransferContent) {
+    /** A drop inserts at the drop caret; only a clipboard paste replaces the selection. */
+    fun insert(content: TransferContent, replaceSelection: Boolean) {
         val caret = editor.caretModel.primaryCaret
-        val start = caret.selectionStart
+        val start = if (replaceSelection) caret.selectionStart else caret.offset
+        val selectionEnd = if (replaceSelection) caret.selectionEnd else caret.offset
         val plain = content.plain
         if (plain.isNotEmpty()) {
-            replace(start, caret.selectionEnd, plain, "Paste Text")
+            replace(start, selectionEnd, plain, "Paste Text")
         }
-        val end = if (plain.isEmpty()) caret.selectionEnd else start + plain.length
+        val end = if (plain.isEmpty()) selectionEnd else start + plain.length
         val marker = document.createRangeMarker(start, end)
         val original = document.getText(TextRange(start, end))
         val folder = CarveSettings.getInstance(project).imageFolder
@@ -120,16 +122,27 @@ private class TransferTarget(val editor: Editor, val project: Project, val paren
             }
             return
         }
-        val text = if (content is TransferContent.Cells) tableBlock(range, result, content.plain) else result
+        val text = when {
+            content is TransferContent.Cells -> block(range, result, content.plain, 1)
+            content is TransferContent.Html && TransferContent.isBlock(result) -> block(range, result, content.plain, 2)
+            else -> result
+        }
         if (text != content.plain) replace(range.startOffset, range.endOffset, text, "Convert to Carve")
     }
 
-    private fun tableBlock(range: TextRange, table: String, plain: String): String {
+    /** Puts [lines] line breaks between the converted block and any neighboring text. */
+    private fun block(range: TextRange, body: String, plain: String, lines: Int): String {
         val chars = document.charsSequence
-        val before = if (range.startOffset > 0 && chars[range.startOffset - 1] != '\n') "\n" else ""
-        val followedByText = range.endOffset < chars.length && chars[range.endOffset] != '\n'
-        val after = if (followedByText || plain.endsWith('\n')) "\n" else ""
-        return before + table + after
+        var before = 0
+        while (before < lines && range.startOffset - before > 0 && chars[range.startOffset - before - 1] == '\n') before++
+        val leading = if (range.startOffset - before == 0) "" else "\n".repeat(lines - before)
+        var after = 0
+        while (after < lines && range.endOffset + after < chars.length && chars[range.endOffset + after] == '\n') after++
+        // A trailing newline in the pasted text lies inside the replaced range and must be restored.
+        val restored = if (plain.endsWith('\n')) 1 else 0
+        val trailing = if (range.endOffset == chars.length) "\n".repeat(restored)
+        else "\n".repeat(maxOf(lines - after, restored))
+        return leading + body + trailing
     }
 
     private fun replace(start: Int, end: Int, text: String, name: String) {
