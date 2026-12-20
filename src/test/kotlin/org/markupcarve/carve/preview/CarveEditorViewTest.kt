@@ -103,5 +103,10 @@ class CarveEditorViewTest : BasePlatformTestCase() {
         view.doLayout()
         view.click("Editor and preview")
         assertTrue(split.dividerLocation >= 250)
+        view.click("Editor only")
+        view.setSize(203, 300)
+        view.doLayout()
+        view.click("Editor and preview")
+        assertTrue(split.dividerLocation < 200)
     }
 }

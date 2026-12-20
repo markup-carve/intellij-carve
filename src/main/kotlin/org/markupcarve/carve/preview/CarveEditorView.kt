@@ -109,9 +109,10 @@ internal class CarveEditorView(
         val extent = (if (split.orientation == JSplitPane.HORIZONTAL_SPLIT) split.width else split.height) - split.dividerSize
         if (extent <= 0) return split.setDividerLocation(dividerProportion)
         val wanted = (extent * dividerProportion).toInt()
-        val min = split.minimumDividerLocation
-        val max = split.maximumDividerLocation
-        split.dividerLocation = if (min in 0..max) wanted.coerceIn(min, max) else wanted
+        val horizontal = split.orientation == JSplitPane.HORIZONTAL_SPLIT
+        fun minimum(pane: java.awt.Component) = pane.minimumSize.let { if (horizontal) it.width else it.height }
+        val fits = minimum(split.leftComponent) + minimum(split.rightComponent) <= extent
+        split.dividerLocation = if (fits) wanted.coerceIn(split.minimumDividerLocation, split.maximumDividerLocation) else wanted
     }
 
     private fun updateLayoutMode() {
