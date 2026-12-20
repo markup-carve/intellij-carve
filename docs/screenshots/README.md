@@ -9,16 +9,38 @@ when uploading them under **Media** on the JetBrains Marketplace listing:
 | `theme-dark.png` | Preview follows the IDE's dark theme. |
 | `highlighting.png` | Syntax highlighting covers Carve documents. |
 
-Additional feature captures needed for the listing:
+## Capture the five remaining features
 
-| Feature | Capture and caption |
-|---------|---------------------|
-| Diagnostics and quick fixes | Show an inline diagnostic and the quick-fix menu in a `.crv` editor. Caption: “Find markup problems and apply quick fixes.” |
-| Completion | Show a Carve completion popup in the editor with LSP4IJ enabled. Caption: “Complete Carve syntax while writing.” |
-| HTML and PDF export | Show the editor context menu with both export commands. Caption: “Export documents to HTML or PDF.” |
-| Includes | Show an include in the source beside its rendered content, plus the bundle or flatten command. Caption: “Preview and package documents with includes.” |
-| Import | Show the Project view menu for a Markdown or HTML file with **Import as Carve**. Caption: “Convert Markdown and HTML into Carve.” |
+Start the sandbox with `./gradlew runIde`. Open a copy of [field-trip](field-trip/)
+as a trusted project so the preview can resolve local includes. Enable LSP4IJ
+and make Node.js 20+ available for the first two shots. Open `trip.crv` and
+restore the original text after each shot.
 
-Capture each from the running sandbox IDE (`./gradlew runIde`) with the named
-feature visible. Upload the real captures through the Marketplace Media editor.
-Do not substitute a rendered preview page for an IDE screenshot.
+| Save as | What to show | Marketplace caption |
+|---------|--------------|---------------------|
+| `quick-fix.png` | Double the asterisks around “north pier” to introduce a Markdown error. Open intention actions on the warning and show `Convert to Carve syntax: *north pier*`. | Find markup problems and apply quick fixes. |
+| `completion.png` | Shorten the include path to `ro`. Invoke basic completion immediately after the “o” and capture the `route.crv` suggestion. | Complete local file paths as you write. |
+| `export.png` | Right-click in the editor and keep **Export to HTML** and **Export to PDF** visible together. | Export documents to HTML or PDF. |
+| `includes.png` | In split view, keep the include directive and the rendered “Walking route” list visible. Open the editor menu to show **Export Bundle (Document and Its Includes)**. | Preview and package documents with includes. |
+| `import.png` | In the Project view, right-click `packing.md` and highlight **Import as Carve**. | Convert Markdown and HTML into Carve. |
+
+Use real IDE captures. Check that the menus leave the relevant text visible
+and crop out local paths and unrelated projects.
+
+## Publish and verify
+
+In the [listing](https://plugins.jetbrains.com/plugin/32204-carve) administration
+page, set **Documentation** to https://markup-carve.github.io/carve/ and
+**Issue tracker** to https://github.com/markup-carve/intellij-carve/issues.
+Keep **Formatting** and add **Editor**, **Viewer**, and **Productivity**.
+Under **Media**, lead with the split preview and add each missing feature once,
+using the captions above.
+
+After saving, check the public fields and image URLs with:
+
+```sh
+curl -fsSL https://plugins.jetbrains.com/api/plugins/32204 |
+  jq '{docUrl, bugtrackerUrl, tags: [.tags[].name], screenshots: [.screens[].url]}'
+```
+
+Check the published listing for the image order and captions.
