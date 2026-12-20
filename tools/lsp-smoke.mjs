@@ -89,6 +89,20 @@ try {
   if (!targets.some(t => (t.uri ?? t.targetUri) === linkUri && (t.range ?? t.targetRange).start.line === 0)) {
     fail('Fragment link definition does not resolve to the heading');
   }
+  const rowsUri = 'file:///smoke/rows.crv';
+  const rows = '| a | 1 |\n| b | 2 | %% two\n| c | 3 |\n';
+  send({ method: 'textDocument/didOpen', params: { textDocument: { uri: rowsUri, languageId: 'carve', version: 1, text: rows } } });
+  const rowActions = await request('textDocument/codeAction', {
+    textDocument: { uri: rowsUri },
+    range: { start: { line: 1, character: 2 }, end: { line: 1, character: 2 } },
+    context: { diagnostics: [] },
+  });
+  const moveUp = (rowActions ?? []).find(action => action.title === 'Move table row up');
+  const edits = moveUp?.edit?.changes?.[rowsUri] ?? [];
+  if (edits.length !== 1) fail('Missing Move table row up action with one edit');
+  const offset = ({ line, character }) => rows.split('\n').slice(0, line).reduce((sum, text) => sum + text.length + 1, 0) + character;
+  const moved = rows.slice(0, offset(edits[0].range.start)) + edits[0].newText + rows.slice(offset(edits[0].range.end));
+  if (moved !== '| b | 2 | %% two\n| a | 1 |\n| c | 3 |\n') fail(`Row move lost its trailing comment: ${JSON.stringify(moved)}`);
   await request('shutdown', null);
   send({ method: 'exit' });
   child.stdin.end();

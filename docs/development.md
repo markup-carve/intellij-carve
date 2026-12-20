@@ -93,10 +93,10 @@ runtime - no `node_modules` are shipped.
 
 The server bundle is built from the pins in `tools/lsp-bundle/package.json`:
 exact published npm versions, whose source commits the build stamps directly. The lockfile and generated `server.js` and
-`VERSION` files are committed together. To rebuild the server on carve-lsp 0.2.3 with the 0.2.3 engine:
+`VERSION` files are committed together. To rebuild the server on carve-lsp 0.2.4 with the 0.2.3 engine:
 
 ```bash
-tools/bump-lsp-bundle.sh 0.2.3 0.2.3
+tools/bump-lsp-bundle.sh 0.2.4 0.2.3
 ```
 
 The first argument pins `@markup-carve/carve-lsp`. The optional second argument
