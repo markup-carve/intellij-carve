@@ -687,4 +687,34 @@ class CarveUpstreamBlockPortTest {
             assertTrue(scopesWith(grammar, src, "end").contains("string.unquoted.$lang"))
         }
     }
+
+    @Test
+    fun dedentingReleasesTableAndDefinitionChildren() {
+        val table = "- item\n  | a |\n| b |\n  ```js\nx\n```\n\n*after*\n"
+        assertHas(table, "x", fenced)
+        assertHas(table, "after", "markup.bold.carve")
+        val src = "- :: t\n  : desc\n    ```js\n    x\n  - *next*\n"
+        assertHas(src, "    x", fenced)
+        assertLacks(src, "next", fenced)
+        assertHas(src, "next", "markup.bold.carve")
+        val embedded = "- ```carve\n  - [x] task\n  :: term\n  : body\n  + x |\n  ```\n"
+        assertHas(embedded, "[x]", "keyword.control.task-list.carve")
+        assertHas(embedded, "::", "markup.list.definition.term.carve")
+        assertHas(embedded, ": body", definition)
+        assertLacks(embedded, "+ x", continuation)
+    }
+
+    @Test
+    fun recordDataIndentedBeyondADefinitionStaysQuoted() {
+        for (lang in listOf("csv", "tsv")) {
+            val grammar = CarveTextMateTokenizer.grammarsTogether(File("src/main/resources/textmate/$lang.tmLanguage.json"))
+            val sep = if (lang == "csv") "," else "\t"
+            val src = "- :: t\n  : ```$lang\n    a${sep}b\n    1${sep}\"two\n    : more\"\n    2${sep}end\n    ```\n"
+            assertTrue(scopesWith(grammar, src, "more").contains("string.quoted.double.$lang"))
+            assertTrue(scopesWith(grammar, src, "end").contains("string.unquoted.$lang"))
+        }
+        val js = CarveTextMateTokenizer.grammarsTogether(File("src/test/resources/grammars/open-blocks.tmLanguage.json"))
+        val src = "- item\n\n  ```js\n  const a = 1,\n    b = 2;\n  ```\n"
+        assertTrue(scopesWith(js, src, "const").contains("keyword.control.stub.js"))
+    }
 }

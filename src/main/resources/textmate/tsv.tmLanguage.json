@@ -187,15 +187,15 @@
       "patterns": [
         {
           "comment": "The first record. Its begin consumes the first field so #records, which starts at a line start, cannot open before the next line; no capture carries patterns, which the IntelliJ TextMate lexer ignores.",
-          "begin": "^(?![ \\t]*`{3,}[ \\t]*$)(?:( *)(\")|([^\\t\\r\\n]+)|(\\t))",
+          "begin": "^(?=([ \\t]*+))(?![ \\t]*`{3,}[ \\t]*$)(?:( *)(\")|([^\\t\\r\\n]+)|(\\t))",
           "beginCaptures": {
-            "2": {
+            "3": {
               "name": "string.quoted.double.tsv punctuation.definition.string.begin.tsv"
             },
-            "3": {
+            "4": {
               "name": "string.unquoted.tsv markup.heading.tsv"
             },
-            "4": {
+            "5": {
               "name": "keyword.operator.separator.tsv"
             }
           },
@@ -223,7 +223,7 @@
               "include": "#header-fields"
             }
           ],
-          "while": "^(?=[ \\t]|$)(?![ \\t]*: )"
+          "while": "^(?=[ \\t]|$)(?:(?=\\1)|(?!(?:[ \\t]*: )))"
         },
         {
           "include": "#definition-records"
@@ -231,14 +231,14 @@
       ]
     },
     "definition-records": {
-      "begin": "^(?![ \\t]*`{3,}[ \\t]*$)",
+      "begin": "^(?=([ \\t]*+))(?![ \\t]*`{3,}[ \\t]*$)",
       "end": "(?=^[ \\t]*`{3,}[ \\t]*$)",
       "patterns": [
         {
           "include": "#fields"
         }
       ],
-      "while": "^(?=[ \\t]|$)(?![ \\t]*: )"
+      "while": "^(?=[ \\t]|$)(?:(?=\\1)|(?!(?:[ \\t]*: )))"
     }
   }
 }

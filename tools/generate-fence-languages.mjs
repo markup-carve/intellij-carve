@@ -113,9 +113,18 @@ function embeddedPatterns(id, scopes, key) {
   // creating an embedded region whose end can outlive its owner.
   if (!records && id !== 'carve' && (key === 'fenced-code-languages-at-an-indent' ||
     key === 'fenced-code-languages-on-a-description-marker-line' || key === 'fenced-code-languages-at-a-body-column')) {
+    // Block-oriented grammars keep a document or collection open even on
+    // plain text. Embed their inline rules without the document wrapper.
+    if (id === 'markdown') return [{ include: 'text.html.markdown#inline' }]
+    if (id === 'yaml') return [
+      { match: String.raw`^([ \t]*)([^:#\n]+)(:)(?= |$)`, captures: {
+        2: { name: 'entity.name.tag.yaml' }, 3: { name: 'punctuation.separator.key-value.mapping.yaml' },
+      } },
+      { include: 'source.yaml#comment' }, { include: 'source.yaml#flow-scalar-plain-out-implicit-type' },
+    ]
     include.unshift({ match: multilineOpener })
     if (['javascript', 'typescript', 'jsx', 'tsx'].includes(id)) {
-      include.unshift({ match: String.raw`^(?!.*//).*?(?:=|=>|[+&|?,:-])[ \t]*$` })
+      include.unshift({ match: String.raw`^(?!.*//).*?(?:=|=>|[+&|?:-])[ \t]*$` })
     }
     if (scopes.some((scope) => /^text\.(?:html|xml)/.test(scope))) {
       include.unshift({ match: String.raw`^.*(?:<!--(?!.*-->)|<(?i:script|style|textarea|title)\b(?!.*</(?i:script|style|textarea|title)\s*>)|<[/!?a-zA-Z][^>]*$).*$` })
@@ -135,9 +144,16 @@ function languageRule(generic, [id, words, scopes], whileGuard, key) {
     // Let the exact-width fence own the closer. A paragraph in the embedded
     // document must not take a line outside the surrounding definition.
     include.splice(0, include.length,
-      { include: '#headings' }, { include: '#table-rows' }, { include: '#block-quotes' },
-      { match: String.raw`^[ \t]*([-*]) +`, name: 'markup.list.unnumbered.carve',
-        captures: { 1: { name: 'keyword.control.list.begin.carve' } } },
+      { include: '#headings' }, { include: '#tables' }, { include: '#block-quotes' },
+      { match: String.raw`^[ \t]*([-*]) +(\[[ xX\-_>/!?]\] +)?`, name: 'markup.list.unnumbered.carve',
+        captures: { 1: { name: 'keyword.control.list.begin.carve' }, 2: { name: 'keyword.control.task-list.carve' } } },
+      { begin: String.raw`^([ \t]*)(::) +(?=\S)`, end: String.raw`^(?!\1::? )`,
+        beginCaptures: { 2: { name: 'markup.list.definition.term.carve keyword.control.list.begin.carve' } },
+        patterns: [
+          { match: String.raw`^[ \t]*(:) +`, name: 'markup.list.definition.carve',
+            captures: { 1: { name: 'keyword.control.list.begin.carve' } } },
+          { include: '#heading-inline' },
+        ] },
       { match: String.raw`^[ \t]*((?:[0-9]+|[a-zA-Z]|[ivxlcdm]+|[IVXLCDM]+)[.)]|\.) +`,
         name: 'markup.list.numbered.carve', captures: { 1: { name: 'keyword.control.list.begin.carve' } } },
       { match: String.raw`^[ \t]*%%.*$`, name: 'comment.line.percent.carve' },
