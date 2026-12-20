@@ -219,7 +219,7 @@ class CarvePreviewPanel(
     init {
         panel.add(browser.component, BorderLayout.CENTER)
         CarveSettings.getInstance(project).observeView(this) {
-            if (pageReady && !disposed) applyZoom()
+            if (pageReady && !disposed) applyZoom(initial = false)
         }
 
         copyQuery.addHandler { request ->
@@ -288,7 +288,7 @@ class CarvePreviewPanel(
                     pageReady = true
                     lastSyncedLine = -1 // fresh page: nothing has been synced to it yet
                     ApplicationManager.getApplication().invokeLater {
-                        if (!disposed) applyZoom()
+                        if (!disposed) applyZoom(initial = true)
                     }
                 }
             },
@@ -373,20 +373,17 @@ class CarvePreviewPanel(
         updateTimer.restart()
     }
 
-    private fun applyZoom() {
+    /** On page load the editor always aligns the preview; a later zoom change does so only while the editor leads. */
+    private fun applyZoom(initial: Boolean) {
         val percent = CarveSettings.getInstance(project).previewZoom
-        // Follow the editor only when it drives the preview; otherwise keep the preview's own reading position.
-        val editorLeads = includeDependencies.none { it.resolved } &&
-            sourceEditor?.takeUnless { it.isDisposed }?.component?.isShowing == true
         browser.cefBrowser.executeJavaScript(
-            "(function(){var s=document.scrollingElement||document.documentElement;" +
-                "var r=s.scrollHeight?s.scrollTop/s.scrollHeight:0;" +
-                "document.documentElement.style.zoom='$percent%';" +
-                "${if (editorLeads) "" else "s.scrollTop=r*s.scrollHeight;"}})();",
+            "if (window.carveSetZoom) window.carveSetZoom($percent);",
             browser.cefBrowser.url,
             0,
         )
-        if (editorLeads) {
+        val editorLeads = includeDependencies.none { it.resolved } &&
+            sourceEditor?.takeUnless { it.isDisposed }?.component?.isShowing == true
+        if (initial || editorLeads) {
             lastSyncedLine = -1
             syncFromEditor()
         }

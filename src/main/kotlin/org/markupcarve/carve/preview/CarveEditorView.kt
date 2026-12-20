@@ -104,13 +104,23 @@ internal class CarveEditorView(
         if (extent > 0) dividerProportion = (split.dividerLocation.toDouble() / extent).coerceIn(0.05, 0.95)
     }
 
+    // Proportional setDividerLocation ignores pane minimums, so clamp to the legal range when one exists.
+    private fun restoreDivider() {
+        val extent = (if (split.orientation == JSplitPane.HORIZONTAL_SPLIT) split.width else split.height) - split.dividerSize
+        if (extent <= 0) return split.setDividerLocation(dividerProportion)
+        val wanted = (extent * dividerProportion).toInt()
+        val min = split.minimumDividerLocation
+        val max = split.maximumDividerLocation
+        split.dividerLocation = if (min in 0..max) wanted.coerceIn(min, max) else wanted
+    }
+
     private fun updateLayoutMode() {
         split.leftComponent.isVisible = mode != EditorMode.PREVIEW
         split.rightComponent.isVisible = mode != EditorMode.EDITOR
         split.dividerSize = if (mode == EditorMode.BOTH) 3 else 0
         split.resetToPreferredSizes()
         split.revalidate()
-        if (mode == EditorMode.BOTH) split.setDividerLocation(dividerProportion)
+        if (mode == EditorMode.BOTH) restoreDivider()
         split.repaint()
     }
 }

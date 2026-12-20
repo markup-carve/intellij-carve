@@ -89,4 +89,19 @@ class CarveEditorViewTest : BasePlatformTestCase() {
         split.doLayout()
         assertEquals(150, split.dividerLocation)
     }
+
+    fun testRestoredDividerRespectsPaneMinimums() {
+        val view = createView()
+        val split = view.components.filterIsInstance<JSplitPane>().single()
+        view.setSize(603, 300)
+        view.doLayout()
+        split.doLayout()
+        split.dividerLocation = 150
+        view.click("Editor only")
+        editor.minimumSize = java.awt.Dimension(250, 0)
+        view.setSize(403, 300)
+        view.doLayout()
+        view.click("Editor and preview")
+        assertTrue(split.dividerLocation >= 250)
+    }
 }
