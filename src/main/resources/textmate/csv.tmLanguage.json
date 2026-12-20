@@ -187,7 +187,7 @@
           "comment": "Only the opening fence leaves a newline at the anchor. Consume each logical record including its newline, so quoted continuations stay inside the field and the host decides ownership between records."
         },
         {
-          "begin": "^(?![ \\t]*`{3,}[ \\t]*$)(?=.)",
+          "begin": "^(?![ \\t]*`{3,}[ \\t]*$)(?:(?=[ \\t]+::? )[ \\t]|(?=.))",
           "end": "\\n|^(?=[ \\t]*`{3,}[ \\t]*$)|^(?=[ \\t]*::? |\\S)",
           "patterns": [
             {
@@ -218,7 +218,8 @@
               "match": "[^,\\r\\n]+",
               "name": "string.unquoted.csv"
             }
-          ]
+          ],
+          "comment": "The owner already rejected peers. Advance past the first indent of a colon-led record so its own end cannot immediately mistake the data for a marker."
         }
       ]
     }

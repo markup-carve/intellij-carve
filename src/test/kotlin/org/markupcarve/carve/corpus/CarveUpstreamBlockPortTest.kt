@@ -769,4 +769,22 @@ class CarveUpstreamBlockPortTest {
         val comment = "- item\n\n  ```js\n  const x = 1; /* start\n  hidden\n  */\n  ```\n"
         assertTrue(scopesWith(js, comment, "hidden").contains("comment.block.js"))
     }
+
+    @Test
+    fun termAndRecordBoundariesFollowTheOwnerColumn() {
+        for (prefix in listOf("  :: term", "- :: term")) {
+            val src = "$prefix\n  paragraph\n  : ```js\n    code\n\n    *after*\n"
+            assertLacks(src, "code", fenced)
+            assertHas(src, "after", "markup.bold.carve")
+        }
+        val wide = "  ````md\n  ```js\n  text\n  ```\n  still\n  ````\n"
+        assertHas(wide, "still", "meta.embedded.block.markdown")
+        val prefix = "- :: T\n  : desc\n    ```csv\n    a,b\n"
+        val open = "$prefix    1,\"unfinished\n  : next\n\n# After\n"
+        assertTrue(scopesWith(withCsv, open, "unfinished").contains("string.quoted.double.csv"))
+        assertFalse(scopesWith(withCsv, open, "next").contains(fenced))
+        val closed = "$prefix    : one,two\n    other,end\n    ```\n    | cell |\n"
+        assertTrue(scopesWith(withCsv, closed, "one").contains("string.unquoted.csv"))
+        assertTrue(scopesWith(withCsv, closed, "cell").contains(row))
+    }
 }

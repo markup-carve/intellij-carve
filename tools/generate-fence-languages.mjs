@@ -129,12 +129,12 @@ function embeddedPatterns(id, scopes, key) {
     include.unshift({ match: opener })
     if (['javascript', 'typescript', 'jsx', 'tsx'].includes(id)) {
       const tokens = { patterns: scopes.map((scope) => ({ include: scope })) }
-      include.unshift({ match: String.raw`^(?!.*//).*?(?:=|=>|[+&|?:-])[ \t]*$` })
+      include.unshift({ match: String.raw`^(?!.*//).*?(?:=|=>|(?:[&|?:]|(?<!\+)\+|(?<!-)\-))[ \t]*$` })
       include.unshift({
-        match: String.raw`^([ \t]*(?:const|let|var)\b[^({\[\n]+),[ \t]*$`,
+        match: String.raw`^([ \t]*(?:const|let|var)\b[^({\[\n=]+)(?:=[ \t]*[\[{].*|[^({\[\n]*,[ \t]*)$`,
         captures: { 1: tokens },
       }, {
-        match: String.raw`^([ \t]*(?:(?:export|async) +)*function\b[^{}]*\))\s*\{[ \t]*$`,
+        match: String.raw`^([ \t]*(?:(?:(?:export|async) +)*function\b|(?:if|for|while|switch)\b)[^{}]*\))\s*\{[ \t]*$`,
         captures: { 1: tokens },
       }, {
         begin: String.raw`^((?:${quoted}|[^"'/\x60\n]++)*+)(/\*)(?!.*\*/)`,
@@ -189,6 +189,16 @@ function languageRule(generic, [id, words, scopes], whileGuard, key) {
     // The generic rule's own patterns come first: a quoted body line's `> ` belongs to the quote.
     return { ...rule, contentName, patterns: [...(generic.patterns ?? []), ...include] }
   }
+  // The outer end resolves the opener width. A shorter bare fence may
+  // reset a foreign grammar, but the body stays in its embedded scope.
+  if (key === 'fenced-code-languages-at-an-indent' || key === 'fenced-code-languages-on-a-description-marker-line') {
+    const contentName = rule.contentName ? `${rule.contentName} ${embedded}` : embedded
+    const records = id === 'csv' || id === 'tsv'
+    const boundary = records ? whileGuard.replace(`(?!${BARE_FENCE})`, '') : whileGuard
+    const guard = { begin: '\\G', while: boundary, patterns: include }
+    if (records) guard.end = `^(?=${BARE_FENCE})`
+    return { ...rule, contentName, patterns: [guard] }
+  }
   // The bundled record grammars close their own nested scopes at a bare fence.
   // Let those ends run before popping the embedding or the IDE retains parent scopes.
   if (id === 'csv' || id === 'tsv') {
@@ -214,13 +224,15 @@ export function generate(grammar, langs = languages()) {
   // A zero anchor instead lets every quoted field, record and the fence
   // itself end before the peer marker, without consulting field whitespace.
   const owner = 'description-body-fence-at-a-body-column'
-  const [records, ...rest] = grammar.repository[owner].patterns
   const body = entries['fenced-code-languages-at-a-body-column'].patterns
-  const patterns = body.filter((rule) => /\.block\.(csv|tsv)$/.test(rule.contentName)).map((rule) => ({
-    ...rule, end: rule.end + String.raw`|^(?=[ \t]*::? )`,
-    patterns: rule.patterns.map(({ include }) => ({ include: include.replace('#container', '#definition') })),
+  const patterns = body.map((rule) => ({
+    ...rule, end: String.raw`^\G(?=[ \t]*\S)|` + rule.end,
+    patterns: rule.patterns.map((pattern) => pattern.include?.endsWith('#container')
+      ? { include: pattern.include.replace('#container', '#definition') } : pattern),
   }))
-  entries[owner] = { patterns: [{ ...records, patterns: [...patterns, { include: '#attribute-text-inline' }] }, ...rest] }
+  const [branch] = grammar.repository[owner].patterns
+  const rest = branch.patterns.filter((rule) => !rule.contentName?.includes('meta.embedded.block.'))
+  entries[owner] = { patterns: [{ ...branch, patterns: [...patterns, ...rest] }] }
   return entries
 }
 
@@ -266,12 +278,20 @@ function skipValue(text, i) {
 const indentValue = (value) =>
   `{\n      "patterns": [\n${value.patterns.map((rule) => `        ${JSON.stringify(rule)}`).join(',\n')}\n      ]\n    }`
 
+// Keep one generated language per line inside the definition branch too.
+function renderDefinition({ patterns: [branch] }) {
+  const { patterns, ...guard } = branch
+  const lines = patterns.map((rule) => JSON.stringify(rule)).join(',\n            ')
+  const header = JSON.stringify(guard, null, 2).slice(0, -2).replaceAll('\n', '\n        ')
+  return `{\n      "patterns": [\n        ${header},\n          "patterns": [\n            ${lines}\n          ]\n        }\n      ]\n    }`
+}
+
 function splice(text, entries) {
   for (const [key, value] of Object.entries(entries)) {
     const span = valueSpan(text, key)
     if (span) {
       const rendered = key === 'description-body-fence-at-a-body-column'
-        ? JSON.stringify(value, null, 2).replaceAll('\n', '\n    ')
+        ? renderDefinition(value)
         : indentValue(value)
       text = text.slice(0, span[0]) + rendered + text.slice(span[1])
     } else {
