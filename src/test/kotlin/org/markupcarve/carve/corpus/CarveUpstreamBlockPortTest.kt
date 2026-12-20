@@ -645,4 +645,46 @@ class CarveUpstreamBlockPortTest {
             assertFalse(scopesWith(grammar, src, "after").contains(fenced))
         }
     }
+
+    @Test
+    fun embeddedRegionsStopAtTheHostBoundary() {
+        val html = CarveTextMateTokenizer.grammarsTogether(File("src/test/resources/grammars/open-html.tmLanguage.json"))
+        for (start in listOf("<script>", "<style>", "<!--")) {
+            val src = "  ```html\n  $start\n  ```\n# After\n"
+            assertFalse(scopesWith(html, src, "After").contains(fenced))
+        }
+        val js = CarveTextMateTokenizer.grammarsTogether(File("src/test/resources/grammars/open-blocks.tmLanguage.json"))
+        for (expr in listOf("1; /* note */", "1; // Done.", "/foo/")) {
+            val src = "- item\n\n  ```js\n  const n = $expr\n  ```\n"
+            assertTrue(scopesWith(js, src, "const").contains("keyword.control.stub.js"))
+        }
+        val carve = "- ```carve\n  | example |\n  - child\n  > hi\n  ```\n# After\n"
+        assertHas(carve, "example", row)
+        assertHas(carve, "- child", "markup.list.unnumbered.carve")
+        assertHas(carve, "hi", "markup.quote.carve")
+        assertLacks(carve, "After", fenced)
+    }
+
+    @Test
+    fun aBlockInterruptingProseRetainsItsParentBoundary() {
+        val src = "- :: term\n  : desc\n    ```js\n    x\n\n  : *next*\n"
+        assertHas(src, "    x", fenced)
+        assertLacks(src, "next", fenced)
+        assertHas(src, "next", "markup.bold.carve")
+        for (item in listOf("- item", "1. item")) {
+            assertHas("$item\n   -{#id} child\n", "-{", "markup.list.unnumbered.carve")
+            for (tail in listOf("{#tbl}", " %% note")) assertHas("$item\n   | one |$tail\n", "one", row)
+        }
+    }
+
+    @Test
+    fun listBodyRecordsKeepQuotedColons() {
+        for (lang in listOf("csv", "tsv")) {
+            val grammar = CarveTextMateTokenizer.grammarsTogether(File("src/main/resources/textmate/$lang.tmLanguage.json"))
+            val sep = if (lang == "csv") "," else "\t"
+            val src = "- item\n\n  ```$lang\n  a${sep}b\n  1${sep}\"value\n  : more\"\n  2${sep}end\n  ```\n"
+            assertTrue(scopesWith(grammar, src, "more").contains("string.quoted.double.$lang"))
+            assertTrue(scopesWith(grammar, src, "end").contains("string.unquoted.$lang"))
+        }
+    }
 }

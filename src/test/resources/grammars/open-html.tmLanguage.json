@@ -1,0 +1,8 @@
+{
+  "scopeName": "text.html.basic",
+  "patterns": [
+    { "name": "comment.block.stub.html", "begin": "<!--", "end": "-->" },
+    { "name": "meta.script.stub.html", "begin": "<script>", "end": "</script>" },
+    { "name": "meta.style.stub.html", "begin": "<style>", "end": "</style>" }
+  ]
+}
