@@ -61,6 +61,7 @@ class CarveSettings : PersistentStateComponent<CarveSettings.State> {
         var previewZoom: Int = 100,
         var previewRawHtml: Boolean = false,
         var lintUpgrade: Boolean = false,
+        var imageFolder: String = "images",
     )
 
     private var state = State()
@@ -157,6 +158,10 @@ class CarveSettings : PersistentStateComponent<CarveSettings.State> {
     var previewRawHtml: Boolean
         get() = state.previewRawHtml
         set(value) { state.previewRawHtml = value }
+
+    var imageFolder: String
+        get() = state.imageFolder
+        set(value) { state.imageFolder = value }
 
     /** Sent to the language server as `lint.upgrade`: run the 0.1 migration rules (C2-W-156). */
     var lintUpgrade: Boolean

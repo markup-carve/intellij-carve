@@ -42,6 +42,8 @@
     <depends optional="true" config-file="carve-lsp.xml">com.redhat.devtools.lsp4ij</depends>
 
     <extensions defaultExtensionNs="com.intellij">
+        <customPasteProvider implementation="org.markupcarve.carve.paste.CarvePasteProvider"/>
+        <fileDropHandler implementation="org.markupcarve.carve.paste.CarveImageDropHandler"/>
         <!-- Preview entry points are guarded by CarveJcefSupport.isSupported(). -->
         <fileEditorProvider
                 implementation="org.markupcarve.carve.preview.CarvePreviewEditorProvider"/>
