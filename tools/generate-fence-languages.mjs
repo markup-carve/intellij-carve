@@ -131,7 +131,10 @@ function embeddedPatterns(id, scopes, key) {
       const tokens = { patterns: scopes.map((scope) => ({ include: scope })) }
       include.unshift({ match: String.raw`^(?!.*//).*?(?:=|=>|(?:[&|?:]|(?<!\+)\+|(?<!-)\-))[ \t]*$` })
       include.unshift({
-        match: String.raw`^([ \t]*(?:const|let|var)\b[^({\[\n=]+)(?:=[ \t]*[\[{].*|[^({\[\n]*,[ \t]*)$`,
+        match: String.raw`^(?=(?<prefix>[ \t]*(?:const|let|var)\b[^({\[\n=]+)=[ \t]*[\[{])${opener}`,
+        captures: { 1: tokens },
+      }, {
+        match: String.raw`^([ \t]*(?:const|let|var)\b[^({\[\n]+),[ \t]*$`,
         captures: { 1: tokens },
       }, {
         match: String.raw`^([ \t]*(?:(?:(?:export|async) +)*function\b|(?:if|for|while|switch)\b)[^{}]*\))\s*\{[ \t]*$`,
@@ -214,6 +217,26 @@ function languageRule(generic, [id, words, scopes], whileGuard, key) {
   }
 }
 
+const ownerEnd = String.raw`^\G(?=[ \t]*\S)|`
+
+function definitionFence(rule) {
+  const result = { ...rule, end: ownerEnd + rule.end }
+  if (rule.patterns) result.patterns = rule.patterns.map((pattern) => {
+    if (pattern.include?.endsWith('#container')) return { include: pattern.include.replace('#container', '#definition') }
+    if (!pattern.end) return pattern
+    // Include the newline so closing the inner rule retains the owner's
+    // anchor, instead of restoring the opener's byte offset.
+    const begin = pattern.contentName === 'comment.block.js'
+      ? pattern.begin + String.raw`(.*\n?)` : pattern.begin + String.raw`\n?`
+    const nested = { ...pattern, begin, end: ownerEnd + pattern.end }
+    if (pattern.contentName === 'comment.block.js') {
+      nested.beginCaptures = { ...pattern.beginCaptures, 3: { name: pattern.contentName } }
+    }
+    return nested
+  })
+  return result
+}
+
 export function generate(grammar, langs = languages()) {
   const entries = {}
   for (const [key, source, whileGuard] of VARIANTS) {
@@ -225,13 +248,12 @@ export function generate(grammar, langs = languages()) {
   // itself end before the peer marker, without consulting field whitespace.
   const owner = 'description-body-fence-at-a-body-column'
   const body = entries['fenced-code-languages-at-a-body-column'].patterns
-  const patterns = body.map((rule) => ({
-    ...rule, end: String.raw`^\G(?=[ \t]*\S)|` + rule.end,
-    patterns: rule.patterns.map((pattern) => pattern.include?.endsWith('#container')
-      ? { include: pattern.include.replace('#container', '#definition') } : pattern),
-  }))
+  const generic = grammar.repository['code-fence-at-body-column'].patterns.find((rule) => rule.begin)
+  const patterns = [...body, generic].map(definitionFence)
   const [branch] = grammar.repository[owner].patterns
-  const rest = branch.patterns.filter((rule) => !rule.contentName?.includes('meta.embedded.block.'))
+  const rest = branch.patterns.filter((rule) =>
+    !rule.contentName?.includes('meta.embedded.block.') &&
+    rule.include !== '#code-fence-at-body-column' && rule.name !== generic.name)
   entries[owner] = { patterns: [{ ...branch, patterns: [...patterns, ...rest] }] }
   return entries
 }

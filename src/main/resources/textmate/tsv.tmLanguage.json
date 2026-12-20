@@ -133,19 +133,73 @@
           "end": "\\n|^(?=[ \\t]*`{3,}[ \\t]*$)",
           "patterns": [
             {
-              "include": "#header-fields"
+              "match": "\\t",
+              "name": "keyword.operator.separator.tsv"
+            },
+            {
+              "begin": "(?:^ *|(?<=\\t))(\")",
+              "beginCaptures": {
+                "1": {
+                  "name": "string.quoted.double.tsv punctuation.definition.string.begin.tsv"
+                }
+              },
+              "end": "\"(?!\")|(?=^[ \\t]*`{3,}[ \\t]*$)",
+              "endCaptures": {
+                "0": {
+                  "name": "string.quoted.double.tsv punctuation.definition.string.end.tsv"
+                }
+              },
+              "contentName": "string.quoted.double.tsv markup.heading.tsv",
+              "patterns": [
+                {
+                  "include": "#escape"
+                }
+              ],
+              "while": "^(?=[ \\t]|$)"
+            },
+            {
+              "match": "[^\\t\\r\\n]+",
+              "name": "string.unquoted.tsv markup.heading.tsv"
             }
           ],
-          "comment": "Only the opening fence leaves a newline at the anchor. Consume each logical record including its newline, so quoted continuations stay inside the field and the host decides ownership between records."
+          "comment": "Only the opening fence leaves a newline at the anchor. Consume each logical record including its newline, so quoted continuations stay inside the field and the host decides ownership between records.",
+          "while": "^(?=[ \\t]|$)"
         },
         {
           "begin": "^(?![ \\t]*`{3,}[ \\t]*$)(?=.)",
           "end": "\\n|^(?=[ \\t]*`{3,}[ \\t]*$)",
           "patterns": [
             {
-              "include": "#fields"
+              "match": "\\t",
+              "name": "keyword.operator.separator.tsv"
+            },
+            {
+              "begin": "(?:^ *|(?<=\\t))(\")",
+              "beginCaptures": {
+                "1": {
+                  "name": "string.quoted.double.tsv punctuation.definition.string.begin.tsv"
+                }
+              },
+              "end": "\"(?!\")|(?=^[ \\t]*`{3,}[ \\t]*$)",
+              "endCaptures": {
+                "0": {
+                  "name": "string.quoted.double.tsv punctuation.definition.string.end.tsv"
+                }
+              },
+              "contentName": "string.quoted.double.tsv",
+              "patterns": [
+                {
+                  "include": "#escape"
+                }
+              ],
+              "while": "^(?=[ \\t]|$)"
+            },
+            {
+              "match": "[^\\t\\r\\n]+",
+              "name": "string.unquoted.tsv"
             }
-          ]
+          ],
+          "while": "^(?=[ \\t]|$)"
         }
       ]
     },
@@ -153,7 +207,7 @@
       "patterns": [
         {
           "begin": "\\G(?<=.)\\n",
-          "end": "\\n|^(?=[ \\t]*`{3,}[ \\t]*$)|^(?=[ \\t]*::? |\\S)",
+          "end": "\\n|^(?=[ \\t]*`{3,}[ \\t]*$)|^\\G(?=[ \\t]*\\S)",
           "patterns": [
             {
               "match": "\\t",
