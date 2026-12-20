@@ -34,6 +34,7 @@ class CarveFenceLanguageGenerationTest {
             "fenced-code-languages-on-a-marker-line" to "code-fence-on-marker-line",
             "fenced-code-languages-at-a-body-column" to "code-fence-at-body-column",
             "fenced-code-languages-at-an-indent" to "code-block-at-an-indent",
+            "fenced-code-languages-on-a-description-marker-line" to "description-body-fence-at-column-zero",
         )
 
     @Suppress("UNCHECKED_CAST")
@@ -123,6 +124,7 @@ class CarveFenceLanguageGenerationTest {
             "fenced-code-languages-on-a-marker-line",
             "fenced-code-languages-at-a-body-column",
             "fenced-code-languages-at-an-indent",
+            "fenced-code-languages-on-a-description-marker-line",
         ).forEach { family ->
             rules(family).forEach { rule ->
                 assertTrue(
