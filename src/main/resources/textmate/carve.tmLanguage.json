@@ -1377,6 +1377,19 @@
               ]
             },
             {
+              "comment": "A table at an indent below the marker line, bounded like the marker-line table: a column-0 row or `+` row is outside the body.",
+              "begin": "^(?=[ \\t]+\\|[^\\n]*\\|(?:\\{[^\\n]*\\})?(?:[ \\t]+%%[^\\n]*)?[ \\t]*$)",
+              "end": "^(?![ \\t]+\\+.*\\|[ \\t]*$)(?![ \\t]+\\|[^\\n]*\\|(?:\\{[^\\n]*\\})?(?:[ \\t]+%%[^\\n]*)?[ \\t]*$)(?![ \\t]*%%(?!%)(?![ \\t]*#(?:region|endregion)\\b))",
+              "patterns": [
+                {
+                  "include": "#table-row-behind-a-container-prefix"
+                },
+                {
+                  "include": "#comments"
+                }
+              ]
+            },
+            {
               "include": "#description-body-paragraph"
             },
             {
@@ -1387,10 +1400,13 @@
       ]
     },
     "description-body-paragraph": {
-      "comment": "A definition's paragraph, on its marker line or at an indent in its body. It takes lazy lines as text, as a root paragraph does, so a column-0 `---toml`, `>`, `#` or `- ` line is not a block. It ends on a blank line, the next column-0 term or definition, an indented list marker, or a block interrupter.",
-      "begin": "\\G(?<=[ \\t])(?=\\S)(?![-*+][ \\t]|(?:[0-9]+|[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)[.)](?:[ \\t]|$)|>|(?:#{1,6}|={1,6})(?:[ \\t]|$)|\\*{3,}[ \\t]*$|-{3,}|`{3,}|:|%|\\||\\^[ \\t]|\\{[^\\n]*\\}[ \\t]*$)|^(?=[ \\t]+(?!!\\[|\\$\\$`|\\*?\\[[^\\]\\n]*\\]:)(?=\\S)(?![-*+][ \\t]|(?:[0-9]+|[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)[.)](?:[ \\t]|$)|>|(?:#{1,6}|={1,6})(?:[ \\t]|$)|\\*{3,}[ \\t]*$|-{3,}|`{3,}|:|%|\\||\\^[ \\t]|\\{[^\\n]*\\}[ \\t]*$))",
-      "end": "^(?!\\G)(?=[ \\t]*$|::?[ \\t]|[ \\t]+(?:[-*]|[0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)[.)])[ \\t]|[ \\t]*(?:\\*{3,}[ \\t]*$|`{3,}|\\|[^\\n]*\\|(?:\\{[^\\n]*\\})?(?:[ \\t]+%%[^\\n]*)?[ \\t]*$|:{3,}(?: |$)|%{3,}(?: |$)|%%[ \\t]*#(?:region|endregion)\\b))",
+      "comment": "A definition's paragraph, on its marker line or at an indent in its body. It takes lazy lines as text, as a root paragraph does, so a column-0 `---toml`, `>`, `#` or `- ` line is not a block, and a comment-only line stays a comment (C2-B-137). It ends on a blank line, the next column-0 term or definition, an indented list marker, or a block interrupter. The marker-line form looks behind for the `: ` marker, so it cannot open after another rule's match.",
+      "begin": "(?:(?<=^:[ \\t]{1})|(?<=^:[ \\t]{2})|(?<=^:[ \\t]{3})|(?<=^:[ \\t]{4}))(?=\\S)(?![-*+](?:[ \\t]|\\{)|(?:[0-9]+|[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)[.)](?:[ \\t]|\\{|$)|\\.(?:[ \\t]|\\{)|>|(?:#{1,6}|={1,6})(?:[ \\t]|$)|\\*{3,}[ \\t]*$|-{3,}|`{3,}|:|%|\\||\\^[ \\t]|\\{[^\\n]*\\}[ \\t]*$)|^(?=[ \\t]+(?!!\\[|\\$\\$`|\\*?\\[[^\\]\\n]*\\]:)(?=\\S)(?![-*+](?:[ \\t]|\\{)|(?:[0-9]+|[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)[.)](?:[ \\t]|\\{|$)|\\.(?:[ \\t]|\\{)|>|(?:#{1,6}|={1,6})(?:[ \\t]|$)|\\*{3,}[ \\t]*$|-{3,}|`{3,}|:|%|\\||\\^[ \\t]|\\{[^\\n]*\\}[ \\t]*$))",
+      "end": "^(?!\\G)(?=[ \\t]*$|::?[ \\t]|[ \\t]+(?:[-*]|(?:[0-9]+|[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)[.)]|\\.)(?:[ \\t]|\\{)|[ \\t]*(?:\\*{3,}[ \\t]*$|`{3,}|\\|[^\\n]*\\|(?:\\{[^\\n]*\\})?(?:[ \\t]+%%[^\\n]*)?[ \\t]*$|:{3,}|%{3,}|%%[ \\t]*#(?:region|endregion)\\b))",
       "patterns": [
+        {
+          "include": "#comments"
+        },
         {
           "include": "#links"
         },
@@ -3259,14 +3275,155 @@
     "definitions": {
       "patterns": [
         {
-          "comment": "A footnote definition has prose rather than a URL after its label. Match it before the general reference-definition rule so neither its construct nor its first body word is misidentified as a link destination.",
-          "name": "meta.footnote.definition.carve",
-          "match": "^(\\[\\^[^\\]]+\\]:)\\s+(\\S.*)$",
-          "captures": {
+          "comment": "A footnote definition has prose rather than a URL after its label. Match it before the general reference-definition rule so neither its construct nor its first body word is misidentified as a link destination. Its indented lines are its own, so a fence in them ends at the closer or the next column-0 line, with the footnote.",
+          "begin": "^(\\[\\^[^\\]]+\\]:)(?=\\s+\\S)",
+          "beginCaptures": {
+            "0": {
+              "name": "meta.footnote.definition.carve"
+            },
             "1": {
               "name": "entity.name.reference.footnote.carve"
             }
-          }
+          },
+          "end": "^(?=\\S)",
+          "patterns": [
+            {
+              "name": "meta.footnote.definition.carve",
+              "match": "(?<=\\]:)\\s+\\S.*$"
+            },
+            {
+              "include": "#description-body-fence-at-column-zero"
+            },
+            {
+              "include": "#thematic-break"
+            },
+            {
+              "include": "#thematic-break-on-marker-line"
+            },
+            {
+              "include": "#frontmatter"
+            },
+            {
+              "include": "#comment-fence-on-marker-line"
+            },
+            {
+              "include": "#comments"
+            },
+            {
+              "include": "#headings"
+            },
+            {
+              "include": "#heading-on-marker-line"
+            },
+            {
+              "include": "#code-blocks"
+            },
+            {
+              "include": "#code-block-at-an-indent"
+            },
+            {
+              "include": "#figure-group"
+            },
+            {
+              "include": "#divs"
+            },
+            {
+              "include": "#leaf-extension"
+            },
+            {
+              "include": "#tables"
+            },
+            {
+              "include": "#table-row-on-marker-line"
+            },
+            {
+              "include": "#block-quotes"
+            },
+            {
+              "include": "#description-lists"
+            },
+            {
+              "include": "#lists"
+            },
+            {
+              "include": "#snippet-definition"
+            },
+            {
+              "include": "#definitions"
+            },
+            {
+              "include": "#caption-paragraph"
+            },
+            {
+              "include": "#links"
+            },
+            {
+              "include": "#images"
+            },
+            {
+              "include": "#footnotes"
+            },
+            {
+              "include": "#citations"
+            },
+            {
+              "include": "#code-callouts"
+            },
+            {
+              "include": "#critic-markup"
+            },
+            {
+              "include": "#emphasis"
+            },
+            {
+              "include": "#attribute-text-guards"
+            },
+            {
+              "include": "#attributes"
+            },
+            {
+              "include": "#raw-inline"
+            },
+            {
+              "include": "#inline-literal"
+            },
+            {
+              "include": "#inline-code"
+            },
+            {
+              "include": "#inline-comment"
+            },
+            {
+              "include": "#trailing-comment"
+            },
+            {
+              "include": "#math"
+            },
+            {
+              "include": "#cross-reference"
+            },
+            {
+              "include": "#autolink"
+            },
+            {
+              "include": "#extension-inline"
+            },
+            {
+              "include": "#snippet-use"
+            },
+            {
+              "include": "#include-directive"
+            },
+            {
+              "include": "#mentions-tags"
+            },
+            {
+              "include": "#smart-typography"
+            },
+            {
+              "include": "#hard-break"
+            }
+          ]
         },
         {
           "comment": "A trailing attribute block after one space belongs to the definition. It is a region rather than a capture because the IDE's TextMate engine ignores the patterns of a capture that also carries a name.",

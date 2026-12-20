@@ -268,4 +268,39 @@ class CarveUpstreamBlockPortTest {
         // C2-B-137: `<td>x z</td>`.
         assertHas(":: t\n: | x |\n%% note\n  + z |\n", "+", continuation)
     }
+
+    @Test
+    fun aDefinitionParagraphEndsAtEveryBlockOpenerTheBodyReads() {
+        // `<dd><p>d</p>` and the block after it, as carve-js renders each.
+        val comment = ":: t\n: d\n  %%%abc\n  x\n  %%%\n# After\n"
+        assertHas(comment, "After", "markup.heading.carve")
+        assertLacks(comment, "After", "comment.block")
+        assertHas(":: t\n: d\n  . item\n: next\n", ".", "markup.list.numbered.carve")
+        assertHas(":: t\n: d\n  -{.my} item\n", "-", "markup.list.unnumbered.carve")
+        // A nested list after a blank line: `<dl><dt>inner</dt><dd>second</dd></dl>` inside the `<dd>`.
+        assertHas(":: t\n: first\n\n  :: inner\n  : second\n: last\n", ": second", definition)
+        // C2-B-137: a comment-only line stays a comment inside the paragraph.
+        assertHas(":: t\n: d\n%% *foo*\n: more\n", "*foo*", "comment.line.percent.carve")
+        assertHas(":: t\n: d\n%% *foo*\n: more\n", ": more", definition)
+    }
+
+    @Test
+    fun aTableBelowADefinitionEndsAtTheBodyBoundary() {
+        // `<p>+ y |\n: next</p>` after the list.
+        val src = ":: t\n: a\n  | x |\n+ y |\n: next\n"
+        assertHas(src, "| x |", row)
+        assertLacks(src, "+ y", continuation)
+        assertLacks(src, ": next", definition)
+        assertHas(":: t\n: a\n  | x |\n  + y |\n", "+", continuation)
+    }
+
+    @Test
+    fun aFenceInAFootnoteEndsWithTheFootnote() {
+        // The heading and `*outside*` are outside the footnote, as carve-js renders them.
+        val src = "[^n]: body\n  ```js\n  x\n\n# After\n\n*outside*\n"
+        assertHas(src, "x\n", "meta.embedded.block.javascript")
+        assertHas(src, "After", "markup.heading.carve")
+        assertHas(src, "outside", "markup.bold.carve")
+        assertLacks(src, "outside", fenced)
+    }
 }
