@@ -1346,7 +1346,7 @@
       ]
     },
     "description-body": {
-      "comment": "A definition body (`: `), reachable only from `#description-lists`. Its paragraph takes lazy column-0 lines, so the body ends only on a blank line, the next term or definition, or a block interrupter; an indented line after a blank line is the list's to continue. A fence at the body column ends at the next column-0 line (C2-B-111).",
+      "comment": "A definition body (`: `), reachable only from `#description-lists`. It holds its indented lines and the blank lines between them, and ends at the next non-blank column-0 line; a lazy column-0 line belongs to an open paragraph, whose region the body end cannot see past. A fence in the body ends at the next column-0 line (C2-B-111).",
       "patterns": [
         {
           "begin": "^(:)[ \\t]+(?![ \\t]*$)",
@@ -1358,15 +1358,15 @@
               "name": "keyword.control.list.begin.carve"
             }
           },
-          "end": "^(?=[ \\t]*$|::?[ \\t]|(?:%%[ \\t]*#(?:region|endregion)\\b|\\*{3,}[ \\t]*$|%{3,}|`{3,}|:{3,}|\\|[^\\n]*\\|(?:\\{[^\\n]*\\})?(?:[ \\t]+%%[^\\n]*)?[ \\t]*$))",
+          "end": "^(?=\\S)",
           "patterns": [
             {
               "include": "#description-body-fence-at-column-zero"
             },
             {
-              "comment": "A table on the marker line. The region holds the indented rows, continuation rows and comment-only lines (C2-B-175) below it; a `+` row with no pipe row above it stays text, and a column-0 row is a table of its own.",
+              "comment": "A table on the marker line. The region holds the indented rows, continuation rows and comment-only lines at any indent (C2-B-137, C2-B-175) below it; a `+` row with no pipe row above it stays text, and a column-0 row is a table of its own.",
               "begin": "\\G(?<=[ \\t])(?=\\|[^\\n]*\\|(?:\\{[^\\n]*\\})?(?:[ \\t]+%%[^\\n]*)?[ \\t]*$)",
-              "end": "^(?![ \\t]+\\+.*\\|[ \\t]*$)(?![ \\t]+\\|[^\\n]*\\|(?:\\{[^\\n]*\\})?(?:[ \\t]+%%[^\\n]*)?[ \\t]*$)(?![ \\t]+%%(?!%)(?![ \\t]*#(?:region|endregion)\\b))",
+              "end": "^(?![ \\t]+\\+.*\\|[ \\t]*$)(?![ \\t]+\\|[^\\n]*\\|(?:\\{[^\\n]*\\})?(?:[ \\t]+%%[^\\n]*)?[ \\t]*$)(?![ \\t]*%%(?!%)(?![ \\t]*#(?:region|endregion)\\b))",
               "patterns": [
                 {
                   "include": "#table-row-behind-a-container-prefix"
@@ -1377,9 +1377,88 @@
               ]
             },
             {
+              "include": "#description-body-paragraph"
+            },
+            {
               "include": "#description-body-content"
             }
           ]
+        }
+      ]
+    },
+    "description-body-paragraph": {
+      "comment": "A definition's paragraph, on its marker line or at an indent in its body. It takes lazy lines as text, as a root paragraph does, so a column-0 `---toml`, `>`, `#` or `- ` line is not a block. It ends on a blank line, the next column-0 term or definition, an indented list marker, or a block interrupter.",
+      "begin": "\\G(?<=[ \\t])(?=\\S)(?![-*+][ \\t]|(?:[0-9]+|[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)[.)](?:[ \\t]|$)|>|(?:#{1,6}|={1,6})(?:[ \\t]|$)|\\*{3,}[ \\t]*$|-{3,}|`{3,}|:|%|\\||\\^[ \\t]|\\{[^\\n]*\\}[ \\t]*$)|^(?=[ \\t]+(?!!\\[|\\$\\$`|\\*?\\[[^\\]\\n]*\\]:)(?=\\S)(?![-*+][ \\t]|(?:[0-9]+|[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)[.)](?:[ \\t]|$)|>|(?:#{1,6}|={1,6})(?:[ \\t]|$)|\\*{3,}[ \\t]*$|-{3,}|`{3,}|:|%|\\||\\^[ \\t]|\\{[^\\n]*\\}[ \\t]*$))",
+      "end": "^(?!\\G)(?=[ \\t]*$|::?[ \\t]|[ \\t]+(?:[-*]|[0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)[.)])[ \\t]|[ \\t]*(?:\\*{3,}[ \\t]*$|`{3,}|\\|[^\\n]*\\|(?:\\{[^\\n]*\\})?(?:[ \\t]+%%[^\\n]*)?[ \\t]*$|:{3,}(?: |$)|%{3,}(?: |$)|%%[ \\t]*#(?:region|endregion)\\b))",
+      "patterns": [
+        {
+          "include": "#links"
+        },
+        {
+          "include": "#images"
+        },
+        {
+          "include": "#footnotes"
+        },
+        {
+          "include": "#citations"
+        },
+        {
+          "include": "#code-callouts"
+        },
+        {
+          "include": "#critic-markup"
+        },
+        {
+          "include": "#emphasis"
+        },
+        {
+          "include": "#attribute-text-guards"
+        },
+        {
+          "include": "#attributes"
+        },
+        {
+          "include": "#raw-inline"
+        },
+        {
+          "include": "#inline-literal"
+        },
+        {
+          "include": "#inline-code"
+        },
+        {
+          "include": "#inline-comment"
+        },
+        {
+          "include": "#trailing-comment"
+        },
+        {
+          "include": "#math"
+        },
+        {
+          "include": "#cross-reference"
+        },
+        {
+          "include": "#autolink"
+        },
+        {
+          "include": "#extension-inline"
+        },
+        {
+          "include": "#snippet-use"
+        },
+        {
+          "include": "#include-directive"
+        },
+        {
+          "include": "#mentions-tags"
+        },
+        {
+          "include": "#smart-typography"
+        },
+        {
+          "include": "#hard-break"
         }
       ]
     },
@@ -2164,11 +2243,11 @@
       ]
     },
     "description-lists": {
-      "comment": "A DESCRIPTION BODY NEEDS A `::` TERM ABOVE IT (vscode-carve #326). The list is a region only a column-0 term opens, so an orphan `: text` stays a paragraph, as the bundled carve-js renders it. It lets go on the first non-blank column-0 line that is not a term, a definition or a comment-only line (C2-B-137). Terms and bodies at an indent or behind a list marker stay with `#lists`.",
+      "comment": "A DESCRIPTION BODY NEEDS A `::` TERM ABOVE IT (vscode-carve #326). The list is a region only a column-0 term opens, so an orphan `: text` stays a paragraph, as the bundled carve-js renders it. A body holds its own indented lines, so the list lets go on the first non-blank line that is not a column-0 term, a definition or a comment-only line (C2-B-137): an indented block straight under a term is the document's (C2-B-070). Terms and bodies at an indent or behind a list marker stay with `#lists`.",
       "patterns": [
         {
           "begin": "^(?=::( +)(?![ \\t]*$))",
-          "end": "^(?![ \\t]*$)(?![ \\t])(?!::?[ \\t])(?!%%(?!%)(?![ \\t]*#(?:region|endregion)\\b))",
+          "end": "^(?![ \\t]*$)(?!::?[ \\t])(?![ \\t]*%%(?!%)(?![ \\t]*#(?:region|endregion)\\b))",
           "patterns": [
             {
               "comment": "A term takes indented lazy lines until a blank line, a column-0 line or an interrupter (U-106, C2-B-012).",
@@ -2256,19 +2335,6 @@
             },
             {
               "include": "#description-body"
-            },
-            {
-              "comment": "An indented line after a blank line continues the body above it.",
-              "begin": "^(?=[ \\t]+\\S)",
-              "end": "^(?=[ \\t]*$|(?![ \\t]))",
-              "patterns": [
-                {
-                  "include": "#description-body-fence-at-column-zero"
-                },
-                {
-                  "include": "#description-body-content"
-                }
-              ]
             },
             {
               "include": "#comments"

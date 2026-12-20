@@ -220,4 +220,52 @@ class CarveUpstreamBlockPortTest {
         // `<dt><strong>T\nhere</strong></dt>`.
         assertHas(":: *T\n   here*\n: body\n", "here", "markup.bold.carve")
     }
+
+    @Test
+    fun aLazyDefinitionLineOpensNoBlock() {
+        // `<dd>d\nmore\n—toml</dd>`: frontmatter, quotes, headings and list markers on a lazy line are text.
+        val src = ":: t\n: d\nmore\n---toml\n\n*After*\n"
+        assertLacks(src, "---toml", "meta.frontmatter.carve")
+        assertHas(src, "After", "markup.bold.carve")
+        assertLacks(":: t\n: d\n---toml\nx\n", "x", "meta.frontmatter.carve")
+        assertLacks(":: t\n: d\n> q\n", "q", "markup.quote.carve")
+        assertLacks(":: t\n: d\n# h\n", "h", "markup.heading.carve")
+        assertLacks(":: t\n: d\n- x\n", "-", "markup.list.unnumbered.carve")
+        assertLacks(":: t\n: b\npara\n  : y\n", ": y", definition)
+        // An indented list marker and a column-0 thematic break still interrupt it.
+        assertHas(":: t\n: d\n  - x\n", "-", "markup.list.unnumbered.carve")
+        assertHas(":: t\n: d\n***\n", "***", "meta.separator.thematic-break.carve")
+        assertHas(":: t\n: d\nmore\n: e\n", ": e", definition)
+        // After a blank line the body's indented paragraph takes lazy lines the same way.
+        assertLacks(":: t\n: d\n\n  para\n---toml\nx\n", "x", "meta.frontmatter.carve")
+    }
+
+    @Test
+    fun aColumnZeroLineAfterABlockBodyEndsTheList() {
+        // `<dl>…</dl><p>para\n: x</p>`: a closed fence or table takes no lazy line.
+        assertLacks(":: t\n: ```js\n  x\n  ```\npara\n: x\n", ": x", definition)
+        assertLacks(":: t\n: | a |\n  + b |\n+ b |\n: orphan\n", ": orphan", definition)
+        assertLacks(":: t\n: | a |\n  + b |\n+ b |\n:: t\n: d\n", ": d", definition)
+        // The next definition, or a paragraph after the block, keeps the list.
+        assertHas(":: t\n: | a |\n: e\n", ": e", definition)
+        assertHas(":: t\n: ```js\n  x\n  ```\n  para\nlazy\n: e\n", ": e", definition)
+    }
+
+    @Test
+    fun aTermOnlyListEndsBeforeAnIndentedBlock() {
+        // C2-B-070: `<dl><dt>t</dt></dl><pre><code class="language-js">x</code></pre>`.
+        for (src in listOf(":: t\n  ```js\nx\n  ```\n*after*\n", ":: t\n\n  ```js\nx\n  ```\n*after*\n")) {
+            assertHas(src, "x\n", fenced)
+            assertHas(src, "after", "markup.bold.carve")
+            assertLacks(src, "after", fenced)
+        }
+        // `<p>para <strong>after</strong></p>` after a blank line.
+        assertLacks(":: t\n\n  ```js\n  x\n  ```\n: d\n", ": d", definition)
+    }
+
+    @Test
+    fun aMarkerLineTableFoldsAcrossAColumnZeroComment() {
+        // C2-B-137: `<td>x z</td>`.
+        assertHas(":: t\n: | x |\n%% note\n  + z |\n", "+", continuation)
+    }
 }
