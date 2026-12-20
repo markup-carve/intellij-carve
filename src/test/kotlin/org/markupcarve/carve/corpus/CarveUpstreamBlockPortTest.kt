@@ -99,6 +99,11 @@ class CarveUpstreamBlockPortTest {
         val table = ":: t\n: | a |\n  + b |\n"
         assertHas(table, "| a |", row)
         assertHas(table, "+", continuation)
+        // On an indented definition's marker line, inside a list item.
+        val nested = "- :: t\n  : ```js\n    x\n    ```\n"
+        assertHas(nested, "```js", fenced)
+        assertLacks(nested, "```js", inlineRaw)
+        assertHas(nested, ":", definition)
         // A fence at the body column, under the marker line.
         assertHas(":: t\n: a\n  ```js\n  x\n  ```\n", "```js", fenced)
     }
