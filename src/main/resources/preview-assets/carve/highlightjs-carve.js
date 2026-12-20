@@ -938,6 +938,9 @@ function isolateResumeMatchers(mode) {
     const ATTR_ITEM = /(?::(?:[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8})*)?|[.#][A-Za-z0-9_][\w-]*|[A-Za-z_][\w-]*(?:=(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s"'{}|\\]+))?)/.source;
     // The parts of C2-I-029 to C2-I-032: an unquoted value holds no pipe or backslash.
     const STRICT_ATTR_ITEM = /(?::(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)?|[.#][\w-]+|[A-Za-z_][\w-]*=(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s"'\\|}]+)|[A-Za-z][\w-]*)/.source;
+    // The glued attribute blocks that may end a code or div opener (C2-B-254).
+    const OPENER_ATTR_RUN = '(?:\\{[ \\t]*' + STRICT_ATTR_ITEM + '(?:[ \\t]+' + STRICT_ATTR_ITEM + ')*[ \\t]*\\})+';
+    const OPENER_ATTR_TAIL = '(?= *' + OPENER_ATTR_RUN + '[ \\t]*$(?![^\\r\\n]))';
     // A valid block glued to no host is one literal atom (C2-I-035, C2-I-036).
     const ATTRIBUTE_UNATTACHED = {
         begin: new RegExp('(?<!(?<!\\\\)(?:\\\\\\\\){0,32}\\\\)\\{[ \\t]*' + STRICT_ATTR_ITEM + '(?:[ \\t]+' + STRICT_ATTR_ITEM + ')*[ \\t]*\\}'),
@@ -2138,7 +2141,9 @@ function isolateResumeMatchers(mode) {
 
     // C2-I-115 and C2-I-117: exact arrow and comparison runs only. The
     // boundary guards keep longer operators as text, including their equals.
-    const OPERATOR_TEXT = { begin: /(?:(?<![-<>=!{])|(?=<-{4,}))(?!!(?=[-<>=])(?!-{4,}>))(?!(?<=(?<!\\)(?:\\\\){0,32}\\)<-{2,})(?!<={4,}-{2,})(?=[-<>=!]*[<>=!])(?![-<>=!]*?(?:(?<!-)(?:--->|-->)|(?<!=)(?:===>|==>)|(?:<--->|<-->|<---|<--|<===>|<==>|<===|<==)(?!(?<=-)-)(?!(?<==)=)))(?!-{2,}=)(?!-{2,}=\})(?![>=!]-{2,}(?![-<>=!]))(?!(?![-<>=!]*?-{4,}>)(?:[-<>=!]*?(?:(?<![<>=!])|(?<=\{=))(?:!=|<=|>=)(?![<>=!])))(?!(?:<--->|<-->|<---|<--|--->|-->|<===>|<==>|<===|<==|===>|==>)(?!(?<=-)-)(?!(?<==)=)(?!=\}))(?!-{2,}(?!-)(?!>))[-<>=!]{2,}/, relevance: 0 };
+    // Stop at an independent sign after a single hyphen. Searching ahead
+    // for that sign from every refused shaft would rescan the same suffix.
+    const OPERATOR_TEXT = { begin: /(?:(?<![-<>=!{])|(?=<-{4,}))(?:(?:<?-{4,}>)+-(?=(?:!=|<=|>=)(?![<>=!}]))|(?!!(?=[-<>=])(?!-{4,}>))(?!(?<=(?<!\\)(?:\\\\){0,32}\\)<-{2,})(?!<={4,}-{2,})(?=[-<>=!]*[<>=!])(?![-<>=!]*?(?:(?<!-)(?:--->|-->)|(?<!=)(?:===>|==>)|(?:<--->|<-->|<---|<--|<===>|<==>|<===|<==)(?!(?<=-)-)(?!(?<==)=)))(?![<>=!]{0,3}(?<!<)-{2,}(?![->])[<>=!]{0,3}(?![-<>=!]))(?!-{2,}=)(?!-{2,}=\})(?![>=!]-{2,}(?![-<>=!]))(?!(?![-<>=!]*?-{4,}>)(?:[-<>=!]*?(?:(?<![<>=!])|(?<=\{=))(?:!=|<=|>=)(?![<>=!])))(?!(?:<--->|<-->|<---|<--|--->|-->|<===>|<==>|<===|<==|===>|==>)(?!(?<=-)-)(?!(?<==)=)(?!=\}))(?!-{2,}(?!-)(?!>))[-<>=!]{2,})/, relevance: 0 };
     const OPERATOR_TEXT_STRONG = { ...OPERATOR_TEXT, begin: new RegExp('(?!(?:-{4,}|={4,})>-{2,}(?=\\}))' + OPERATOR_TEXT.begin.source) };
     const DELETE_ARROW_EDGE = '(?:(?:(?<!-)(?:--->|-->)|(?<!=)(?:===>|==>)|(?:<--->|<-->|<===>|<==>))(?=(?:[<>!=]{0,2}|-)-\\})|(?:<---|<--)(?=[<>!=]{0,2}-\\})|(?:<===|<==)(?!(?<==)=)(?=(?:[<>!=]{0,2}|-)-\\}))';
     const DELETE_OPERATOR_PREFIX = { begin: new RegExp('(?<![-<>=!])(?!<--->|<-->|<---|<--|<===>|<==>|<===|<==|--->|-->|===>|==>)[<>=!]{1,2}?(?=' + DELETE_ARROW_EDGE + ')'), relevance: 0 };
@@ -3244,12 +3249,14 @@ function isolateResumeMatchers(mode) {
     // ACROSS the newline: on ```` ```\nfoo ```` the opener matched `` ```\nfoo ``
     // and scoped the first line of the payload as a delimiter.
     const FENCE_LANGUAGE = '[A-Za-z0-9_+#./-]+';
-    const FENCE_TITLE = '"[^"\\n]*"';
+    const FENCE_TITLE = '"(?:\\\\.|[^"\\\\\\n])*"';
     const FENCE_LABEL = '\\[[^\\]\\n]*\\]';
+    // No backtick anywhere in the info string (C2-B-118); checked once up front, a per-run check rescans the line.
+    // `(?!`)` first: a fence run cut short fails at once. A lone CR is no line end (C2-B-010), so the scan runs to LF or the first backtick.
     const CODE_FENCE_INFO =
-        '(?:' + FENCE_LANGUAGE + '(?: +' + FENCE_TITLE + ')?(?: +' + FENCE_LABEL + ')?'
+        '(?!`)(?![^\\n`]*`)(?:(?:' + FENCE_LANGUAGE + '(?: +' + FENCE_TITLE + ')?(?: +' + FENCE_LABEL + ')?'
         + '|' + FENCE_TITLE + '(?: +' + FENCE_LABEL + ')?'
-        + '|' + FENCE_LABEL + ')';
+        + '|' + FENCE_LABEL + ')(?: *' + OPENER_ATTR_RUN + ')?|' + OPENER_ATTR_RUN + ')';
     // A raw block is a code fence whose info string is `=` immediately followed
     // by a format name (grammar.ebnf `raw_block`): ```=html, and ``` =html with
     // the one permitted space, but never ```= html. It takes no title and no
@@ -3380,6 +3387,8 @@ function isolateResumeMatchers(mode) {
         { className: 'keyword', begin: new RegExp('(?==)' + FENCE_INFO_LEAD + RAW_FENCE_INFO) },
         { className: 'string', begin: new RegExp(FENCE_TITLE) },
         { className: 'symbol', begin: new RegExp(FENCE_LABEL) },
+        // The opener matched CODE_FENCE_INFO, so a run ending its line is its attribute blocks.
+        { className: 'attr', begin: new RegExp(OPENER_ATTR_RUN + '(?=[ \\t]*$(?![^\\r\\n]))') },
     ];
 
     /**
@@ -3564,7 +3573,7 @@ function isolateResumeMatchers(mode) {
         beginScope: 'keyword',
         begin: new RegExp(
             '^(?<![^\\r\\n])(?:(?<![\\s\\S])\\uFEFF)?(`{3,}|~{3,})'
-            + '(?: ?(?:' + CODE_FENCE_INFO + '|' + RAW_FENCE_INFO + '))?[ \\t]*$(?![^\\r\\n])',
+            + '(?=(?: ?(?:' + CODE_FENCE_INFO + '|' + RAW_FENCE_INFO + '))?[ \\t]*$(?![^\\r\\n]))',
         ),
         'on:begin': (m) => {
             Object.assign(codeFence(m), { indent: '', run: m[1] });
@@ -3580,13 +3589,20 @@ function isolateResumeMatchers(mode) {
             endScope: 'keyword',
             end: /[ \t]*(?:`{3,}|~{3,})[ \t]*$(?![^\r\n])/,
         },
-        contains: [],
+        // The info line takes the closed fence's scopes; the body stays inert and leaves the closer to `starts`.
+        contains: [...FENCE_INFO, { begin: /(?=\n)/, endsWithParent: true, returnEnd: true, contains: [] }],
         relevance: 0,
     };
 
+    // The parts of a div opener that may stand before its attribute blocks (C2-B-119, C2-B-254).
+    const DIV_ATTR_PARTS = '(?: *[-0-9A-Za-z_]+(?: +"(?:\\\\.|[^"\\\\\\n])*")?(?: +\\[[^\\]\\n]*\\])?'
+        + '| +"(?:\\\\.|[^"\\\\\\n])*"(?: +\\[[^\\]\\n]*\\])?| +\\[[^\\]\\n]*\\])';
+    // Such an opener stops before the blocks, and DIV_OPENER_ATTRIBUTES scopes them in the body.
+    const DIV_ATTR_OPENER = '(?:' + DIV_ATTR_PARTS + '|(?= ))' + OPENER_ATTR_TAIL;
+    const DIV_OPENER_LINE = /^(?<![^\r\n])(?:(?<![\s\S])\uFEFF)?[ \t]*(:{3,})(?: +(?:\||\\|>)[^\r\n]*| *[-0-9A-Za-z_]+[^\r\n]*| +"(?:\\.|[^"\\\n])*"[^\r\n]*| +\[[^\]\n]*\]| +\S[^\r\n]*)[ \t]*$(?![^\r\n])/;
     const DIV_BLOCK = {
         beginScope: 'keyword',
-        begin: /^(?<![^\r\n])(?:(?<![\s\S])\uFEFF)?[ \t]*(:{3,})(?: +(?:\||\\|>)[^\r\n]*| *[-0-9A-Za-z_]+[^\r\n]*| +"(?:\\.|[^"\\\n])*"[^\r\n]*| +\[[^\]\n]*\]| +\S[^\r\n]*)[ \t]*$(?![^\r\n])/,
+        begin: RegExp(DIV_OPENER_LINE.source.replace('(:{3,})', '(:{3,})(?:' + DIV_ATTR_OPENER + '|') + ')'),
         'on:begin': openColonFence,
         endScope: 'keyword',
         end: /^(?<![^\r\n])[ \t]*(:{3,})[ \t]*$(?![^\r\n])/,
@@ -3637,7 +3653,7 @@ function isolateResumeMatchers(mode) {
     // close in order.
     const FIGURE_GROUP_BLOCK = {
         beginScope: 'section',
-        begin: /^(?<![^\r\n])(?:(?<![\s\S])\uFEFF)?[ \t]*(:{3,}) +figure[ \t]*$(?![^\r\n])/,
+        begin: RegExp('^(?<![^\\r\\n])(?:(?<![\\s\\S])\\uFEFF)?[ \\t]*(:{3,}) +figure(?:' + OPENER_ATTR_TAIL + '|[ \\t]*$(?![^\\r\\n]))'),
         'on:begin': openColonFence,
         endScope: 'section',
         end: /^(?<![^\r\n])[ \t]*(:{3,})[ \t]*$(?![^\r\n])/,
@@ -3769,15 +3785,21 @@ function isolateResumeMatchers(mode) {
         };
         return [container, closer];
     };
-    const [FIGURE_GROUP_ON_MARKER_LINE, FIGURE_GROUP_MARKER_LINE_CLOSER] = markerLineContainer('section', ' +figure[ \\t]*$(?![^\\r\\n])');
+    const [FIGURE_GROUP_ON_MARKER_LINE, FIGURE_GROUP_MARKER_LINE_CLOSER] = markerLineContainer('section', ' +figure(?:' + OPENER_ATTR_TAIL + '|[ \\t]*$(?![^\\r\\n]))');
     const [LINE_BLOCK_ON_MARKER_LINE, LINE_BLOCK_MARKER_LINE_CLOSER] = markerLineContainer('keyword', ' +\\|[^\\r\\n]*$(?![^\\r\\n])',
         (m) => markerIsParagraphText({ input: m.input, index: lineStartBefore(m.input, m.index) }));
     // A trailing comment is left to the container's own modes, so it stays a
     // comment whether the opener holds or folds into the item as text.
     const MARKER_LINE_TAIL_COMMENT = '[ \\t]+%%|[ \\t]*\\{%';
-    const DIV_ON_MARKER_LINE_OPENER =
+    const DIV_ON_MARKER_LINE_OPENER = '(?:' + DIV_ATTR_OPENER + '|' +
         '(?: +(?:\\||\\\\|>)[^\\r\\n]*| *[-0-9A-Za-z_]+(?:(?!' + MARKER_LINE_TAIL_COMMENT + ')[^\\r\\n])*| +"(?:\\\\.|[^"\\\\\\n])*"(?:(?!' + MARKER_LINE_TAIL_COMMENT + ')[^\\r\\n])*| +\\[[^\\]\\n]*\\]| +(?!' + MARKER_LINE_TAIL_COMMENT + ')\\S(?:(?!' + MARKER_LINE_TAIL_COMMENT + ')[^\\r\\n])*)?'
-        + '(?=(?:' + MARKER_LINE_TAIL_COMMENT + ')[^\\r\\n]*$(?![^\\r\\n])|[ \\t]*$(?![^\\r\\n]))';
+        + '(?=(?:' + MARKER_LINE_TAIL_COMMENT + ')[^\\r\\n]*$(?![^\\r\\n])|[ \\t]*$(?![^\\r\\n])))';
+    // The attribute blocks ending a div or figure group opener, which the opener left to the body.
+    const DIV_OPENER_ATTRIBUTES = {
+        className: 'attr',
+        begin: RegExp('(?=\\{)(?<=^(?<![^\\r\\n])(?:(?<![\\s\\S])\\uFEFF)?(?:[ \\t]*|' + LIST_MARKER_BEFORE_BLOCK.replace('^(?<![^\\r\\n])(?:(?<![\\s\\S])\\uFEFF)?', '')
+            + '):{3,}(?: +figure|' + DIV_ATTR_PARTS + ')? *)' + OPENER_ATTR_RUN + '(?=[ \\t]*$(?![^\\r\\n]))'),
+    };
     const [DIV_ON_MARKER_LINE, DIV_MARKER_LINE_CLOSER] = markerLineContainer('keyword', DIV_ON_MARKER_LINE_OPENER);
     // Inside a group, like DIV_BLOCK_IN_GROUP: its body must not offer a group.
     const [DIV_ON_MARKER_LINE_IN_GROUP, DIV_IN_GROUP_MARKER_LINE_CLOSER] =
@@ -4455,7 +4477,7 @@ function isolateResumeMatchers(mode) {
     // A quoted div fence line scopes as an unquoted one, further words included (C2-B-122).
     BLOCKQUOTE.contains.push({
         className: 'keyword',
-        begin: RegExp('(?=:)' + QUOTED + DIV_BLOCK.begin.source.slice(DIV_BLOCK.begin.source.indexOf('(:{3,})'))
+        begin: RegExp('(?=:)' + QUOTED + DIV_OPENER_LINE.source.slice(DIV_OPENER_LINE.source.indexOf('(:{3,})'))
             .replace('(:{3,})(?:', '(:{3,})(?:[ \\t]*$(?![^\\r\\n])|')),
         'on:begin': (m) => { m.rule.scope = quotedMarkerIsParagraphText(m) ? undefined : 'keyword'; },
     });
@@ -4571,7 +4593,7 @@ function isolateResumeMatchers(mode) {
                 DELETE_OPERATOR_PREFIX,
                 { className: 'literal', begin: /(?:(?<!-)(?:--->|-->)|(?<!=)(?:===>|==>)|(?:<--->|<-->|<---|<--|<===>|<==>|<===|<==)(?!(?<=-)-(?!\}))(?!(?<==)=))(?=-\})/, relevance: 0 },
                 { className: 'literal', begin: /(?:(?<!-)(?:--->|-->)|(?<!=)(?:===>|==>)|(?:<--->|<-->|<===>|<==>|<===|<==))(?=--\})/, relevance: 0 },
-                { className: 'literal', begin: /(?:(?<!-)(?:--->|-->)|(?<!=)(?:===>|==>)|(?:<--->|<-->|<---|<--|<===>|<==>|<===|<==))(?!(?<==)=)(?=[<>!=]{1,2}-\})/, relevance: 0 },
+                { className: 'literal', begin: /(?:(?<!-)(?:--->|-->)|(?<!=)(?:===>|==>)|(?:<--->|<-->|<---|<--|<===>|<==>|<===|<==))(?!(?<==)=)(?!(?<=-)-)(?=-?[<>!=]{1,2}-\})/, relevance: 0 },
                 { className: 'literal', begin: /(?:(?<!-)(?:--->|-->))(?=---\})/, relevance: 0 },
                 { className: 'literal', begin: /(?<![<>=!])(?:!=|<=|>=)(?=-\})/, relevance: 0 },
                 { className: 'literal', begin: /(?:(?<!-)|(?<=\\-))-{2,}(?=[<!=]*-\})/, relevance: 0 },
@@ -4608,10 +4630,15 @@ function isolateResumeMatchers(mode) {
         className: 'literal', begin: /(?:<===|<==)(?==\})/, relevance: 0,
     };
     const operatorTextAtHighlightCloser = { ...OPERATOR_TEXT, begin: new RegExp(OPERATOR_TEXT.begin.source
-        .replace('(?=[-<>=!]*[<>=!])', '(?![-<>=!]*?(?:<===|<==)(?==\\}))(?=[-<>=!]*[<>=!])')) };
+        .replace('(?=[-<>=!]*[<>=!])', '(?![-<>=!]*?(?<![<>=!])(?:!=|<=|>=)(?==\\}))(?![-<>=!]*?(?:<===|<==)(?==\\}))(?=[-<>=!]*[<>=!])')) };
+    // Reuse the escape and shaft guards with the active closer as the right boundary.
+    const signAfterHighlightArrow = {
+        ...comparisonAfterArrow,
+        begin: new RegExp(comparisonAfterArrow.begin.source.replaceAll('(?![<>=!])', '(?==\\})')),
+    };
     const signAtHighlightCloser = {
         className: 'literal',
-        begin: /(?<!-)(?:(?<![<>=!])|(?<=\{=))(?:!=|<=|>=)(?==\})/,
+        begin: /(?:(?<![<>=!])|(?<=\{=))(?:!=|<=|(?<!--)>=)(?==\})/,
         relevance: 0,
     };
     const dashRunAtHighlightCloser = [
@@ -4625,12 +4652,13 @@ function isolateResumeMatchers(mode) {
     const dashAtHighlightCloser = { className: 'literal', begin: /-{2,}(?==\}|[<!=]=?=\}|<={4,}\})/, relevance: 0 };
     const longArrowTextAtHighlightCloser = { begin: /(?<![-<>=!])-{4,}>(?==\})/, relevance: 0 };
     const invalidAtHighlightCloser = {
-        begin: /(?<![-<>=!])(?![-<>=!]*?(?:<===|<==)(?==\}))(?![-<>=!]*?(?:(?<!-)(?:--->|-->)|(?<!=)(?:===>|==>)|(?:<--->|<-->|<---|<--|<===>|<==>|<===|<==)(?!(?<=-)-)(?!(?<==)=)(?!(?<==)\})))(?!(?:[-<>=!]*?(?:!=|<=|>=)(?!=\})(?![<>!]|=(?!\}))[-<>=!]*=\}))[-<>=!]+(?==\})/,
+        begin: /(?<![-<>=!])(?![-<>=!]*?(?<![<>=!])(?:!=|<=|(?<!--)>=)(?==\}))(?![<>=!]{0,3}(?<!<)-{2,}(?==\}))(?![-<>=!]*?(?:<===|<==)(?==\}))(?![-<>=!]*?(?:(?<!-)(?:--->|-->)|(?<!=)(?:===>|==>)|(?:<--->|<-->|<---|<--|<===>|<==>|<===|<==)(?!(?<=-)-)(?!(?<==)=)(?!(?<==)\})))(?!(?:[-<>=!]*?(?:!=|<=|>=)(?!=\})(?![<>!]|=(?!\}))[-<>=!]*=\}))[-<>=!]+(?==\})/,
         relevance: 0,
     };
     const terminalOperatorText = { begin: /[<>!](?==\})/, relevance: 0 };
     FORCED_HIGHLIGHT.contains.splice(FORCED_HIGHLIGHT.contains.indexOf(OPERATOR_TEXT), 1,
-        arrowAtHighlightCloser, leftEqualArrowAtHighlightCloser, signAtHighlightCloser,
+        { begin: /<-{4,}(?=(?:!=|<=)=\})/, relevance: 0 },
+        arrowAtHighlightCloser, signAfterHighlightArrow, signAtHighlightCloser, leftEqualArrowAtHighlightCloser,
         ...dashRunAtHighlightCloser, dashAtHighlightCloser,
         longArrowTextAtHighlightCloser, invalidAtHighlightCloser, terminalOperatorText, operatorTextAtHighlightCloser);
 
@@ -4917,7 +4945,7 @@ function isolateResumeMatchers(mode) {
     const IN_CONTAINER = CONTAINS
         .filter((mode) => !LATER_METADATA.includes(mode) && mode !== SNIPPET_DEFINITION)
         .map((mode) => (mode === BARE_DIV_BLOCK ? BARE_FENCE_LINE : mode));
-    DIV_BLOCK.contains = IN_CONTAINER;
+    DIV_BLOCK.contains = [DIV_OPENER_ATTRIBUTES, ...IN_CONTAINER];
     BARE_DIV_BLOCK.contains = IN_CONTAINER;
 
     // A composite figure's body is the div body MINUS FIGURE_GROUP_BLOCK (PART 9
@@ -4945,13 +4973,13 @@ function isolateResumeMatchers(mode) {
             if (mode === DIV_ON_MARKER_LINE) return DIV_ON_MARKER_LINE_IN_GROUP;
             return mode;
         });
-    FIGURE_GROUP_BLOCK.contains = IN_GROUP;
-    DIV_BLOCK_IN_GROUP.contains = IN_GROUP;
+    FIGURE_GROUP_BLOCK.contains = [DIV_OPENER_ATTRIBUTES, ...IN_GROUP];
+    DIV_BLOCK_IN_GROUP.contains = [DIV_OPENER_ATTRIBUTES, ...IN_GROUP];
 
     // A marker-line container's body is the line-start one's, led by its closer.
-    DIV_ON_MARKER_LINE.contains = [DIV_MARKER_LINE_CLOSER, ...IN_CONTAINER];
-    FIGURE_GROUP_ON_MARKER_LINE.contains = [FIGURE_GROUP_MARKER_LINE_CLOSER, ...IN_GROUP];
-    DIV_ON_MARKER_LINE_IN_GROUP.contains = [DIV_IN_GROUP_MARKER_LINE_CLOSER, ...IN_GROUP];
+    DIV_ON_MARKER_LINE.contains = [DIV_MARKER_LINE_CLOSER, DIV_OPENER_ATTRIBUTES, ...IN_CONTAINER];
+    FIGURE_GROUP_ON_MARKER_LINE.contains = [FIGURE_GROUP_MARKER_LINE_CLOSER, DIV_OPENER_ATTRIBUTES, ...IN_GROUP];
+    DIV_ON_MARKER_LINE_IN_GROUP.contains = [DIV_IN_GROUP_MARKER_LINE_CLOSER, DIV_OPENER_ATTRIBUTES, ...IN_GROUP];
 
     // Every inline list that reads a tag reads an unattached block as one atom
     // first: after the attached-block rules, before a sink that takes a lone `{`.
