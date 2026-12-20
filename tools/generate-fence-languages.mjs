@@ -104,10 +104,10 @@ const group = String.raw`(?<group>\((?:${atom}|\g<group>)*+\)|\[(?:${atom}|\g<gr
 const multilineOpener = String.raw`^(?:${atom}|${group}|[)}\]])*+(?:[({\[]|/\*|\x60|"{3}|'{3}).*$`
 
 function embeddedPatterns(id, scopes, key) {
-  const container = key === 'record-fences-in-a-definition' || key === 'fenced-code-languages-on-a-description-marker-line' ||
+  const container = key === 'fenced-code-languages-on-a-description-marker-line' ||
     key === 'fenced-code-languages-at-a-body-column' || key === 'fenced-code-languages-on-a-marker-line'
   const records = id === 'csv' || id === 'tsv'
-  const include = scopes.map((scope) => ({ include: container && records ? scope + (key === 'record-fences-in-a-definition' ? '#definition' : '#container') : scope }))
+  const include = scopes.map((scope) => ({ include: container && records ? scope + '#container' : scope }))
   // IntelliJ drops only a single pair of scopes on a failed while guard.
   // Reserve lines with multiline openers for the parent fence rather than
   // creating an embedded region whose end can outlive its owner.
@@ -125,6 +125,19 @@ function embeddedPatterns(id, scopes, key) {
     include.unshift({ match: multilineOpener })
     if (['javascript', 'typescript', 'jsx', 'tsx'].includes(id)) {
       include.unshift({ match: String.raw`^(?!.*//).*?(?:=|=>|[+&|?:-])[ \t]*$` })
+    }
+    if (['javascript', 'typescript', 'jsx', 'tsx'].includes(id)) {
+      include.unshift({
+        match: String.raw`^([ \t]*(?:const|let|var)\b.+),[ \t]*$`,
+        captures: { 1: { patterns: scopes.map((scope) => ({ include: scope })) } },
+      }, {
+        begin: String.raw`^[ \t]*/\*(?!.*\*/)`, end: String.raw`\*/|^(?=${BARE_FENCE})`,
+        ...(key === 'fenced-code-languages-at-a-body-column' ? {} : {
+          while: key === 'fenced-code-languages-at-an-indent'
+            ? `^(?!${BARE_FENCE})` : `^(?!${BARE_FENCE})(?=[ \t]|$)`,
+        }),
+        name: 'comment.block.js',
+      })
     }
     if (scopes.some((scope) => /^text\.(?:html|xml)/.test(scope))) {
       include.unshift({ match: String.raw`^.*(?:<!--(?!.*-->)|<(?i:script|style|textarea|title)\b(?!.*</(?i:script|style|textarea|title)\s*>)|<[/!?a-zA-Z][^>]*$).*$` })
@@ -144,7 +157,9 @@ function languageRule(generic, [id, words, scopes], whileGuard, key) {
     // Let the exact-width fence own the closer. A paragraph in the embedded
     // document must not take a line outside the surrounding definition.
     include.splice(0, include.length,
-      { include: '#headings' }, { include: '#tables' }, { include: '#block-quotes' },
+      { begin: String.raw`^[ \t]*(%{3,}).*$`, name: 'comment.block.carve',
+        end: String.raw`^[ \t]*\1(?!%)[ \t]*$|^(?=${BARE_FENCE})` },
+      { include: '#divs' }, { include: '#headings' }, { include: '#tables' }, { include: '#block-quotes' },
       { match: String.raw`^[ \t]*([-*]) +(\[[ xX\-_>/!?]\] +)?`, name: 'markup.list.unnumbered.carve',
         captures: { 1: { name: 'keyword.control.list.begin.carve' }, 2: { name: 'keyword.control.task-list.carve' } } },
       { begin: String.raw`^([ \t]*)(::) +(?=\S)`, end: String.raw`^(?!\1::? )`,
@@ -187,18 +202,6 @@ export function generate(grammar, langs = languages()) {
     const generic = grammar.repository[source].patterns.filter((rule) => rule.begin)[0]
     entries[key] = { patterns: langs.map((language) => languageRule(generic, language, whileGuard, key)) }
   }
-  const body = grammar.repository['code-fence-at-body-column'].patterns.find((rule) => rule.begin)
-  const records = langs.filter(([id]) => id === 'csv' || id === 'tsv')
-  const key = 'record-fences-in-a-definition'
-  // Only nested definitions need record grammars that stop on a peer marker.
-  // Keep the specialization in the two definition branches, ahead of the
-  // shared list-body fallback so ordinary records can contain colon lines.
-  const owner = 'description-body-fence-at-a-body-column'
-  const patterns = records.map((language) => languageRule(body, language, null, key))
-  entries[owner] = { patterns: grammar.repository[owner].patterns.map((branch) => ({
-    ...branch,
-    patterns: branch.patterns.map((rule) => rule.comment === key ? { comment: key, patterns } : rule),
-  })) }
   return entries
 }
 
@@ -248,10 +251,7 @@ function splice(text, entries) {
   for (const [key, value] of Object.entries(entries)) {
     const span = valueSpan(text, key)
     if (span) {
-      const rendered = key === 'description-body-fence-at-a-body-column'
-        ? JSON.stringify(value, null, 2).replaceAll('\n', '\n    ')
-        : indentValue(value)
-      text = text.slice(0, span[0]) + rendered + text.slice(span[1])
+      text = text.slice(0, span[0]) + indentValue(value) + text.slice(span[1])
     } else {
       const anchor = valueSpan(text, 'code-fence-at-body-column')
       text = `${text.slice(0, anchor[1])},\n    "${key}": ${indentValue(value)}${text.slice(anchor[1])}`

@@ -717,4 +717,33 @@ class CarveUpstreamBlockPortTest {
         val src = "- item\n\n  ```js\n  const a = 1,\n    b = 2;\n  ```\n"
         assertTrue(scopesWith(js, src, "const").contains("keyword.control.stub.js"))
     }
+
+    @Test
+    fun aDefinitionOwnsTheFenceEvenWhenItsOpenerHasExtraSpaces() {
+        val src = "- :: t\n  : desc\n      ```js\n    code\n    ```\n\n    *after*\n"
+        assertHas(src, "code", fenced)
+        assertHas(src, "after", "markup.bold.carve")
+        for (marker in listOf("- ", "1. ")) {
+            assertHas("${marker}![alt](url)\n   ^ caption\n", "^", "keyword.control.caption.carve")
+        }
+        val example = "- ```carve\n  ::: note\n  %%%\n  *example*\n  %%%\n  :::\n  ```\n# After\n"
+        assertHas(example, "note", "markup.other.div.carve")
+        assertHas(example, "example", "comment.block.carve")
+        assertLacks(example, "After", fenced)
+        val js = CarveTextMateTokenizer.grammarsTogether(File("src/test/resources/grammars/open-blocks.tmLanguage.json"))
+        val comment = "- item\n\n  ```js\n  /* start\n  const a = 1\n  */\n  ```\n"
+        assertTrue(scopesWith(js, comment, "const").contains("comment.block.js"))
+    }
+
+    @Test
+    fun recordWhitespaceDoesNotDetermineThePeerTermColumn() {
+        for (lang in listOf("csv", "tsv")) {
+            val grammar = CarveTextMateTokenizer.grammarsTogether(File("src/main/resources/textmate/$lang.tmLanguage.json"))
+            val sep = if (lang == "csv") "," else "\t"
+            val src = "- :: t\n  : ```$lang\n      a${sep}b\n      1${sep}\"two\n    : more\"\n  :: term2\n\n# After\n"
+            assertTrue(scopesWith(grammar, src, "more").contains("string.quoted.double.$lang"))
+            assertFalse(scopesWith(grammar, src, "term2").contains(fenced))
+            assertFalse(scopesWith(grammar, src, "After").contains("meta.embedded.block"))
+        }
+    }
 }

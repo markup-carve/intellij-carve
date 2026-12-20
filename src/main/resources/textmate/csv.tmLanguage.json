@@ -129,116 +129,25 @@
     "container": {
       "patterns": [
         {
-          "comment": "The first record. Its begin consumes the first field so #records, which starts at a line start, cannot open before the next line; no capture carries patterns, which the IntelliJ TextMate lexer ignores.",
-          "begin": "^(?![ \\t]*`{3,}[ \\t]*$)(?:([ \\t]*)(\")|([^,\\r\\n]+)|(,))",
-          "beginCaptures": {
-            "2": {
-              "name": "string.quoted.double.csv punctuation.definition.string.begin.csv"
-            },
-            "3": {
-              "name": "string.unquoted.csv markup.heading.csv"
-            },
-            "4": {
-              "name": "keyword.operator.separator.csv"
-            }
-          },
-          "end": "(?=^[ \\t]*`{3,}[ \\t]*$)",
+          "begin": "\\G(?<=.)\\n",
+          "end": "\\n|^(?=[ \\t]*`{3,}[ \\t]*$)",
           "patterns": [
-            {
-              "include": "#container-records"
-            },
-            {
-              "begin": "\\G(?<=\")",
-              "end": "\"(?!\")|(?=^[ \\t]*`{3,}[ \\t]*$)",
-              "endCaptures": {
-                "0": {
-                  "name": "string.quoted.double.csv punctuation.definition.string.end.csv"
-                }
-              },
-              "contentName": "string.quoted.double.csv markup.heading.csv",
-              "patterns": [
-                {
-                  "include": "#escape"
-                }
-              ]
-            },
             {
               "include": "#header-fields"
             }
           ],
-          "while": "^(?=[ \\t]|$)"
+          "comment": "Only the opening fence leaves a newline at the anchor. Consume each logical record including its newline, so quoted continuations stay inside the field and the host decides ownership between records."
         },
         {
-          "include": "#container-records"
-        }
-      ]
-    },
-    "container-records": {
-      "begin": "^(?![ \\t]*`{3,}[ \\t]*$)",
-      "end": "(?=^[ \\t]*`{3,}[ \\t]*$)",
-      "patterns": [
-        {
-          "include": "#fields"
-        }
-      ],
-      "while": "^(?=[ \\t]|$)"
-    },
-    "definition": {
-      "patterns": [
-        {
-          "comment": "The first record. Its begin consumes the first field so #records, which starts at a line start, cannot open before the next line; no capture carries patterns, which the IntelliJ TextMate lexer ignores.",
-          "begin": "^(?=([ \\t]*+))(?![ \\t]*`{3,}[ \\t]*$)(?:([ \\t]*)(\")|([^,\\r\\n]+)|(,))",
-          "beginCaptures": {
-            "3": {
-              "name": "string.quoted.double.csv punctuation.definition.string.begin.csv"
-            },
-            "4": {
-              "name": "string.unquoted.csv markup.heading.csv"
-            },
-            "5": {
-              "name": "keyword.operator.separator.csv"
-            }
-          },
-          "end": "(?=^[ \\t]*`{3,}[ \\t]*$)",
+          "begin": "^(?![ \\t]*`{3,}[ \\t]*$)(?=.)",
+          "end": "\\n|^(?=[ \\t]*`{3,}[ \\t]*$)",
           "patterns": [
             {
-              "include": "#definition-records"
-            },
-            {
-              "begin": "\\G(?<=\")",
-              "end": "\"(?!\")|(?=^[ \\t]*`{3,}[ \\t]*$)",
-              "endCaptures": {
-                "0": {
-                  "name": "string.quoted.double.csv punctuation.definition.string.end.csv"
-                }
-              },
-              "contentName": "string.quoted.double.csv markup.heading.csv",
-              "patterns": [
-                {
-                  "include": "#escape"
-                }
-              ]
-            },
-            {
-              "include": "#header-fields"
+              "include": "#fields"
             }
-          ],
-          "while": "^(?=[ \\t]|$)(?:(?=\\1)|(?!(?:[ \\t]*: )))"
-        },
-        {
-          "include": "#definition-records"
+          ]
         }
       ]
-    },
-    "definition-records": {
-      "begin": "^(?=([ \\t]*+))(?![ \\t]*`{3,}[ \\t]*$)",
-      "end": "(?=^[ \\t]*`{3,}[ \\t]*$)",
-      "patterns": [
-        {
-          "include": "#fields"
-        }
-      ],
-      "while": "^(?=[ \\t]|$)(?:(?=\\1)|(?!(?:[ \\t]*: )))"
     }
   }
 }
