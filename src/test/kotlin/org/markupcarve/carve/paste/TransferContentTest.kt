@@ -99,23 +99,31 @@ class TransferContentTest {
 
     @Test
     fun cellsKeepSmartPunctuationMentionsAndTagsLiteral() {
-        val values = listOf("--help", "a...b", "(tm)", "@jack", "#ABC", "it's", "\"q\"", "---")
+        val values = listOf(
+            "--help", "a...b", "(tm)", "@jack", "#ABC", "it's", "\"q\"", "---", ">=10", "!=", "==>", "+-", "<=", "3.5",
+        )
         val content = requireNotNull(TransferContent.read(StringSelection(values.joinToString("\t"))))
         val html = CarveConverter.toHtml(requireNotNull(content.convert(parent, "images")))
         for (value in values) {
-            assertTrue("$value in $html", value in html.replace("&quot;", "\"").replace("&#39;", "'"))
+            assertTrue("$value in $html", value in html.replace("&quot;", "\"").replace("&#39;", "'").replace("&gt;", ">").replace("&lt;", "<"))
         }
         assertFalse(html, "mention" in html || "tag" in html.replace("<t", ""))
     }
 
+    private fun html(fragment: String) = TransferContent.Html("", fragment)
+
     @Test
     fun blockImportsStandApartFromInlineOnes() {
-        for (carve in listOf("== T", "- a", ". a", "1. a", "> q", "| a |", ":: t", "***", "```\ns\n```", "a\n\nb")) {
-            assertTrue(carve, TransferContent.isBlock(carve))
-        }
-        for (carve in listOf("*b*", "hi /x/", "-1 degrees", "[link](u)")) {
-            assertFalse(carve, TransferContent.isBlock(carve))
-        }
+        val blocks = listOf(
+            "<h2>T</h2>", "<ul><li id=\"t\">hello</li></ul>", "<table><tr><th>A</th><th>B</th></tr></table>",
+            "<pre>s</pre>", "<p>a</p><p>b</p>", "<div>plain</div>", "<HR>", "<blockquote>q</blockquote>",
+        )
+        for (fragment in blocks) assertTrue(fragment, html(fragment).block)
+        val inline = listOf(
+            "<strong>first\nsecond</strong>", "<p>hi <em>x</em></p>", "a<br>b", "<!-- <div> --><span>x</span>",
+            "<html><body><!--StartFragment--><b>x</b><!--EndFragment--></body></html>",
+        )
+        for (fragment in inline) assertFalse(fragment, html(fragment).block)
     }
 
     @Test
@@ -123,6 +131,11 @@ class TransferContentTest {
         val row = "a\tb\n"
         val cells = row.repeat(TransferContent.LIMIT / row.length + 1)
         assertNull(TransferContent.read(StringSelection(cells)))
+        assertNull(TransferContent.read(object : Transferable {
+            override fun getTransferDataFlavors() = arrayOf(DataFlavor.fragmentHtmlFlavor, DataFlavor.stringFlavor)
+            override fun isDataFlavorSupported(flavor: DataFlavor) = flavor in transferDataFlavors
+            override fun getTransferData(flavor: DataFlavor) = if (flavor == DataFlavor.stringFlavor) cells else "<b>x</b>"
+        }))
         val html = "<p>" + "x".repeat(TransferContent.LIMIT) + "</p>"
         assertNull(TransferContent.read(object : Transferable {
             override fun getTransferDataFlavors() = arrayOf(DataFlavor.fragmentHtmlFlavor)
@@ -137,5 +150,22 @@ class TransferContentTest {
         for (folder in listOf("My Images", "bilder/ä", "a\\b", "../x", "/tmp", "a/./b")) {
             assertNotNull(folder, ImageStore.folderError(folder))
         }
+    }
+
+    @Test
+    fun generatedPunctuationCellsRenderLiterally() {
+        val random = java.util.Random(350)
+        val alphabet = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~a1"
+        val values = List(1_000) {
+            buildString { repeat(1 + random.nextInt(6)) { append(alphabet[random.nextInt(alphabet.length)]) } }
+                .trim('\\').ifEmpty { "a" }
+        }
+        val input = (listOf("H1\tH2") + values.chunked(2).map { it.joinToString("\t") }).joinToString("\n")
+        val html = CarveConverter.toHtml(requireNotNull(requireNotNull(TransferContent.read(StringSelection(input))).convert(parent, "images")))
+        val cells = Regex("<t[hd][^>]*>(.*?)</t[hd]>").findAll(html).map {
+            it.groupValues[1].replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'")
+                .replace("&amp;", "&")
+        }.drop(2).toList()
+        assertEquals(values, cells)
     }
 }
