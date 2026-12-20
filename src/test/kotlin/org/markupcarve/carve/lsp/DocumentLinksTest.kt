@@ -156,4 +156,34 @@ class DocumentLinksTest {
         val footnote = "[^b]: early\nSee [^b]: this"
         assertEquals(footnote.lastIndexOf("b]"), use(LinkKind.REFERENCE, "b", footnote, source))
     }
+
+    @Test
+    fun citationItemsMatchServerKeys() {
+        val punctuated = "See :cite[smith2024] and :cite[smith_2024]"
+        assertEquals(punctuated.lastIndexOf("smith"), use(LinkKind.CITATION, "smith_2024", punctuated))
+        val extension = "See :cite[@key] and :cite[key]"
+        assertEquals(extension.lastIndexOf("key"), use(LinkKind.CITATION, "key", extension))
+        val multiline = "See :cite[one;\n two]"
+        assertEquals(multiline.indexOf("two"), use(LinkKind.CITATION, "two", multiline))
+        val escaped = "Read \\:cite[key] then :cite[key]"
+        assertEquals(escaped.lastIndexOf("key"), use(LinkKind.CITATION, "key", escaped))
+        val percent = "See text%% and :cite[key]"
+        assertEquals(percent.indexOf("key"), use(LinkKind.CITATION, "key", percent))
+    }
+
+    @Test
+    fun manyLegacyCitationsInFencesStayFast() {
+        val text = "```\n" + "[@key]\n".repeat(40_000) + "```\nSee [@key]"
+        val started = System.nanoTime()
+        assertEquals(text.lastIndexOf("key"), use(LinkKind.CITATION, "key", text))
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 1_000)
+    }
+
+    @Test
+    fun selfEdgesPreferLocalUsesAndRawDependenciesStayNavigable() {
+        val text = "See [other](#title) and [^title]\n\n[^title]: text"
+        assertEquals(text.indexOf("title]"), use(LinkKind.REFERENCE, "title", text, source))
+        val fenced = "```\n[go](other.crv)\n```\n"
+        assertEquals(fenced.indexOf("other.crv"), use(LinkKind.LINK, "other.crv", fenced))
+    }
 }

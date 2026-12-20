@@ -54,7 +54,7 @@ internal enum class LinkKind(val wire: String) {
 
 private const val SCAN_LIMIT = 4096
 private val WHITESPACE = Regex("\\s+")
-private val INLINE_MARKUP = Regex("[*_/`~^=+{}]")
+private val CITE = Regex(""":cite\[[^\]]*]""")
 
 internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKind, val key: String) {
     companion object {
@@ -71,37 +71,45 @@ internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKi
 
     // The server deduplicates by kind/from/to/key and sends no range. Find the first use in live text,
     // skipping the regions the server's index skips. Runs off the EDT.
+    // markup-carve/carve-lsp#796 asks for the range on the edge, which would replace this matching.
     fun offset(text: CharSequence): Int {
         if (key.isEmpty()) return 0
         val source = text.toString()
         val k = Regex.escape(key)
-        // Footnotes and link references resolve only inside their own document.
-        val local = to == null || to == from
-        val candidates = when (kind) {
-            LinkKind.LINK -> targets(source, image = false)
-            LinkKind.ASSET -> targets(source, image = true)
-            LinkKind.INCLUDE -> uses(source, """\{\{\s*(?:"($k)"|'($k)'|($k)(?=[\s}|]))""")
-            LinkKind.CITATION -> citations(source) +
+        val cites = SortedRanges(CITE.findAll(source).filterNot { escaped(source, it.range.first) }.map { it.range }.toList())
+        // A self edge prefers file-local uses; footnotes and link references never leave their document.
+        val (preferred, rest) = when (kind) {
+            LinkKind.LINK -> targets(source, image = false) to emptyList()
+            LinkKind.ASSET -> targets(source, image = true) to emptyList()
+            LinkKind.INCLUDE -> uses(source, """\{\{\s*(?:"($k)"|'($k)'|($k)(?=[\s}|]))""") to emptyList()
+            LinkKind.CITATION -> citations(source, cites) +
                 uses(source, """\[[^\[\]\n]*?@($k)(?![\p{L}\p{N}_:.+\-])(?=[^\[\]\n]*])""")
-                    .filterNot { definition(source, it) }
-            LinkKind.REFERENCE -> uses(source, """</#($k)>""") +
-                uses(source, """\]\(#($k)(?=[\s)])""") +
-                uses(source, """\{\{\s*\$($k)(?=[\s}|])""") +
-                if (local) uses(source, """\[\^($k)]""").filterNot { definition(source, it) } + labels(source) else emptyList()
+                    .filterNot { definition(source, it) || cites.find(it) != null } to emptyList()
+            LinkKind.REFERENCE -> {
+                val anchors = uses(source, """</#($k)>""") + uses(source, """\]\(#($k)(?=[\s)])""") +
+                    uses(source, """\{\{\s*\$($k)(?=[\s}|])""")
+                if (to == null || to == from) {
+                    uses(source, """\[\^($k)]""").filterNot { definition(source, it) } + labels(source) to anchors
+                } else anchors to emptyList()
+            }
         }
-        if (candidates.isEmpty()) return 0
+        if (preferred.isEmpty() && rest.isEmpty()) return 0
         val excluded = Excluded(source)
-        return candidates.sorted().firstOrNull { probe(source, it) !in excluded } ?: 0
+        fun first(candidates: List<Int>) = candidates.sorted().firstOrNull { (cites.find(it) ?: it) !in excluded }
+        return first(preferred) ?: first(rest)
+            // The server scans file dependencies in raw text, fenced examples included.
+            ?: preferred.minOrNull()?.takeIf { kind == LinkKind.LINK || kind == LinkKind.ASSET || kind == LinkKind.INCLUDE }
+            ?: 0
     }
 
     private fun uses(text: String, pattern: String): List<Int> =
-        Regex(pattern).findAll(text).mapNotNull { match -> match.groups.drop(1).firstNotNullOfOrNull { it }?.range?.first }
-            .toList()
+        Regex(pattern).findAll(text).filterNot { escaped(text, it.range.first) }
+            .mapNotNull { match -> match.groups.drop(1).firstNotNullOfOrNull { it }?.range?.first }.toList()
 
     // `[text](key)` or `![alt](key)`: anchor on the target, then walk back to the bracket that opens the text.
     private fun targets(text: String, image: Boolean): List<Int> =
         Regex("""]\((${Regex.escape(key)})(?=[\s)])""").findAll(text).mapNotNull { match ->
-            val open = openingBracket(text, match.range.first) ?: return@mapNotNull null
+            val open = openingBracket(text, match.range.first)?.takeUnless { escaped(text, it) } ?: return@mapNotNull null
             val isImage = open > 0 && text[open - 1] == '!'
             match.groups[1]?.range?.first?.takeIf { isImage == image }
         }.toList()
@@ -117,29 +125,29 @@ internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKi
         return null
     }
 
-    // `:cite[a; *key*]`: the server keys each item by its plain text, so inline markup is ignored.
-    private fun citations(text: String): List<Int> =
-        Regex(""":cite\[([^\]\n]*)]""").findAll(text).flatMap { match ->
-            val group = match.groups[1] ?: return@flatMap emptySequence()
-            var start = group.range.first
-            group.value.split(';').asSequence().mapNotNull { item ->
-                val at = start + item.indexOfFirst { !it.isWhitespace() }.coerceAtLeast(0)
-                start += item.length + 1
-                at.takeIf { item.replace(INLINE_MARKUP, "").trim() == key }
-            }
-        }.toList()
+    // `:cite[a; *key*]`: the server keys each item by its plain text, so wrapping inline markup is ignored.
+    private fun citations(text: String, cites: SortedRanges): List<Int> = cites.ranges.flatMap { span ->
+        var start = span.first + ":cite[".length
+        text.substring(start, span.last).split(';').mapNotNull { item ->
+            val at = start + item.indexOfFirst { !it.isWhitespace() }.coerceAtLeast(0)
+            start += item.length + 1
+            at.takeIf { plain(item) == key }
+        }
+    }
 
-    // A code-formatted citation key must not hide its `:cite`, so citations are checked at the marker.
-    private fun probe(text: String, at: Int): Int {
-        if (kind != LinkKind.CITATION) return at
-        val marker = text.lastIndexOf(":cite[", at)
-        return if (marker >= 0 && text.indexOf(']', marker) >= at) marker else at
+    private fun plain(item: String): String {
+        var value = item.replace(WHITESPACE, " ").trim()
+        while (value.length >= 2 && value.first() in "*_/`~^=+" && value.last() == value.first()) {
+            value = value.substring(1, value.length - 1).trim()
+        }
+        return value
     }
 
     // Full and collapsed references, matched with the server's label normalization (case-sensitive).
     private fun labels(text: String): List<Int> =
         Regex("""]\[([^\[\]]+)]|\[([^\[\]]+)]\[]""").findAll(text).mapNotNull { match ->
             val group = match.groups[1] ?: match.groups[2] ?: return@mapNotNull null
+            if (escaped(text, group.range.first - 1)) return@mapNotNull null
             val label = group.value
             if (label.replace(WHITESPACE, " ").trim() != key) return@mapNotNull null
             group.range.first + label.indexOfFirst { !it.isWhitespace() }
@@ -157,8 +165,7 @@ internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKi
 
 /** Regions the server does not index: front matter, fenced code, comments and inline code spans. */
 private class Excluded(text: String) {
-    private val starts: IntArray
-    private val ends: IntArray
+    private val sorted: SortedRanges
 
     init {
         val ranges = ArrayList(CarveMarkerScanner.verbatimRanges(text))
@@ -193,7 +200,7 @@ private class Excluded(text: String) {
                     codeStart = -1
                     index++
                 }
-                char == '%' && codeStart < 0 && text.startsWith("%%", index) -> {
+                char == '%' && codeStart < 0 && text.startsWith("%%", index) && opensComment(text, index) -> {
                     val end = text.indexOf('\n', index).let { if (it < 0) text.length else it }
                     ranges += index until end
                     index = end
@@ -201,22 +208,35 @@ private class Excluded(text: String) {
                 else -> index++
             }
         }
-        ranges.sortBy { it.first }
-        starts = IntArray(ranges.size) { ranges[it].first }
-        ends = IntArray(ranges.size) { ranges[it].last }
+        sorted = SortedRanges(ranges.sortedBy { it.first })
     }
 
-    operator fun contains(at: Int): Boolean {
+    operator fun contains(at: Int) = sorted.find(at) != null
+
+    // Like the parser: `%%` opens a comment at the start of a line or after whitespace.
+    private fun opensComment(text: String, index: Int) = text.getOrNull(index - 1).let { it == null || it.isWhitespace() }
+}
+
+/** Non-overlapping ranges in document order, searched by binary search. */
+private class SortedRanges(val ranges: List<IntRange>) {
+    /** Start of the range holding [at], or null. */
+    fun find(at: Int): Int? {
         var low = 0
-        var high = starts.size - 1
+        var high = ranges.size - 1
         while (low <= high) {
             val mid = (low + high) ushr 1
             when {
-                at < starts[mid] -> high = mid - 1
-                at > ends[mid] -> low = mid + 1
-                else -> return true
+                at < ranges[mid].first -> high = mid - 1
+                at > ranges[mid].last -> low = mid + 1
+                else -> return ranges[mid].first
             }
         }
-        return false
+        return null
     }
+}
+
+private fun escaped(text: String, at: Int): Boolean {
+    var backslashes = 0
+    while (at - backslashes - 1 >= 0 && text[at - backslashes - 1] == '\\') backslashes++
+    return backslashes % 2 == 1
 }
