@@ -115,6 +115,7 @@ function embeddedPatterns(id, scopes, key) {
     key === 'fenced-code-languages-on-a-description-marker-line' || key === 'fenced-code-languages-at-a-body-column')) {
     // Block-oriented grammars keep a document or collection open even on
     // plain text. Embed their inline rules without the document wrapper.
+    if (id === 'css' || id === 'scss') return include
     if (id === 'markdown') return [{ include: 'text.html.markdown#inline' }]
     if (id === 'yaml') return [
       { match: String.raw`^([ \t]*)([^:#\n]+)(:)(?= |$)`, captures: {
@@ -127,15 +128,15 @@ function embeddedPatterns(id, scopes, key) {
       ? multilineOpener.replaceAll(comment, '#.*$').replaceAll('/(?![*/])', '/').replaceAll('/(){}', '/#(){}')
       : multilineOpener
     include.unshift({ match: opener })
-    if (['javascript', 'typescript', 'jsx', 'tsx'].includes(id)) {
+    if (['javascript', 'typescript', 'javascriptreact', 'typescriptreact'].includes(id)) {
       const tokens = { patterns: scopes.map((scope) => ({ include: scope })) }
       include.unshift({ match: String.raw`^(?!.*//).*?(?:=|=>|(?:[&|?:]|(?<!\+)\+|(?<!-)\-))[ \t]*$` })
       include.unshift({
-        match: String.raw`^(?=(?<prefix>[ \t]*(?:const|let|var)\b[^({\[\n=]+)=[ \t]*[\[{])${opener}`,
+        match: String.raw`^(?=(?<prefix>[ \t]*(?:export +)?(?:const|let|var)\b[^({\[\n=]+)=[ \t]*[\[{])${opener}`,
         captures: { 1: tokens },
       }, {
-        match: String.raw`^([ \t]*(?:const|let|var)\b[^({\[\n]+),[ \t]*$`,
-        captures: { 1: tokens },
+        match: String.raw`^([ \t]*(?:export +)?(?:const|let|var)\b[^({\[\n]+),[ \t]*(//.*)?$`,
+        captures: { 1: tokens, 2: { name: 'comment.line.double-slash.js' } },
       }, {
         match: String.raw`^([ \t]*(?:(?:(?:export|async) +)*function\b|(?:if|for|while|switch)\b)[^{}]*\))\s*\{[ \t]*$`,
         captures: { 1: tokens },
@@ -227,7 +228,7 @@ function definitionFence(rule) {
     // Include the newline so closing the inner rule retains the owner's
     // anchor, instead of restoring the opener's byte offset.
     const begin = pattern.contentName === 'comment.block.js'
-      ? pattern.begin + String.raw`(.*\n?)` : pattern.begin + String.raw`\n?`
+      ? pattern.begin + String.raw`(.*\n?)` : pattern.begin + String.raw`(.*)\n?`
     const nested = { ...pattern, begin, end: ownerEnd + pattern.end }
     if (pattern.contentName === 'comment.block.js') {
       nested.beginCaptures = { ...pattern.beginCaptures, 3: { name: pattern.contentName } }
@@ -324,6 +325,51 @@ function splice(text, entries) {
   return text
 }
 
+// Each complete tab stop may be spelled with spaces or a tab independently
+// on each line. Only the residual spaces must be captured literally.
+function termColumns(text, grammar) {
+  const [wrapper, plain, bullet] = grammar.repository.lists.patterns
+  const patterns = []
+  for (let depth = 1; depth <= 99; depth++) {
+    const stops = String.raw`(?: {4}| {0,3}\t){${depth}}`
+    const column = stops + '\\1'
+    patterns.push({
+      ...plain, begin: plain.begin.replace('([ \\t]+)', stops + '( {0,3})'),
+      end: plain.end.replace('\\1', column), while: plain.while.replace('\\1', column),
+    })
+    if (depth >= 5) {
+      patterns.push(chainTerm(plain, bullet, depth, false), chainTerm(plain, bullet, depth, true))
+    }
+  }
+  const pos = text.indexOf('"comment": "Generated term columns"')
+  if (pos < 0) throw new Error('missing term column template')
+  const start = text.lastIndexOf('{', pos)
+  const { patterns: ignored, ...guard } = wrapper
+  const header = JSON.stringify(guard, null, 2).replaceAll('\n', '\n        ').slice(0, -2)
+  const lines = patterns.map((rule) => JSON.stringify(rule)).join(',\n            ')
+  return text.slice(0, start) + header + ',\n          "patterns": [\n            ' +
+    lines + '\n          ]\n        }' + text.slice(skipValue(text, start))
+}
+
+// Like chainBoundary, keep each separator so wider gaps count toward the owner.
+function chainTerm(plain, bullet, depth, task) {
+  const prefix = '([-*])( ++)' + '[-*]( ++)'.repeat(depth - 1)
+  const checkbox = task ? String.raw`\[[ xX\-_>/!?]\]( ++)` : ''
+  const term = depth + 4 + Number(task)
+  let column = '\\1'
+  for (let i = 4; i < depth + 4; i++) column += ` \\${i}`
+  if (task) column += `   \\${depth + 4}`
+  return {
+    ...plain,
+    begin: String.raw`^([ \t]*)(${prefix}${checkbox})((::) +)(?=[ \t]*\S)`,
+    beginCaptures: {
+      2: bullet.beginCaptures[2], 3: bullet.beginCaptures[3],
+      [term]: plain.beginCaptures[2], [term + 1]: plain.beginCaptures[3],
+    },
+    end: plain.end.replace('\\1', column), while: plain.while.replace('\\1', column),
+  }
+}
+
 // Each bullet opens a list and an item. Emit one transparent region per
 // possible parent up to carve-js MAX_DEPTH (200). Repeating one capture
 // would keep only the last gap, losing intermediate owners on a dedent.
@@ -400,7 +446,7 @@ if (isMain()) {
   const check = process.argv.includes('--check')
   const text = readFileSync(grammarPath, 'utf8')
   const grammar = JSON.parse(text)
-  const next = quoteBoundary(chainBoundary(splice(text, generate(grammar)), grammar), grammar)
+  const next = quoteBoundary(chainBoundary(termColumns(splice(text, generate(grammar)), grammar), grammar), grammar)
   JSON.parse(next)
   if (check) {
     if (next !== text) {

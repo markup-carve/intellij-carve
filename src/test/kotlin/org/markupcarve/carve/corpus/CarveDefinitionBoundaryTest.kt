@@ -48,4 +48,15 @@ class CarveDefinitionBoundaryTest {
             assertFalse(scope(closed, "Bob", grammar).contains("markup.heading.$lang"))
         }
     }
+
+    @Test
+    fun equivalentColumnsAndLongMarkerChainsKeepTheDefinition() {
+        for ((term, indent) in listOf("\t" to "    ", "    " to "\t", "- ".repeat(5) to " ".repeat(10))) {
+            val src = "${term}:: term\n$indent: body\n"
+            assertTrue(CarveTextMateTokenizer.tokenize(src).last { ":" in it.text }.scope.contains(definition))
+        }
+        val nested = "- :: t\n  : ```carve\n    :: sub\n  : next\n"
+        assertTrue(scope(nested, "sub").contains(raw))
+        assertFalse(scope(nested, "next").contains(raw))
+    }
 }
