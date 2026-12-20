@@ -276,4 +276,21 @@ class DocumentLinksTest {
         assertEquals(directives.indexOf("x]"), use(LinkKind.CITATION, "x", directives))
         assertTrue((System.nanoTime() - started) / 1_000_000 < 1_500)
     }
+
+    @Test
+    fun bracedCommentsLongerClosersAndDeclarationRules() {
+        val braced = "See {% :cite[foo] %} then {%\n</#foo>\n%} :cite[foo] </#foo>"
+        assertEquals(braced.lastIndexOf("foo]"), use(LinkKind.CITATION, "foo", braced))
+        assertEquals(braced.lastIndexOf("foo>"), use(LinkKind.REFERENCE, "foo", braced))
+        val closer = "::: references\n:cite[first]\n::::\n\nSee :cite[second]"
+        assertEquals(closer.indexOf("second"), use(LinkKind.CITATION, "second", closer))
+        val legacy = "[@key]:title\nSee [@key]"
+        assertEquals(legacy.lastIndexOf("key"), use(LinkKind.CITATION, "key", legacy))
+        val bare = "See [x][abc]\n\n[abc]:"
+        assertEquals(bare.indexOf("abc"), use(LinkKind.REFERENCE, "abc", bare, null))
+        val unclosed = "{%".repeat(100_000) + " :cite[k]"
+        val started = System.nanoTime()
+        assertEquals(unclosed.indexOf("k]"), use(LinkKind.CITATION, "k", unclosed))
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 1_500)
+    }
 }

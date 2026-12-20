@@ -19,7 +19,6 @@ import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.ui.components.JBList
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.content.ContentFactory
-import com.intellij.util.concurrency.AppExecutorUtil
 import com.redhat.devtools.lsp4ij.LanguageServerManager
 import com.redhat.devtools.lsp4ij.client.features.FileUriSupport
 import org.eclipse.lsp4j.ExecuteCommandParams
@@ -121,12 +120,18 @@ private class DocumentLinksPanel(private val project: Project, private val windo
             return
         }
         val source = row.source ?: return OpenFileDescriptor(project, file, 0).navigate(true)
-        ReadAction.nonBlocking<Int> {
-            FileDocumentManager.getInstance().getDocument(file)?.immutableCharSequence?.let(source::offset) ?: 0
-        }.expireWith(window.disposable)
-            .finishOnUiThread(ModalityState.defaultModalityState()) { offset ->
-                if (rows.selectedValue === row && file.isValid) OpenFileDescriptor(project, file, offset).navigate(true)
+        val app = ApplicationManager.getApplication()
+        app.executeOnPooledThread {
+            // Only the snapshot is taken under the read lock; the scan runs outside it.
+            val text = ReadAction.compute<CharSequence?, RuntimeException> {
+                FileDocumentManager.getInstance().getDocument(file)?.immutableCharSequence
             }
-            .submit(AppExecutorUtil.getAppExecutorService())
+            val offset = text?.let(source::offset) ?: 0
+            app.invokeLater({
+                if (project.isDisposed || rows.selectedValue !== row || !file.isValid) return@invokeLater
+                val length = FileDocumentManager.getInstance().getDocument(file)?.textLength ?: 0
+                OpenFileDescriptor(project, file, offset.coerceAtMost(length)).navigate(true)
+            }, ModalityState.defaultModalityState())
+        }
     }
 }

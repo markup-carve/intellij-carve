@@ -88,7 +88,7 @@ internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKi
             LinkKind.INCLUDE -> uses(source, """\{\{\s*(?:"($k)"|'($k)'|($k)(?=[\s}|]))""") to emptyList()
             LinkKind.CITATION -> citations(source, requireNotNull(cites)) +
                 uses(source, """\[[^\[\]\n]*?@($k)(?![\p{L}\p{N}_:.+\-])(?=[^\[\]\n]*])""")
-                    .filterNot { definition(source, it) || cites.all.find(it) != null } to emptyList()
+                    .filterNot { definition(source, it, legacy = true) || cites.all.find(it) != null } to emptyList()
             LinkKind.REFERENCE -> references(source, excluded)
         }
         if (preferred.isEmpty() && rest.isEmpty()) return 0
@@ -106,7 +106,7 @@ internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKi
         val anchors = uses(source, """</#($k)>""") + fragments(source) + uses(source, """\{\{\s*\$($k)(?=[\s}|])""")
         if (to != null && to != from) return anchors to emptyList()
         val footnoteDefined = Regex("""(?m)^ {0,3}\[\^$k]:(?:[ \t]|$)""").findAll(source).any { it.range.first !in excluded }
-        val labelDefined = Regex("""(?m)^ {0,3}\[([^\[\]]+)]:(?:[ \t]|$)""").findAll(source)
+        val labelDefined = Regex("""(?m)^ {0,3}\[([^\[\]]+)]:[ \t]+\S""").findAll(source)
             .any { it.range.first !in excluded && it.groupValues[1].replace(WHITESPACE, " ").trim() == key }
         val resolved = to != null
         val footnotes = uses(source, """\[\^($k)]""").filterNot { definition(source, it) }
@@ -190,15 +190,17 @@ internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKi
         }.toList()
     }
 
-    // `[^key]: ` and `[@key]: ` define only at a line start indented at most three spaces.
-    private fun definition(text: String, at: Int): Boolean {
+    // `[^key]: ` and `[@key]:` define only at a line start indented at most three spaces; a legacy
+    // citation declaration needs no space after the colon.
+    private fun definition(text: String, at: Int, legacy: Boolean = false): Boolean {
         val open = text.lastIndexOf('[', at)
         if (open < 0) return false
         var indent = 0
         while (indent <= 3 && open - indent > 0 && text[open - indent - 1] == ' ') indent++
         if (indent > 3 || open - indent > 0 && text[open - indent - 1] != '\n') return false
         val close = text.indexOf(']', at)
-        return close >= 0 && text.getOrNull(close + 1) == ':' && text.getOrNull(close + 2).let { it == null || it.isWhitespace() }
+        if (close < 0 || text.getOrNull(close + 1) != ':') return false
+        return legacy || text.getOrNull(close + 2).let { it == null || it.isWhitespace() }
     }
 }
 
@@ -213,6 +215,8 @@ private class Excluded(text: String) {
         var index = 0
         var codeStart = -1
         var codeRun = 0
+        // Once no `%}` follows, no later `{%` can close either.
+        var bracedClosers = true
         while (index < text.length) {
             while (block < blocks.size && blocks[block].last < index) block++
             if (block < blocks.size && index >= blocks[block].first) {
@@ -238,6 +242,16 @@ private class Excluded(text: String) {
                 char == '\n' && codeStart >= 0 && text.startsWith("\n", index + 1) -> {
                     codeStart = -1
                     index++
+                }
+                char == '{' && codeStart < 0 && bracedClosers && text.startsWith("{%", index) -> {
+                    val close = text.indexOf("%}", index + 2)
+                    if (close < 0) {
+                        bracedClosers = false
+                        index++
+                    } else {
+                        ranges += index until close + 2
+                        index = close + 2
+                    }
                 }
                 char == '%' && codeStart < 0 && text.startsWith("%%", index) && opensComment(text, index) -> {
                     val end = text.indexOf('\n', index).let { if (it < 0) text.length else it }
@@ -321,7 +335,7 @@ private class CiteSpans(text: String, excluded: Excluded) {
                 val line = text.substring(lineStart, lineEnd)
                 if (open < 0) {
                     DIRECTIVE_OPEN.find(line)?.let { open = lineStart; run = it.groupValues[1] }
-                } else if (line.trim() == run) {
+                } else if (line.trim().let { it.length >= run.length && it.all { c -> c == ':' } }) {
                     ranges += open..lineEnd
                     open = -1
                 }
