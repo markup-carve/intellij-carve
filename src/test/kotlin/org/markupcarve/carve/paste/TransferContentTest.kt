@@ -110,20 +110,25 @@ class TransferContentTest {
         assertFalse(html, "mention" in html || "tag" in html.replace("<t", ""))
     }
 
-    private fun html(fragment: String) = TransferContent.Html("", fragment)
+    private fun block(fragment: String) = TransferContent.Html("", fragment).run {
+        requireNotNull(convert(parent, "images"), { fragment })
+        block
+    }
 
     @Test
     fun blockImportsStandApartFromInlineOnes() {
         val blocks = listOf(
             "<h2>T</h2>", "<ul><li id=\"t\">hello</li></ul>", "<table><tr><th>A</th><th>B</th></tr></table>",
             "<pre>s</pre>", "<p>a</p><p>b</p>", "<div>plain</div>", "<HR>", "<blockquote>q</blockquote>",
+            "<p class=\"abc\">Hi</p>", "<form>Foo</form>", "<fieldset>Foo</fieldset>", "<center>Foo</center>",
         )
-        for (fragment in blocks) assertTrue(fragment, html(fragment).block)
+        for (fragment in blocks) assertTrue(fragment, block(fragment))
         val inline = listOf(
             "<strong>first\nsecond</strong>", "<p>hi <em>x</em></p>", "a<br>b", "<!-- <div> --><span>x</span>",
             "<html><body><!--StartFragment--><b>x</b><!--EndFragment--></body></html>",
+            "<span title=\"<div>\">inline</span>", "<div-editor>inline</div-editor>",
         )
-        for (fragment in inline) assertFalse(fragment, html(fragment).block)
+        for (fragment in inline) assertFalse(fragment, block(fragment))
     }
 
     @Test
@@ -131,6 +136,7 @@ class TransferContentTest {
         val row = "a\tb\n"
         val cells = row.repeat(TransferContent.LIMIT / row.length + 1)
         assertNull(TransferContent.read(StringSelection(cells)))
+        assertNull(TransferContent.read(StringSelection("a\tb\r\n".repeat(TransferContent.LIMIT / 5 + 1))))
         assertNull(TransferContent.read(object : Transferable {
             override fun getTransferDataFlavors() = arrayOf(DataFlavor.fragmentHtmlFlavor, DataFlavor.stringFlavor)
             override fun isDataFlavorSupported(flavor: DataFlavor) = flavor in transferDataFlavors

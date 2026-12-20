@@ -18,26 +18,20 @@ internal sealed interface TransferContent {
     fun convert(parent: Path, folder: String): String?
 
     class Html(override val plain: String, private val html: String) : TransferContent {
-        /** Block content stands apart from neighboring text; one `<p>` wrapper around inline markup does not. */
-        val block: Boolean by lazy {
-            val tags = TAG.findAll(html.replace(COMMENT, "")).map { it.groupValues[1].lowercase() }.toList()
-            tags.any { it in BLOCK_TAGS } || tags.count { it == "p" } > 1
-        }
+        /** Set by [convert]: anything but one attribute-free paragraph stands apart from neighboring text. */
+        @Volatile
+        var block = false
+            private set
 
         override fun convert(parent: Path, folder: String): String? {
-            block
-            return CarveConverter.importToCarve(html, CarveImportFormat.HTML).getOrNull()
-                ?.removeSuffix("\n")?.takeIf { it.isNotBlank() }
+            val carve = CarveConverter.importToCarve(html, CarveImportFormat.HTML).getOrNull()
+                ?.removeSuffix("\n")?.takeIf { it.isNotBlank() } ?: return null
+            block = !INLINE.matches(CarveConverter.toHtml(carve).trim())
+            return carve
         }
 
         private companion object {
-            val COMMENT = Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL)
-            val TAG = Regex("<([a-zA-Z][a-zA-Z0-9]*)")
-            val BLOCK_TAGS = setOf(
-                "address", "article", "aside", "blockquote", "dd", "details", "div", "dl", "dt", "figcaption",
-                "figure", "footer", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "li", "main", "nav", "ol",
-                "pre", "section", "table", "ul",
-            )
+            val INLINE = Regex("<p>(?:(?!</?p[ >]).)*</p>", RegexOption.DOT_MATCHES_ALL)
         }
     }
 
@@ -98,11 +92,11 @@ internal sealed interface TransferContent {
                 val files = data.getTransferData(DataFlavor.javaFileListFlavor) as? List<*>
                 return (files?.singleOrNull() as? File)?.let(::imageFile)
             }
-            val plain = if (data.isDataFlavorSupported(DataFlavor.stringFlavor)) {
+            val raw = if (data.isDataFlavorSupported(DataFlavor.stringFlavor)) {
                 (data.getTransferData(DataFlavor.stringFlavor) as? String).orEmpty()
-                    .replace("\r\n", "\n").replace('\r', '\n')
             } else ""
-            if (plain.length > LIMIT) return null
+            if (raw.length > LIMIT) return null
+            val plain = raw.replace("\r\n", "\n").replace('\r', '\n')
             cells(plain)?.let { return it }
             if (data.isDataFlavorSupported(DataFlavor.imageFlavor)) {
                 val image = data.getTransferData(DataFlavor.imageFlavor) as? Image
