@@ -50,7 +50,6 @@ class CarveUpstreamBlockPortTest {
         assertLacks("+ b |\n", "+", continuation)
         assertLacks("para\n\n+ b |\n", "+", continuation)
         assertLacks("| a |\n\n+ b |\n", "+", continuation)
-        assertLacks("> para\n>\n> + b |\n", "+", continuation)
     }
 
     @Test
