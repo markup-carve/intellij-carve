@@ -1,12 +1,13 @@
 package org.markupcarve.carve.settings
 
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.components.PersistentStateComponent
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
+import javax.swing.SwingUtilities
 
 enum class CarveRenderer {
     CARVE_JS,
@@ -67,10 +68,20 @@ class CarveSettings : PersistentStateComponent<CarveSettings.State> {
     override fun getState(): State = state
 
     override fun loadState(state: State) {
+        val previous = verticalSplit to previewZoom
         this.state = state
+        if (previous != (verticalSplit to previewZoom)) notifyViews()
     }
 
     private val viewListeners = mutableListOf<() -> Unit>()
+
+    private fun notifyViews() {
+        if (SwingUtilities.isEventDispatchThread()) {
+            viewListeners.toList().forEach { it() }
+        } else {
+            SwingUtilities.invokeLater { notifyViews() }
+        }
+    }
 
     fun observeView(parent: Disposable, listener: () -> Unit) {
         viewListeners.add(listener)
@@ -82,7 +93,7 @@ class CarveSettings : PersistentStateComponent<CarveSettings.State> {
         set(value) {
             if (value == verticalSplit) return
             state.verticalSplit = value
-            viewListeners.toList().forEach { it() }
+            notifyViews()
         }
 
     var previewZoom: Int
@@ -91,7 +102,7 @@ class CarveSettings : PersistentStateComponent<CarveSettings.State> {
             val zoom = value.coerceIn(ZOOM_RANGE)
             if (zoom == previewZoom) return
             state.previewZoom = zoom
-            viewListeners.toList().forEach { it() }
+            notifyViews()
         }
 
     var renderer: CarveRenderer

@@ -6,11 +6,13 @@ import com.intellij.openapi.actionSystem.CustomShortcutSet
 import com.intellij.openapi.project.DumbAwareAction
 import org.markupcarve.carve.settings.CarveSettings
 import java.awt.BorderLayout
+import java.awt.Dimension
 import java.awt.event.KeyEvent
 import javax.swing.ButtonGroup
 import javax.swing.JButton
 import javax.swing.JComponent
 import javax.swing.JPanel
+import javax.swing.JScrollPane
 import javax.swing.JSplitPane
 import javax.swing.JToggleButton
 import javax.swing.JToolBar
@@ -56,7 +58,17 @@ internal class CarveEditorView(
         toolbar.add(zoomButton(JButton("−"), "Zoom out", KeyEvent.VK_MINUS) { settings.previewZoom -= 10 })
         toolbar.add(zoomButton(reset, "Reset zoom", KeyEvent.VK_0) { settings.previewZoom = 100 })
         toolbar.add(zoomButton(JButton("+"), "Zoom in", KeyEvent.VK_EQUALS) { settings.previewZoom += 10 })
-        add(toolbar, BorderLayout.NORTH)
+        add(object : JScrollPane(toolbar) {
+            override fun getPreferredSize(): Dimension = super.getPreferredSize().apply {
+                if (this@CarveEditorView.width in 1 until width) {
+                    height += horizontalScrollBar.preferredSize.height
+                }
+            }
+        }.apply {
+            border = null
+            verticalScrollBarPolicy = JScrollPane.VERTICAL_SCROLLBAR_NEVER
+            horizontalScrollBar.unitIncrement = 24
+        }, BorderLayout.NORTH)
         add(split, BorderLayout.CENTER)
         settings.observeView(parentDisposable, ::refresh)
         refresh()

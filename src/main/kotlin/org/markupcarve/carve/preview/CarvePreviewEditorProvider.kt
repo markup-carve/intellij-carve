@@ -51,7 +51,7 @@ class CarvePreviewFileEditor(
 
     override fun getComponent(): JComponent = previewPanel.component
 
-    override fun getPreferredFocusedComponent(): JComponent = previewPanel.component
+    override fun getPreferredFocusedComponent(): JComponent = previewPanel.focusComponent
 
     override fun getName(): String = "Carve Preview"
 

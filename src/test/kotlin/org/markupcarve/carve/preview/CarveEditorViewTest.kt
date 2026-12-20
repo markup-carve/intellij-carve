@@ -4,6 +4,7 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import org.markupcarve.carve.settings.CarveSettings
 import javax.swing.AbstractButton
 import javax.swing.JPanel
+import javax.swing.JScrollPane
 import javax.swing.JSplitPane
 import javax.swing.JToolBar
 
@@ -18,7 +19,7 @@ class CarveEditorViewTest : BasePlatformTestCase() {
     ) { saved = it.name }
 
     private fun CarveEditorView.click(label: String) {
-        val toolbar = components.filterIsInstance<JToolBar>().single()
+        val toolbar = components.filterIsInstance<JScrollPane>().single().viewport.view as JToolBar
         toolbar.components.filterIsInstance<AbstractButton>().single { it.text == label }.doClick(0)
     }
 
@@ -41,6 +42,20 @@ class CarveEditorViewTest : BasePlatformTestCase() {
         assertTrue(editor.isVisible && preview.isVisible)
         assertEquals(JSplitPane.VERTICAL_SPLIT, split.orientation)
         assertTrue(split.dividerSize > 0)
+    }
+
+    fun testReloadUpdatesAnOpenNarrowView() {
+        val view = createView()
+        settings.loadState(CarveSettings.State(verticalSplit = true, previewZoom = 130))
+        assertEquals(JSplitPane.VERTICAL_SPLIT, view.components.filterIsInstance<JSplitPane>().single().orientation)
+        view.setSize(250, 400)
+        view.doLayout()
+        val scroll = view.components.filterIsInstance<JScrollPane>().single()
+        scroll.doLayout()
+        assertTrue(scroll.horizontalScrollBar.isVisible)
+        assertTrue(scroll.viewport.height >= scroll.viewport.view.preferredSize.height)
+        view.click("130%")
+        assertEquals(100, settings.previewZoom)
     }
 
     fun testZoomPersistsAndResets() {

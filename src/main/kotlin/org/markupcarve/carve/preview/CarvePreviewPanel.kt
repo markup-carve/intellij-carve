@@ -288,10 +288,7 @@ class CarvePreviewPanel(
                     pageReady = true
                     lastSyncedLine = -1 // fresh page: nothing has been synced to it yet
                     ApplicationManager.getApplication().invokeLater {
-                        if (!disposed) {
-                            applyZoom()
-                            syncFromEditor()
-                        }
+                        if (!disposed) applyZoom()
                     }
                 }
             },
@@ -363,6 +360,7 @@ class CarvePreviewPanel(
     }
 
     val component: JComponent get() = panel
+    val focusComponent: JComponent get() = browser.component
 
     private fun isDarkTheme(): Boolean {
         val background = EditorColorsManager.getInstance().globalScheme.defaultBackground
@@ -382,6 +380,8 @@ class CarvePreviewPanel(
             browser.cefBrowser.url,
             0,
         )
+        lastSyncedLine = -1
+        syncFromEditor()
     }
 
     private fun updateTheme() {

@@ -1,17 +1,17 @@
 package org.markupcarve.carve.preview
 
 import com.intellij.ide.util.PropertiesComponent
-import com.intellij.openapi.project.Project
-import org.markupcarve.carve.settings.CarveSettings
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorState
 import com.intellij.openapi.fileEditor.TextEditor
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.VirtualFile
 import java.beans.PropertyChangeListener
 import javax.swing.JComponent
+import org.markupcarve.carve.settings.CarveSettings
 
 class CarveSplitEditor(
     project: Project,
