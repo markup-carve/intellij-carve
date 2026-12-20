@@ -3,6 +3,7 @@ package org.markupcarve.carve.lsp
 import com.google.gson.JsonParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.file.Path
 
@@ -72,5 +73,48 @@ class DocumentLinksTest {
         for (uses in listOf("[see @other; @key] :cite[key]", ":cite[key] [@key]")) {
             assertEquals(prefix.length + uses.indexOf("key"), edge.offset(prefix + uses))
         }
+    }
+
+    private fun use(kind: LinkKind, key: String, text: String) = LinkEdge(source, target, kind, key).offset(text)
+
+    @Test
+    fun manyOpenBracketsStayLinear() {
+        val text = "[".repeat(15_000) + "[] [go](c.crv)"
+        val started = System.nanoTime()
+        assertEquals(text.lastIndexOf("c.crv"), use(LinkKind.LINK, "c.crv", text))
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 500)
+        assertEquals(0, use(LinkKind.ASSET, "c.crv", text))
+    }
+
+    @Test
+    fun verbatimExamplesAreNotUses() {
+        for (text in listOf("`:cite[test]` and :cite[test]", "```\n:cite[test]\n```\n:cite[test]", "``a ` :cite[test]`` :cite[test]")) {
+            assertEquals(text, text.lastIndexOf("test"), use(LinkKind.CITATION, "test", text))
+        }
+        val reference = "`[x][abc]` [y][abc]\n\n[abc]: u"
+        assertEquals(reference.indexOf("abc", 10), use(LinkKind.REFERENCE, "abc", reference))
+    }
+
+    @Test
+    fun referenceLabelsFollowServerNormalization() {
+        val cased = "[label][ABC] [label][abc]\n\n[abc]: u"
+        assertEquals(cased.indexOf("abc"), use(LinkKind.REFERENCE, "abc", cased))
+        val spaced = "[go][A   B] and [A\n B][]"
+        assertEquals(spaced.indexOf("A   B"), use(LinkKind.REFERENCE, "A B", spaced))
+    }
+
+    @Test
+    fun quotedIncludesMatchTheWholePath() {
+        val text = """{{ "a b.crv" }} {{ "a" }} {{ a }}"""
+        assertEquals(text.indexOf("\"a\"") + 1, use(LinkKind.INCLUDE, "a", text))
+        assertEquals(text.indexOf("a b.crv"), use(LinkKind.INCLUDE, "a b.crv", text))
+    }
+
+    @Test
+    fun onlyLineStartLegacyCitationsAreDefinitions() {
+        val text = "   [@test]: definition\nSee [@test]: details"
+        assertEquals(text.lastIndexOf("test"), use(LinkKind.CITATION, "test", text))
+        val indented = "    [@test]: not a definition"
+        assertEquals(indented.indexOf("test"), use(LinkKind.CITATION, "test", indented))
     }
 }

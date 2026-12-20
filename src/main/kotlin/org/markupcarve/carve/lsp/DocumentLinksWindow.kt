@@ -6,6 +6,8 @@ import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.ReadAction
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
@@ -17,6 +19,7 @@ import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.ui.components.JBList
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.content.ContentFactory
+import com.intellij.util.concurrency.AppExecutorUtil
 import com.redhat.devtools.lsp4ij.LanguageServerManager
 import com.redhat.devtools.lsp4ij.client.features.FileUriSupport
 import org.eclipse.lsp4j.ExecuteCommandParams
@@ -117,8 +120,13 @@ private class DocumentLinksPanel(private val project: Project, private val windo
             status.text = "Cannot open ${row.uri}"
             return
         }
-        val text = row.source?.let { FileDocumentManager.getInstance().getDocument(file)?.immutableCharSequence }
-        val offset = if (text != null) row.source.offset(text) else 0
-        OpenFileDescriptor(project, file, offset).navigate(true)
+        val source = row.source ?: return OpenFileDescriptor(project, file, 0).navigate(true)
+        ReadAction.nonBlocking<Int> {
+            FileDocumentManager.getInstance().getDocument(file)?.immutableCharSequence?.let(source::offset) ?: 0
+        }.expireWith(window.disposable)
+            .finishOnUiThread(ModalityState.defaultModalityState()) { offset ->
+                if (rows.selectedValue === row && file.isValid) OpenFileDescriptor(project, file, offset).navigate(true)
+            }
+            .submit(AppExecutorUtil.getAppExecutorService())
     }
 }
