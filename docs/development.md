@@ -242,9 +242,9 @@ Three differences are by design:
 
 `#lists` opens a begin/end REGION for a bullet or ordered item, so a block
 opener written at the item's **body column** can be reached from inside the item
-and nowhere else: a code fence there is a fenced block, while the same fence
-indented at document level stays an inline code span, which is what carve-js
-renders. The region carries no scope of its own - the marker keeps its scopes
+and nowhere else. A fence indented at document level or in a div body is a
+fenced block too, through `#code-block-at-an-indent`, as carve-js and the corpus
+render it. The region carries no scope of its own - the marker keeps its scopes
 through `beginCaptures` 0 and the body tokenizes through `$self` - so nothing
 else about a list changed.
 
@@ -261,7 +261,12 @@ gradle checkGrammarConstructs     # each declaration measured over its fixture
 
 `checkGrammarDrift` fails only on upstream rules with no local counterpart -
 port those by hand, or, when a broader local rule already covers the construct,
-declare it in `upstreamRulesCoveredLocally` **and name a fixture**.
+declare it in `upstreamRulesCoveredLocally` **and name a fixture**. Some upstream
+rules never fire in the IDE's TextMate engine (they rely on `applyEndPatternLast`,
+a variable-length lookbehind or a capture-only include), so there is nothing to
+compare span by span. Those go in `upstreamRulesUnrunnableHere`, naming the local
+rule that highlights the construct: the check asserts that the upstream rule
+still owns nothing in the fixture and that the local rule owns the construct.
 `checkGrammarDeclarations` fails when a claim in `build.gradle.kts` has stopped
 describing upstream by NAME - a declared rule that has appeared or vanished on
 the other side, or a fixture that does not exist.
@@ -272,7 +277,9 @@ under a different rule name, and a factoring difference is exactly where the
 names diverge. It drives both grammars over each declaration's fixture through
 the same engine and asserts that upstream highlights nothing a plugin-only rule
 owns, everything a grouped rule owns, and that this grammar highlights
-everything an upstream rule declared covered owns. Attribution comes from
+everything an upstream rule declared covered owns, and that an upstream rule
+declared unrunnable still owns nothing while its local rule owns the construct.
+Attribution comes from
 loading the declared rule with its scope names rewritten to a probe scope, so
 the spans are the ones that rule actually won.
 
@@ -280,10 +287,13 @@ Every declaration therefore **names a fixture in
 `src/test/resources/fixtures/`**, and the fixture has to contain the construct:
 an entry pointing at an unrelated but well-covered fixture fails.
 
-All three need network, so none runs on a pull request;
-`.github/workflows/grammar-drift.yml` runs them daily, gating the declarations
-and the constructs and reporting the drift. Without a fetched upstream grammar
-the construct arms SKIP rather than pass.
+All three read the vscode-carve release pinned in `upstreamGrammarRef`
+(`build.gradle.kts`). `.github/workflows/grammar-drift.yml` gates them against
+that pin daily and on every pull request that touches the grammar, its fixtures
+or `build.gradle.kts`, and fails daily once vscode-carve publishes a release the
+pin has not reached: port or declare the new rules, then move the pin. A second
+job runs them against vscode-carve main and only reports the drift. Without a
+fetched upstream grammar the construct arms SKIP rather than pass.
 
 ## Carve 0.2 highlighter conformance
 
