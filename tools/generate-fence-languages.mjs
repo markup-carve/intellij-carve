@@ -153,7 +153,7 @@ function embeddedPatterns(id, scopes, key) {
           ? `^(?!${BARE_FENCE})` : `^(?!${BARE_FENCE})(?=[ \\t]|$)`,
       }
       include.unshift({
-        ...guard, begin: String.raw`^([^"'\n]*?)("{3}|'{3})(?!.*\2)`,
+        ...guard, begin: String.raw`^([^"'#\n]*?)("{3}|'{3})(?!.*\2)`,
         beginCaptures: { 2: { name: 'string.quoted.multi.python' } },
         end: String.raw`\2|^(?=${BARE_FENCE})`, contentName: 'string.quoted.multi.python',
       })
@@ -185,6 +185,25 @@ function embeddedPatterns(id, scopes, key) {
         contentName: 'comment.block.js',
       })
     }
+    if (id === 'typescript' || id === 'typescriptreact') {
+      include.unshift({
+        match: String.raw`^[ \t]*(?:export +)?(let|var|const) +([\w$]+)\s*(:)\s*([^;=\n]+)$`,
+        captures: {
+          1: { name: 'storage.type.ts' }, 2: { name: 'variable.other.readwrite.ts' },
+          3: { name: 'keyword.operator.type.annotation.ts' }, 4: { name: 'meta.type.annotation.ts' },
+        },
+      })
+    }
+    if (['java', 'c', 'cpp', 'csharp', 'go', 'kotlin', 'rust', 'swift', 'scala', 'php'].includes(id)) {
+      include.unshift({
+        begin: String.raw`^[ \t]*/\*(?!.*\*/)`, end: String.raw`\*/|^(?=${BARE_FENCE})`,
+        ...(key === 'fenced-code-languages-at-a-body-column' ? {} : {
+          while: key === 'fenced-code-languages-at-an-indent'
+            ? `^(?!${BARE_FENCE})` : `^(?!${BARE_FENCE})(?=[ \\t]|$)`,
+        }),
+        name: `comment.block.${id}`,
+      })
+    }
     if (scopes.some((scope) => /^text\.(?:html|xml)/.test(scope))) {
       include.unshift({ match: String.raw`^.*(?:<!--(?!.*-->)|<(?i:script|style|textarea|title)\b(?!.*</(?i:script|style|textarea|title)\s*>)|<[/!?a-zA-Z][^>]*$).*$` })
     }
@@ -206,7 +225,7 @@ function languageRule(generic, [id, words, scopes], whileGuard, key) {
       { begin: String.raw`^[ \t]*(%{3,}).*$`, name: 'comment.block.carve',
         end: String.raw`^[ \t]*\1(?!%)[ \t]*$|^(?=${BARE_FENCE})` +
           (key === 'fenced-code-languages-on-a-description-marker-line' ? '|^(?=\\S)' : '') },
-      { begin: String.raw`^[ \t]*(\x60{3,})(?=[^\x60\n]*\S)[^\x60\n]*$`,
+      { begin: String.raw`^[ \t]*(\x60{3,})[^\x60\n]*$`,
         end: String.raw`^(?=${BARE_FENCE})` +
           (key === 'fenced-code-languages-on-a-description-marker-line' ? '|^(?=\\S)' : ''),
         name: 'markup.raw.block.fenced.code.carve' },

@@ -106,4 +106,28 @@ class CarveDefinitionBoundaryTest {
         assertTrue(scope(src, "if x").contains("string.quoted.multi.python"))
         assertFalse(scope(src, "After").contains(raw))
     }
+
+    @Test
+    fun threeBlankLinesOrANestedItemInterruptATerm() {
+        for (blanks in 1..3) {
+            val src = ":: term\n" + "\n".repeat(blanks) + ": ```js\n  code\n"
+            assertTrue(scope(src, "code").contains(raw) == (blanks < 3))
+        }
+        val nested = "- :: term\n    - second\n  : ```js\n    code\n"
+        assertFalse(scope(nested, "code").contains(raw))
+        val example = "- ````carve\n  ```\n  *x*\n  ```\n  ````\n# After\n"
+        assertFalse(scope(example, "x").contains("markup.bold.carve"))
+        assertTrue(scope(example, "After").contains("markup.heading.carve"))
+    }
+
+    @Test
+    fun declarationAndCommentBoundariesRespectTheEmbeddedLanguage() {
+        val ts = "  ```ts\n  let x: number\n  ```\n# After\n"
+        assertTrue(scope(ts, "number").contains("meta.type.annotation.ts"))
+        assertFalse(scope(ts, "After").contains(raw))
+        val java = "- item\n\n  ```java\n  /* note\n  int count = 0;\n  */\n  ```\n"
+        assertTrue(scope(java, "count").contains("comment.block.java"))
+        val py = "- item\n\n  ```py\n  # Special \"\"\" string\n  print(1)\n  ```\n"
+        assertFalse(scope(py, "print").contains("string.quoted.multi.python"))
+    }
 }
