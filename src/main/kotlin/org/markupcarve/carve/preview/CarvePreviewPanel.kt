@@ -218,6 +218,9 @@ class CarvePreviewPanel(
 
     init {
         panel.add(browser.component, BorderLayout.CENTER)
+        CarveSettings.getInstance(project).observeView(this) {
+            if (pageReady && !disposed) applyZoom()
+        }
 
         copyQuery.addHandler { request ->
             val prefix = "$copyToken\n"
@@ -285,7 +288,10 @@ class CarvePreviewPanel(
                     pageReady = true
                     lastSyncedLine = -1 // fresh page: nothing has been synced to it yet
                     ApplicationManager.getApplication().invokeLater {
-                        if (!disposed) syncFromEditor()
+                        if (!disposed) {
+                            applyZoom()
+                            syncFromEditor()
+                        }
                     }
                 }
             },
@@ -367,6 +373,15 @@ class CarvePreviewPanel(
     private fun scheduleUpdate() {
         updatePending.set(true)
         updateTimer.restart()
+    }
+
+    private fun applyZoom() {
+        val percent = CarveSettings.getInstance(project).previewZoom
+        browser.cefBrowser.executeJavaScript(
+            "document.documentElement.style.zoom = '$percent%';",
+            browser.cefBrowser.url,
+            0,
+        )
     }
 
     private fun updateTheme() {

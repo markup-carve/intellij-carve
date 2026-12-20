@@ -1,5 +1,8 @@
 package org.markupcarve.carve.preview
 
+import com.intellij.ide.util.PropertiesComponent
+import com.intellij.openapi.project.Project
+import org.markupcarve.carve.settings.CarveSettings
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorState
 import com.intellij.openapi.fileEditor.TextEditor
@@ -9,21 +12,22 @@ import com.intellij.openapi.util.UserDataHolderBase
 import com.intellij.openapi.vfs.VirtualFile
 import java.beans.PropertyChangeListener
 import javax.swing.JComponent
-import javax.swing.JSplitPane
 
 class CarveSplitEditor(
+    project: Project,
+    file: VirtualFile,
     private val textEditor: TextEditor,
     private val previewEditor: FileEditor,
 ) : FileEditor {
 
-    private val splitPane: JSplitPane = JSplitPane(
-        JSplitPane.HORIZONTAL_SPLIT,
+    private val workspace = PropertiesComponent.getInstance(project)
+    private val view = CarveEditorView(
         textEditor.component,
         previewEditor.component,
-    ).apply {
-        resizeWeight = 0.5
-        dividerSize = 3
-    }
+        CarveSettings.getInstance(project),
+        this,
+        EditorMode.restore(workspace.getValue("carve.layout.${file.url}")),
+    ) { mode -> workspace.setValue("carve.layout.${file.url}", mode.name, EditorMode.BOTH.name) }
 
     private val userData = UserDataHolderBase()
 
@@ -32,9 +36,11 @@ class CarveSplitEditor(
         Disposer.register(this, previewEditor)
     }
 
-    override fun getComponent(): JComponent = splitPane
+    override fun getComponent(): JComponent = view
 
-    override fun getPreferredFocusedComponent(): JComponent? = textEditor.preferredFocusedComponent
+    override fun getPreferredFocusedComponent(): JComponent? =
+        if (view.mode == EditorMode.PREVIEW) previewEditor.preferredFocusedComponent
+        else textEditor.preferredFocusedComponent
 
     override fun getName(): String = "Carve Editor"
 

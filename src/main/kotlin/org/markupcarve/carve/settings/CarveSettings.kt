@@ -1,5 +1,7 @@
 package org.markupcarve.carve.settings
 
+import com.intellij.openapi.Disposable
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.components.PersistentStateComponent
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.State
@@ -54,6 +56,8 @@ class CarveSettings : PersistentStateComponent<CarveSettings.State> {
         var pdfBrowserPath: String = "",
         var includeMode: CarveIncludeMode = CarveIncludeMode.AUTO,
         var includeRoot: String = "",
+        var verticalSplit: Boolean = false,
+        var previewZoom: Int = 100,
         var previewRawHtml: Boolean = false,
         var lintUpgrade: Boolean = false,
     )
@@ -65,6 +69,30 @@ class CarveSettings : PersistentStateComponent<CarveSettings.State> {
     override fun loadState(state: State) {
         this.state = state
     }
+
+    private val viewListeners = mutableListOf<() -> Unit>()
+
+    fun observeView(parent: Disposable, listener: () -> Unit) {
+        viewListeners.add(listener)
+        Disposer.register(parent, Disposable { viewListeners.remove(listener) })
+    }
+
+    var verticalSplit: Boolean
+        get() = state.verticalSplit
+        set(value) {
+            if (value == verticalSplit) return
+            state.verticalSplit = value
+            viewListeners.toList().forEach { it() }
+        }
+
+    var previewZoom: Int
+        get() = state.previewZoom.coerceIn(ZOOM_RANGE)
+        set(value) {
+            val zoom = value.coerceIn(ZOOM_RANGE)
+            if (zoom == previewZoom) return
+            state.previewZoom = zoom
+            viewListeners.toList().forEach { it() }
+        }
 
     var renderer: CarveRenderer
         get() = state.renderer
@@ -125,6 +153,8 @@ class CarveSettings : PersistentStateComponent<CarveSettings.State> {
         set(value) { state.lintUpgrade = value }
 
     companion object {
+        val ZOOM_RANGE = 50..300
+
         /** The preview renders raw HTML only when the user opted in AND the project is trusted. */
         fun previewAllowsRawHtml(setting: Boolean, projectTrusted: Boolean): Boolean = setting && projectTrusted
 

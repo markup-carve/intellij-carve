@@ -27,7 +27,7 @@ class CarvePreviewEditorProvider : FileEditorProvider, DumbAware {
 
     override fun createEditor(project: Project, file: VirtualFile): FileEditor {
         val textEditor = TextEditorProvider.getInstance().createEditor(project, file) as TextEditor
-        return CarveSplitEditor(textEditor, CarvePreviewFileEditor(project, file, textEditor.editor))
+        return CarveSplitEditor(project, file, textEditor, CarvePreviewFileEditor(project, file, textEditor.editor))
     }
 
     override fun getEditorTypeId(): String = "carve-preview-editor"
