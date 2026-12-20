@@ -79,70 +79,51 @@ internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKi
         val source = text.toString()
         val k = Regex.escape(key)
         val excluded = Excluded(source)
-        val cites = if (kind == LinkKind.CITATION) citeSpans(source, excluded) else SortedRanges(emptyList())
-        // A self edge prefers file-local uses; footnotes and link references never leave their document,
-        // and an unresolved edge never names a use whose local definition exists.
+        val cites = if (kind == LinkKind.CITATION) CiteSpans(source, excluded) else null
         val (preferred, rest) = when (kind) {
             LinkKind.LINK -> targets(source, image = false) to emptyList()
             LinkKind.ASSET -> targets(source, image = true) to emptyList()
             LinkKind.INCLUDE -> uses(source, """\{\{\s*(?:"($k)"|'($k)'|($k)(?=[\s}|]))""") to emptyList()
-            LinkKind.CITATION -> citations(source, cites) +
+            LinkKind.CITATION -> citations(source, requireNotNull(cites)) +
                 uses(source, """\[[^\[\]\n]*?@($k)(?![\p{L}\p{N}_:.+\-])(?=[^\[\]\n]*])""")
-                    .filterNot { definition(source, it) || cites.find(it) != null } to emptyList()
-            LinkKind.REFERENCE -> {
-                val anchors = uses(source, """</#($k)>""") + fragments(source) +
-                    uses(source, """\{\{\s*\$($k)(?=[\s}|])""")
-                val local = uses(source, """\[\^($k)]""").filterNot { definition(source, it) }
-                    .takeUnless { to == null && Regex("""(?m)^ {0,3}\[\^$k]:""").containsMatchIn(source) }.orEmpty() +
-                    labels(source).takeUnless { to == null && labelDefined(source) }.orEmpty()
-                when (to) {
-                    from -> local to anchors
-                    null -> (local + anchors) to emptyList()
-                    else -> anchors to emptyList()
-                }
-            }
+                    .filterNot { definition(source, it) || cites.all.find(it) != null } to emptyList()
+            LinkKind.REFERENCE -> references(source, excluded)
         }
         if (preferred.isEmpty() && rest.isEmpty()) return 0
-        fun first(candidates: List<Int>) = candidates.sorted().firstOrNull { (cites.find(it) ?: it) !in excluded }
+        fun first(candidates: List<Int>) = candidates.sorted().firstOrNull { (cites?.uses?.find(it) ?: it) !in excluded }
         return first(preferred) ?: first(rest)
             // The server scans file dependencies in raw text, fenced examples included.
             ?: preferred.minOrNull()?.takeIf { kind == LinkKind.LINK || kind == LinkKind.ASSET || kind == LinkKind.INCLUDE }
             ?: 0
     }
 
-    // `:cite[...]` spans in one forward pass; an opener in verbatim text, escaped or inside a
-    // references or bibliography directive is no use and cannot swallow a later citation.
-    private fun citeSpans(text: String, excluded: Excluded): SortedRanges {
-        val directives = SortedRanges(BIBLIOGRAPHY.findAll(text).map { it.range }.toList())
-        val spans = ArrayList<IntRange>()
-        var from = 0
-        while (true) {
-            val open = text.indexOf(":cite[", from)
-            if (open < 0) break
-            val close = text.indexOf(']', open).takeIf { it >= 0 && it - open <= CITE_LIMIT }
-            if (close == null || escaped(text, open) || open in excluded || directives.find(open) != null) {
-                from = open + 1
-                continue
-            }
-            spans += open..close
-            from = close + 1
-        }
-        return SortedRanges(spans)
+    // Footnotes and link references never leave their document. A self edge prefers those with a
+    // local definition, an unresolved edge those without one; anchors come after.
+    private fun references(source: String, excluded: Excluded): Pair<List<Int>, List<Int>> {
+        val k = Regex.escape(key)
+        val anchors = uses(source, """</#($k)>""") + fragments(source) + uses(source, """\{\{\s*\$($k)(?=[\s}|])""")
+        if (to != null && to != from) return anchors to emptyList()
+        val footnoteDefined = Regex("""(?m)^ {0,3}\[\^$k]:""").findAll(source).any { it.range.first !in excluded }
+        val labelDefined = Regex("""(?m)^ {0,3}\[([^\[\]]+)]:""").findAll(source)
+            .any { it.range.first !in excluded && it.groupValues[1].replace(WHITESPACE, " ").trim() == key }
+        val resolved = to != null
+        val footnotes = uses(source, """\[\^($k)]""").filterNot { definition(source, it) }
+        val local = footnotes.takeIf { footnoteDefined == resolved }.orEmpty() +
+            labels(source).takeIf { labelDefined == resolved }.orEmpty()
+        return local to anchors
     }
-
-    // `[text](#key)`: the opening bracket must not be escaped.
-    private fun fragments(text: String): List<Int> =
-        Regex("""]\(#(${Regex.escape(key)})(?=[\s)])""").findAll(text).mapNotNull { match ->
-            openingBracket(text, match.range.first)?.takeUnless { escaped(text, it) } ?: return@mapNotNull null
-            match.groups[1]?.range?.first
-        }.toList()
-
-    private fun labelDefined(text: String) =
-        Regex("""(?m)^ {0,3}\[([^\[\]]+)]:""").findAll(text).any { it.groupValues[1].replace(WHITESPACE, " ").trim() == key }
 
     private fun uses(text: String, pattern: String): List<Int> =
         Regex(pattern).findAll(text).filterNot { escaped(text, it.range.first) }
             .mapNotNull { match -> match.groups.drop(1).firstNotNullOfOrNull { it }?.range?.first }.toList()
+
+    // `[text](#key)`: the opening bracket must not be escaped.
+    private fun fragments(text: String): List<Int> =
+        Regex("""]\(#(${Regex.escape(key)})(?=[\s)])""").findAll(text).mapNotNull { match ->
+            val open = openingBracket(text, match.range.first) ?: return@mapNotNull null
+            if (escaped(text, open) || open > 0 && text[open - 1] == '!') return@mapNotNull null
+            match.groups[1]?.range?.first
+        }.toList()
 
     // `[text](key)` or `![alt](key)`: anchor on the target, then walk back to the bracket that opens the text.
     private fun targets(text: String, image: Boolean): List<Int> =
@@ -163,10 +144,19 @@ internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKi
         return null
     }
 
-    // `:cite[a; *key*]`: the server keys each item by its plain text, so wrapping inline markup is ignored.
-    private fun citations(text: String, cites: SortedRanges): List<Int> = cites.ranges.flatMap { span ->
+    // `:cite[a; *key*]`: the server keys each item by its plain text, so wrapping inline markup is
+    // ignored, also when it wraps several items.
+    private fun citations(text: String, cites: CiteSpans): List<Int> = cites.uses.ranges.flatMap { span ->
         var start = span.first + ":cite[".length
-        text.substring(start, span.last).split(';').mapNotNull { item ->
+        var end = span.last
+        while (true) {
+            while (start < end && text[start].isWhitespace()) start++
+            while (end > start && text[end - 1].isWhitespace()) end--
+            if (end - start < 2 || text[start] !in "*/`" || text[end - 1] != text[start]) break
+            start++
+            end--
+        }
+        text.substring(start, end).split(';').mapNotNull { item ->
             val at = start + item.indexOfFirst { !it.isWhitespace() }.coerceAtLeast(0)
             start += item.length + 1
             at.takeIf { plain(item) == key }
@@ -278,4 +268,47 @@ private fun escaped(text: String, at: Int): Boolean {
     var backslashes = 0
     while (at - backslashes - 1 >= 0 && text[at - backslashes - 1] == '\\') backslashes++
     return backslashes % 2 == 1
+}
+
+/**
+ * `:cite[...]` spans in one forward pass. An opener in verbatim text or escaped is skipped; one that
+ * meets a blank line, another opener or the length limit before `]` is unclosed and swallows nothing.
+ * [all] keeps spans inside references or bibliography directives, which are no uses but still hide
+ * their content from legacy citation matching.
+ */
+private class CiteSpans(text: String, excluded: Excluded) {
+    val all: SortedRanges
+    val uses: SortedRanges
+
+    init {
+        val directives = SortedRanges(BIBLIOGRAPHY.findAll(text).map { it.range }.toList())
+        val every = ArrayList<IntRange>()
+        val used = ArrayList<IntRange>()
+        var from = 0
+        while (true) {
+            val open = text.indexOf(":cite[", from)
+            if (open < 0) break
+            from = open + 1
+            if (escaped(text, open) || open in excluded) continue
+            val close = closing(text, open + ":cite[".length) ?: continue
+            every += open..close
+            if (directives.find(open) == null) used += open..close
+            from = close + 1
+        }
+        all = SortedRanges(every)
+        uses = SortedRanges(used)
+    }
+
+    private fun closing(text: String, start: Int): Int? {
+        val limit = minOf(text.length, start + CITE_LIMIT)
+        var index = start
+        while (index < limit) {
+            when {
+                text[index] == ']' -> return index
+                text.startsWith("\n\n", index) || text.startsWith(":cite[", index) -> return null
+            }
+            index++
+        }
+        return null
+    }
 }

@@ -63,7 +63,7 @@ class DocumentLinksTest {
             // Footnotes and link references are file-local, so the server resolves them to their own document.
             val local = use.startsWith("[x]") || use.startsWith("[^") || use.endsWith("[]")
             val edge = LinkEdge(source, if (local) source else target, LinkKind.REFERENCE, "target")
-            val text = "[^target]: definition\nRead [target](b.crv) then $use"
+            val text = "[^target]: definition\n[target]: u\nRead [target](b.crv) then $use"
             assertEquals(use, text.lastIndexOf("target"), edge.offset(text))
         }
     }
@@ -151,7 +151,9 @@ class DocumentLinksTest {
     @Test
     fun formattedCitationKeysAndColonUses() {
         for (text in listOf("See :cite[*test*]", "See :cite[`test`]", "See :cite[a; /test/]")) {
-            assertEquals(text, text.indexOf("test") - 1, use(LinkKind.CITATION, "test", text))
+            // Markup around the whole citation is skipped; around one item the use starts at its delimiter.
+            val expected = text.indexOf("test") - if ("a;" in text) 1 else 0
+            assertEquals(text, expected, use(LinkKind.CITATION, "test", text))
         }
         val footnote = "[^b]: early\nSee [^b]: this"
         assertEquals(footnote.lastIndexOf("b]"), use(LinkKind.REFERENCE, "b", footnote, source))
@@ -214,5 +216,35 @@ class DocumentLinksTest {
         assertEquals(text.lastIndexOf("c.crv"), use(LinkKind.LINK, "c.crv", text))
         assertEquals(0, use(LinkKind.CITATION, "missing", text))
         assertTrue((System.nanoTime() - started) / 1_000_000 < 1_000)
+    }
+
+    @Test
+    fun resolutionPicksBetweenLocalUsesAndAnchors() {
+        val text = "See [link](#title) and [^title]\n\n# Title {#title}"
+        assertEquals(text.indexOf("title)"), use(LinkKind.REFERENCE, "title", text, source))
+        assertEquals(text.indexOf("title]"), use(LinkKind.REFERENCE, "title", text, null))
+        val fenced = "```\n[^a]: Example\n```\nSee [^a]"
+        assertEquals(fenced.lastIndexOf("a]"), use(LinkKind.REFERENCE, "a", fenced, null))
+        val image = "See ![Image](#foo) and [jump](#foo)"
+        assertEquals(image.lastIndexOf("foo"), use(LinkKind.REFERENCE, "foo", image))
+    }
+
+    @Test
+    fun citationSpansRecoverAndShareWrappingMarkup() {
+        val broken = "See :cite[broken\n\nNow :cite[test]"
+        assertEquals(broken.lastIndexOf("test"), use(LinkKind.CITATION, "test", broken))
+        val wrapped = "See :cite[*test; two*]"
+        assertEquals(wrapped.indexOf("test"), use(LinkKind.CITATION, "test", wrapped))
+        assertEquals(wrapped.indexOf("two"), use(LinkKind.CITATION, "two", wrapped))
+        val bibliography = "::: references\n:cite[@test]\n:::\n\nSee [@test]"
+        assertEquals(bibliography.lastIndexOf("test"), use(LinkKind.CITATION, "test", bibliography))
+    }
+
+    @Test
+    fun manyUnclosedCiteOpenersStayLinear() {
+        val text = "```\n" + ":cite[\n".repeat(128_000) + "```\nSee :cite[test] and :cite[x"
+        val started = System.nanoTime()
+        assertEquals(text.indexOf("test"), use(LinkKind.CITATION, "test", text))
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 1_500)
     }
 }
