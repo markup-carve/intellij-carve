@@ -119,11 +119,12 @@ class CarveGrammarDeclarationTest {
             val localRule = localAndFixture.substringBefore('@')
             val fixture = localAndFixture.substringAfter('@')
             val text = fixtureText(rule, fixture)
-            assertTrue(
-                "$rule is declared covered by local '$localRule', which owns nothing in $fixture",
-                ownedSpans(localGrammar, localRule, text).isNotEmpty(),
-            )
+            val localSpans = ownedSpans(localGrammar, localRule, text)
             val spans = ownedSpans(upstream, rule, text)
+            assertTrue(
+                "$rule has no overlap with local '$localRule' in $fixture",
+                spans.any { span -> localSpans.any { it.start < span.end && it.end > span.start } },
+            )
             assertTrue(
                 "$rule is declared covered by a local rule, but the upstream rule owns nothing in " +
                     "$fixture - so the fixture does not contain the construct being declared away.",

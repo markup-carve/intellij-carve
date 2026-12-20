@@ -463,4 +463,42 @@ class CarveUpstreamBlockPortTest {
         val group = "- # Heading\n\n  ::: figure\n  ![one](a.png)\n  :::\n  ^ Caption\n"
         assertHas(group, "figure", "markup.other.figure-group.carve")
     }
+
+    @Test
+    fun aTermAndANestedHeadingKeepTheirOwnListBoundaries() {
+        for (marker in listOf("- ", "12. ", "- [x] ")) {
+            val indent = " ".repeat(marker.length)
+            val src = "${marker}:: t\n$indent: body\n\n$indent```js\n${indent}code\n\n- sibling\n\n# After\n"
+            assertHas(src, "code", "meta.embedded.block.javascript")
+            assertLacks(src, "sibling", fenced)
+            assertHas(src, "After", "markup.heading.carve")
+        }
+        val nested = "- # Parent\n\n  - # child\n    ```js\n    x\n\n  - *sibling*\n"
+        assertLacks(nested, "sibling", fenced)
+        assertHas(nested, "sibling", "markup.bold.carve")
+    }
+
+    @Test
+    fun unclosedRecordsEndWithTheOwner() {
+        for (lang in listOf("csv", "tsv")) {
+            val grammar = CarveTextMateTokenizer.grammarsTogether(File("src/main/resources/textmate/$lang.tmLanguage.json"))
+            val sep = if (lang == "csv") "," else "\t"
+            for ((prefix, suffix) in listOf(":: t\n: " to ": *after*", "- # H\n  " to "# after", "- :: t\n  : " to "  : *after*")) {
+                val src = "$prefix```$lang\n    a${sep}b\n    1${sep}2\n$suffix\n"
+                val after = scopesWith(grammar, src, "after")
+                assertFalse("$src: $after", after.contains(fenced) || after.contains("meta.embedded.block"))
+            }
+        }
+    }
+
+    @Test
+    fun attributeCapturesAndCommentOnlyLinesKeepTheirScopes() {
+        for (gap in listOf("", " ")) {
+            val src = "- :: t\n  : ```js$gap{#id}\n    code\n    ```\n"
+            assertHas(src, "#id", "meta.attributes.carve")
+            assertHas(src, "code", fenced)
+            assertHas(src, "```\n", "keyword.control.raw.end.carve")
+        }
+        assertHas("para\n%% #region-x\n", "#region-x", "comment.line.percent.carve")
+    }
 }

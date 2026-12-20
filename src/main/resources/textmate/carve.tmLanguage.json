@@ -1609,7 +1609,7 @@
               "name": "keyword.control.list.begin.carve"
             }
           },
-          "while": "\\G(?!^)|^(?=[ \\t]*$|\\1[ \\t])",
+          "while": "\\G(?!^)|^(?=[ \\t]*$|\\1[ \\t])|(?=\\{)",
           "end": "^(?![ \\t]*$)(?!\\1[ \\t])",
           "patterns": [
             {
@@ -4218,6 +4218,11 @@
       "begin": "^(?=[ \\t]*\\S)(?![ \\t]*(?:!\\[|\\$\\$`|\\{[^\\n]*\\}[ \\t]*$|\\*?\\[[^\\]\\n]*\\]:))",
       "end": "^(?!\\G)(?=[ \\t]*$|[ \\t]*(?:\\*{3,}[ \\t]*$|`{3,}|\\|[^\\n]*\\|(?:[ \\t]+%%[^\\n]*)?[ \\t]*$|:{3,}(?: |$)|%{3,}(?: |$)|%%[ \\t]*#(?:region[ \\t]+[A-Za-z_][A-Za-z_0-9-]*|endregion(?:[ \\t]+[A-Za-z_][A-Za-z_0-9-]*)?)[ \\t]*$))",
       "patterns": [
+        {
+          "comment": "A malformed region marker remains a non-interrupting comment inside the paragraph.",
+          "match": "^[ \\t]*%%[ \\t]*#(?:region|endregion).*$",
+          "name": "comment.line.percent.carve"
+        },
         {
           "include": "#links"
         },
@@ -6858,9 +6863,9 @@
     "thematic-break-on-marker-line": {
       "patterns": [
         {
-          "comment": "Keep the item boundary when a marker-line block consumes the bullet before lists can open.",
-          "begin": "^(?![ \\t]*(?:[-*] ++){2,}(?:\\[[ xX\\-_>/!?]\\] ++)?`{3,})(?=([ \\t]*)(?:(((?:[-*] +)*[-*] +)(\\[[ xX\\-_>/!?]\\] +)?)|(([0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)(?:\\)|\\.(?= |\\{(?:[^}\"'\\\\\\n]|\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*')*\\} ))|\\.) +))[ \\t]*(?:%{3,}|:{3,}|`{3,}[^\\n`]*$|#{1,6} |={1,6} |\\|[^\\n]*\\||> |\\*{3,}[ \\t]*$))",
-          "end": "^(?!\\G)(?![ \\t]*$)(?!\\1[ \\t])",
+          "comment": "Keep the item boundary around a marker-line block. A deeper item starts a new boundary. IntelliJ retokenizes heading text, captions and attributes inside captures, where the guard must also succeed.",
+          "begin": "^(?![ \\t]*(?:[-*] ++){2,}(?:\\[[ xX\\-_>/!?]\\] ++)?`{3,})(?=([ \\t]*)(?:(((?:[-*] +)*[-*] +)(\\[[ xX\\-_>/!?]\\] +)?)|(([0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)(?:\\)|\\.(?= |\\{(?:[^}\"'\\\\\\n]|\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*')*\\} ))|\\.) +))[ \\t]*(?:%{3,}|:: +\\S|:{3,}|`{3,}[^\\n`]*$|#{1,6} |={1,6} |\\|[^\\n]*\\||> |\\*{3,}[ \\t]*$))",
+          "end": "^(?!\\G)(?![ \\t]*$)(?!\\1[ \\t])|^(?=\\1[ \\t]+(?:[-*]|[0-9]+[.)]|[A-Za-z][.)]|\\.) +)",
           "patterns": [
             {
               "comment": "A BLOCK OPENER MAY SIT ON A LIST ITEM'S OWN MARKER LINE, and it opens the block there. Measured against the engine bundled in this plugin: `- # h`, `- [x] # h`, `1. # h` and `- - # h` all render the heading INSIDE the item, and `- ---`, `- [ ] ---`, `1. ---` render an `<hr>` inside it. `#block-quotes` and `#comment-fence-on-marker-line` already carry this shape for `>` and `%%%` (markup-carve/intellij-carve#73, #74). The rule here is the same shape for another line-anchored block opener, added with its siblings rather than one spelling at a time - this family has come back a spelling at a time in every grammar in the org. THE MARKER PREFIX IS CHARACTER FOR CHARACTER the one those two rules use, so all of them accept and reject the same marker forms: every separator is a literal space, and an ATTRIBUTE-GLUED marker (`-{#x} # h`) is not covered, because the block's width is not whitespace. The marker keeps its own list scopes and NOTHING ELSE - the block's scopes start past it, which is the split `#block-quotes` makes with its `contentName` and the one tree-sitter-carve models, with the block inside `list_item_content` beside the `list_marker_*` rather than over it. A `match` rule has no `contentName`, so the payload is a capture group carrying the block scope with its parts captured inside it. The payload here is `#thematic-break`. Its own rule requires the run to be the WHOLE line, so on a marker line the `---` fell through to `#smart-typography` and came out as an em dash - a `constant.character.entity` scope on something the engine renders as `<hr>` (markup-carve/intellij-carve#77). The run is the same three characters the line-anchored rule accepts (`---`, `***`, `___`) and, like it, there is no spaced form: `- - -` is nested lists in the engine, not a break, so admitting a spaced run here would colour a list as a rule. THE MARKER'S OWN SEPARATOR IS A LITERAL SPACE and any further indent before the payload is not: measured, `-\\t# h` is a PARAGRAPH in the engine while `- \\t# h` is a heading inside the item, because the tab there is content indent rather than the marker's separator. So the prefix admits spaces only and a `[ \\t]*` sits between it and the payload.",
@@ -6930,6 +6935,9 @@
               "end": "^(?=[ \\t]*$|[ \\t]*(?:\\*{3,}[ \\t]*$|`{3,}|\\|[^\\n]*\\|(?:[ \\t]+%%[^\\n]*)?[ \\t]*$|:{3,}(?: |$)|%{3,}(?: |$)|%%[ \\t]*#(?:region[ \\t]+[A-Za-z_][A-Za-z_0-9-]*|endregion(?:[ \\t]+[A-Za-z_][A-Za-z_0-9-]*)?)[ \\t]*$))",
               "patterns": [
                 {
+                  "include": "#comments"
+                },
+                {
                   "include": "#attribute-text-inline"
                 }
               ]
@@ -6938,7 +6946,7 @@
               "include": "#attribute-text-inline"
             }
           ],
-          "while": "\\G(?!^)|^(?=[ \\t]*$|\\1[ \\t]| {0,3}\\t)|^(?=\\1)(?=[-*] )|(?<=[#=^] )"
+          "while": "\\G(?!^)|^(?=[ \\t]*$|\\1[ \\t]| {0,3}\\t)|^(?=\\1)(?=[-*] )|(?<=[#=^] )|(?=\\{)"
         }
       ]
     },
