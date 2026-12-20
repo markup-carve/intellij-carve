@@ -5,15 +5,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * A code fence at a list item's BODY column is a fenced block; an indented fence at
- * document level is not (markup-carve/intellij-carve#133).
+ * A code fence at a list item's BODY column is a fenced block (markup-carve/intellij-carve#133),
+ * and so is an indented fence at document level (markup-carve/intellij-carve#382).
  *
- * Both directions, because the fix is only a fix if it keeps the second one. carve-js
- * renders an indented fence at document level as a paragraph holding an inline code span,
- * so a top-level indent-anchored rule would have traded a correct answer for the wrong
- * one. `code-fence-in-list-item.crv` pins both as goldens; these assert the identity,
- * which a golden cannot - it agrees with whatever the grammar does, and the wrong reading
- * snapshotted just as cleanly for as long as it stood.
+ * carve-js used to render an indented fence at document level as a paragraph holding an
+ * inline code span; the corpus now renders it as a code block (syntax-blocks-8,
+ * syntax-blocks-20), and so does the bundled carve-js. `code-fence-in-list-item.crv` pins
+ * both as goldens; these assert the identity, which a golden cannot - it agrees with
+ * whatever the grammar does.
  */
 class CarveBodyColumnFenceTest {
 
@@ -80,17 +79,14 @@ class CarveBodyColumnFenceTest {
         assertTrue("a nested item's body column reaches nothing: $scopes", scopes.contains("markup.raw.block.fenced.code.carve"))
     }
 
-    /**
-     * The direction the rule must NOT reach. Anchored on the item's region, so at document
-     * level the inline code span still wins - which is what carve-js renders.
-     */
+    /** At document level `#code-block-at-an-indent` opens the same block. */
     @Test
-    fun aDocumentLevelIndentedFenceIsStillAnInlineCodeSpan() {
+    fun aDocumentLevelIndentedFenceIsAFencedBlock() {
         val scopes = scopesOf("  ```php\n  *x*\n  ```\n", "```php")
-        assertTrue("the indented fence lost its inline reading: $scopes", scopes.contains("markup.raw.inline.carve"))
+        assertTrue("the indented fence is not a fenced block: $scopes", scopes.contains("markup.raw.block.fenced.code.carve"))
         assertFalse(
-            "an indented fence at document level became a fenced block: $scopes",
-            scopes.contains("markup.raw.block.fenced.code.carve"),
+            "an indented fence at document level is still an inline code span: $scopes",
+            scopes.contains("markup.raw.inline.carve"),
         )
     }
 

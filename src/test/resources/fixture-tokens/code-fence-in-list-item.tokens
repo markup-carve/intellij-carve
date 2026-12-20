@@ -27,13 +27,14 @@ php -> source.carve markup.raw.block.fenced.code.carve entity.name.type.language
 ``` -> source.carve markup.raw.block.fenced.code.carve keyword.control.raw.end.carve
 \n -> source.carve markup.raw.block.fenced.code.carve
 \n -> source.carve
-   -> source.carve
-``` -> source.carve markup.raw.inline.carve keyword.control.raw.carve
-php\n -> source.carve markup.raw.inline.carve markup.raw.inline.content.carve
-  *x*\n -> source.carve markup.raw.inline.carve markup.raw.inline.content.carve
-   -> source.carve markup.raw.inline.carve markup.raw.inline.content.carve
-``` -> source.carve markup.raw.inline.carve keyword.control.raw.carve
-\n -> source.carve
+   -> source.carve markup.raw.block.fenced.code.carve
+``` -> source.carve markup.raw.block.fenced.code.carve keyword.control.raw.begin.carve
+php -> source.carve markup.raw.block.fenced.code.carve entity.name.type.language.carve
+\n -> source.carve markup.raw.block.fenced.code.carve meta.embedded.block.php
+  *x*\n -> source.carve markup.raw.block.fenced.code.carve meta.embedded.block.php
+   -> source.carve markup.raw.block.fenced.code.carve
+``` -> source.carve markup.raw.block.fenced.code.carve keyword.control.raw.end.carve
+\n -> source.carve markup.raw.block.fenced.code.carve
 \n -> source.carve
 -  -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
 ``` -> source.carve markup.raw.block.fenced.code.carve keyword.control.raw.begin.carve

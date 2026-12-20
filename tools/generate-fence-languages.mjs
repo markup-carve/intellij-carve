@@ -79,6 +79,7 @@ const VARIANTS = [
   ['fenced-code-languages', 'code-blocks', `(^|\\G)(?!${BARE_FENCE})`],
   ['fenced-code-languages-on-a-marker-line', 'code-fence-on-marker-line', null],
   ['fenced-code-languages-at-a-body-column', 'code-fence-at-body-column', null],
+  ['fenced-code-languages-at-an-indent', 'code-block-at-an-indent', null],
   ['fenced-code-languages-on-a-quote-marker-line', 'code-fence-on-quote-marker-line', null],
 ]
 
