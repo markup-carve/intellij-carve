@@ -501,4 +501,44 @@ class CarveUpstreamBlockPortTest {
         }
         assertHas("para\n%% #region-x\n", "#region-x", "comment.line.percent.carve")
     }
+
+    @Test
+    fun openLanguageBlocksDoNotOutliveIndentedFences() {
+        val grammar = CarveTextMateTokenizer.grammarsTogether(File("src/test/resources/grammars/open-blocks.tmLanguage.json"))
+        for (prefix in listOf("  ", ":: t\n: ", "- :: t\n  : ")) {
+            for (open in listOf("if (true) {", "/* open")) {
+                val src = "$prefix```js\n    const result = run(1)\n    $open\n    ```\n\n    *after*\n"
+                assertTrue(scopesWith(grammar, src, "const").contains("keyword.control.stub.js"))
+                val after = scopesWith(grammar, src, "after")
+                assertFalse("$src: $after", after.contains(fenced) || after.contains("meta.embedded.block"))
+                assertTrue("$src: $after", after.contains("markup.bold.carve"))
+            }
+        }
+    }
+
+    @Test
+    fun recordWhitespaceIsDataOutsideContainers() {
+        for (lang in listOf("csv", "tsv")) {
+            val grammar = CarveTextMateTokenizer.grammarsTogether(File("src/main/resources/textmate/$lang.tmLanguage.json"))
+            val sep = if (lang == "csv") "," else "\t"
+            val src = "```$lang\n a${sep}b\n 1${sep}\"two\nmore\"\nlast${sep}row\n```\n"
+            assertTrue(scopesWith(grammar, src, "more").contains("string.quoted.double.$lang"))
+            assertFalse(scopesWith(grammar, src, "last").contains("markup.heading.$lang"))
+        }
+    }
+
+    @Test
+    fun termBoundariesAndParagraphFallbacks() {
+        val tab = "12. :: t\n\t: ```js\n\t  code\n\t  ```\n\t: second\n"
+        assertHas(tab, "code", fenced)
+        assertHas(tab, ": second", definition)
+        for (src in listOf("- :: T\n\n    para\n  : ```js\n    code\n", ":: t\n:  \n: ```js\n  code\n")) {
+            assertLacks(src, "code", fenced)
+        }
+        for (text in listOf("+ b |", "| incomplete")) {
+            val src = ":: t\n: $text\n- lazy\n: next\n"
+            assertLacks(src, "- lazy", "markup.list.unnumbered.carve")
+            assertHas(src, ": next", definition)
+        }
+    }
 }

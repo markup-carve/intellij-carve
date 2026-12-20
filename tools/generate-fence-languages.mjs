@@ -93,10 +93,25 @@ function narrowLanguage(begin, words) {
   return begin.replace(LANGUAGE_PART(cls), `(?: ?((?i:${words.join('|')}))(?!${cls}))`)
 }
 
-function languageRule(generic, [id, words, scopes], whileGuard) {
+function embeddedPatterns(id, scopes, key) {
+  const container = key === 'fenced-code-languages-on-a-description-marker-line' ||
+    key === 'fenced-code-languages-at-a-body-column' || key === 'fenced-code-languages-on-a-marker-line'
+  const records = id === 'csv' || id === 'tsv'
+  const include = scopes.map((scope) => ({ include: container && records ? scope + '#container' : scope }))
+  // IntelliJ drops only a single pair of scopes on a failed while guard.
+  // Reserve lines with multiline openers for the parent fence rather than
+  // creating an embedded region whose end can outlive its owner.
+  if (!records && id !== 'carve' && (key === 'fenced-code-languages-at-an-indent' ||
+    key === 'fenced-code-languages-on-a-description-marker-line' || key === 'fenced-code-languages-at-a-body-column')) {
+    include.unshift({ match: String.raw`^(?:[^({\[/\x60]++|\([^()]*+\)|\[[^\[\]]*+\]|\{[^{}]*+\}|/(?!\*))*+(?:[({\[]|/\*|\x60).*$` })
+  }
+  return include
+}
+
+function languageRule(generic, [id, words, scopes], whileGuard, key) {
   const { comment, ...rule } = generic
   rule.begin = narrowLanguage(generic.begin, words)
-  const include = scopes.map((scope) => ({ include: scope }))
+  const include = embeddedPatterns(id, scopes, key)
   const embedded = `meta.embedded.block.${id}`
   // A Carve body may hold fences of its own, so it always takes the outer rule's
   // exact-width closer rather than a guard that stops at the first bare fence.
@@ -126,7 +141,7 @@ export function generate(grammar, langs = languages()) {
   const entries = {}
   for (const [key, source, whileGuard] of VARIANTS) {
     const generic = grammar.repository[source].patterns.filter((rule) => rule.begin)[0]
-    entries[key] = { patterns: langs.map((language) => languageRule(generic, language, whileGuard)) }
+    entries[key] = { patterns: langs.map((language) => languageRule(generic, language, whileGuard, key)) }
   }
   return entries
 }
