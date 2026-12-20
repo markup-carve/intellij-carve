@@ -121,6 +121,7 @@ class TransferContentTest {
             "<h2>T</h2>", "<ul><li id=\"t\">hello</li></ul>", "<table><tr><th>A</th><th>B</th></tr></table>",
             "<pre>s</pre>", "<p>a</p><p>b</p>", "<div>plain</div>", "<HR>", "<blockquote>q</blockquote>",
             "<p class=\"abc\">Hi</p>", "<form>Foo</form>", "<fieldset>Foo</fieldset>", "<center>Foo</center>",
+            "<p>hi</p><section class=\"footnotes\"><ol><li id=\"fn-1\">xx</li></ol></section>",
         )
         for (fragment in blocks) assertTrue(fragment, block(fragment))
         val inline = listOf(

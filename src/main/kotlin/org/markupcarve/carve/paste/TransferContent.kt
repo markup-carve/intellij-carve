@@ -18,7 +18,7 @@ internal sealed interface TransferContent {
     fun convert(parent: Path, folder: String): String?
 
     class Html(override val plain: String, private val html: String) : TransferContent {
-        /** Set by [convert]: anything but one attribute-free paragraph stands apart from neighboring text. */
+        /** Set by [convert]: anything but a single attribute-free paragraph stands apart from neighboring text. */
         @Volatile
         var block = false
             private set
@@ -26,7 +26,8 @@ internal sealed interface TransferContent {
         override fun convert(parent: Path, folder: String): String? {
             val carve = CarveConverter.importToCarve(html, CarveImportFormat.HTML).getOrNull()
                 ?.removeSuffix("\n")?.takeIf { it.isNotBlank() } ?: return null
-            block = !INLINE.matches(CarveConverter.toHtml(carve).trim())
+            // The importer separates top-level blocks by a blank line; a definition alone may render nothing.
+            block = "\n\n" in carve || !INLINE.matches(CarveConverter.toHtml(carve).trim())
             return carve
         }
 
