@@ -187,7 +187,7 @@ function chainBoundary(text, grammar) {
   const rules = grammar.repository.lists.patterns
   const wrapper = rules.find((rule) => rule.patterns?.[0]?.comment === 'Generated chain boundary')
   const template = wrapper.patterns[0]
-  const item = rules.find((rule) => rule.beginCaptures?.[6])
+  const item = rules.find((rule) => rule.beginCaptures?.[6]?.name === 'keyword.control.task-list.carve')
   const [fence, markers] = template.patterns.filter((rule) => rule.comment !== 'Nested item')
   const body = [fence, markers, ...item.patterns.slice(1)]
   const lazy = item.end.split(String.raw`(?!\1(?:\2[ \t]| {0,3}\t))(?!`)[1].slice(0, -1)

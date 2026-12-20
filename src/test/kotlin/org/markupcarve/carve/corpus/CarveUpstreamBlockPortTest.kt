@@ -338,4 +338,54 @@ class CarveUpstreamBlockPortTest {
         assertLacks(src, "- x", "markup.list.unnumbered.carve")
         assertHas(src, ": second", definition)
     }
+
+    @Test
+    fun onlyATermAdmitsAnIndentedDefinition() {
+        for (marker in listOf("- ", "1. ", "- [x] ", "- - ")) {
+            val indent = " ".repeat(marker.length)
+            val orphan = "${marker}item\n\n$indent: ```js\n\n$indent  *text*\n"
+            assertLacks(orphan, ":", definition)
+            assertLacks(orphan, "```js", fenced)
+            assertHas(orphan, "text", "markup.bold.carve")
+            for (term in listOf("${marker}:: t", "${marker}item\n\n$indent:: t")) {
+                val src = "$term\n$indent: ```js\n$indent  code\n$indent  ```\n$indent: next\n"
+                assertHas(src, "```js", fenced)
+                assertHas(src, "code", "meta.embedded.block.javascript")
+                assertHas(src, ": next", definition)
+                assertLacks(src, ": next", fenced)
+            }
+        }
+        val nested = ":: outer\n: a\n\n  :: inner\n  : ```js\n    code\n\n  : *next*\n: end\n"
+        assertHas(nested, "code", "meta.embedded.block.javascript")
+        assertLacks(nested, "next", fenced)
+    }
+
+    @Test
+    fun markerLineBlocksKeepTheirOwner() {
+        for (block in listOf("# Title", "| a |", "> quote", "***")) {
+            val src = "- $block\n  ```js\n  x\n# After\n"
+            assertHas(src, "x", "meta.embedded.block.javascript")
+            assertLacks(src, "After", fenced)
+        }
+        val note = "[^n]: body\n  [label]: *bold*\n"
+        assertHas(note, "bold", "markup.bold.carve")
+        assertLacks(note, "bold", "meta.footnote.definition.carve")
+        val table = "[^n]: body\n\n  | x |\n| y |\n  ```js\nx\n  ```\n*after*\n"
+        assertHas(table, "after", "markup.bold.carve")
+        assertHas(":: t\n: ![alt](url)\n  ^ caption\n", "^", "keyword.control.caption.carve")
+    }
+
+    @Test
+    fun definitionParagraphAndTableBoundariesFollowTheMarkerSyntax() {
+        for (gap in listOf(" ", " ".repeat(12))) {
+            val src = ":: t\n:${gap}d\n  2. text\n- lazy\n: next\n"
+            assertLacks(src, "2.", "markup.list.numbered.carve")
+            assertHas(src, ": next", definition)
+            assertHas(":: t\n:${gap}```js\n  code\n  ```\n", "code", "meta.embedded.block.javascript")
+        }
+        for (comment in listOf("%% #region-x", "%% #region", "%% #endregion!")) {
+            assertHas("| a |\n$comment\n+ b |\n", "+", continuation)
+        }
+        assertLacks("| a |\n%% #region x\n+ b |\n", "+", continuation)
+    }
 }
