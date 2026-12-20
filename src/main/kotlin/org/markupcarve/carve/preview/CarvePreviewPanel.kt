@@ -375,13 +375,21 @@ class CarvePreviewPanel(
 
     private fun applyZoom() {
         val percent = CarveSettings.getInstance(project).previewZoom
+        // Follow the editor only when it drives the preview; otherwise keep the preview's own reading position.
+        val editorLeads = includeDependencies.none { it.resolved } &&
+            sourceEditor?.takeUnless { it.isDisposed }?.component?.isShowing == true
         browser.cefBrowser.executeJavaScript(
-            "document.documentElement.style.zoom = '$percent%';",
+            "(function(){var s=document.scrollingElement||document.documentElement;" +
+                "var r=s.scrollHeight?s.scrollTop/s.scrollHeight:0;" +
+                "document.documentElement.style.zoom='$percent%';" +
+                "${if (editorLeads) "" else "s.scrollTop=r*s.scrollHeight;"}})();",
             browser.cefBrowser.url,
             0,
         )
-        lastSyncedLine = -1
-        syncFromEditor()
+        if (editorLeads) {
+            lastSyncedLine = -1
+            syncFromEditor()
+        }
     }
 
     private fun updateTheme() {

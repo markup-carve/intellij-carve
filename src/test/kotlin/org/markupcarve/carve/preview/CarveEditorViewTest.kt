@@ -74,4 +74,19 @@ class CarveEditorViewTest : BasePlatformTestCase() {
         view.click("−")
         assertEquals(50, settings.previewZoom)
     }
+
+    fun testModeSwitchKeepsTheUserDivider() {
+        val view = createView()
+        val split = view.components.filterIsInstance<JSplitPane>().single()
+        view.setSize(603, 300)
+        view.doLayout()
+        split.doLayout()
+        split.dividerLocation = 150
+        view.click("Editor and preview")
+        assertEquals(150, split.dividerLocation)
+        view.click("Editor only")
+        view.click("Editor and preview")
+        split.doLayout()
+        assertEquals(150, split.dividerLocation)
+    }
 }

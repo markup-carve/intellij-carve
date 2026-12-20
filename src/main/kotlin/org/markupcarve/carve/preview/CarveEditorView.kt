@@ -38,6 +38,7 @@ internal class CarveEditorView(
         resizeWeight = 0.5
     }
     private val reset = JButton()
+    private var dividerProportion = 0.5
     var mode = initial
         private set
 
@@ -49,6 +50,8 @@ internal class CarveEditorView(
             group.add(toggle)
             toolbar.add(toggle)
             toggle.addActionListener {
+                if (mode == choice) return@addActionListener
+                if (mode == EditorMode.BOTH) saveDivider()
                 mode = choice
                 updateLayoutMode()
                 remember(choice)
@@ -91,8 +94,14 @@ internal class CarveEditorView(
         val orientation = if (settings.verticalSplit) JSplitPane.VERTICAL_SPLIT else JSplitPane.HORIZONTAL_SPLIT
         if (split.orientation != orientation) {
             split.orientation = orientation
+            dividerProportion = 0.5
             split.resetToPreferredSizes()
         }
+    }
+
+    private fun saveDivider() {
+        val extent = (if (split.orientation == JSplitPane.HORIZONTAL_SPLIT) split.width else split.height) - split.dividerSize
+        if (extent > 0) dividerProportion = (split.dividerLocation.toDouble() / extent).coerceIn(0.05, 0.95)
     }
 
     private fun updateLayoutMode() {
@@ -101,6 +110,7 @@ internal class CarveEditorView(
         split.dividerSize = if (mode == EditorMode.BOTH) 3 else 0
         split.resetToPreferredSizes()
         split.revalidate()
+        if (mode == EditorMode.BOTH) split.setDividerLocation(dividerProportion)
         split.repaint()
     }
 }
