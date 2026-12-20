@@ -55,4 +55,22 @@ class DocumentLinksTest {
         assertNull(localPath("https://example.org/a.crv"))
         assertNull(localPath("bad uri"))
     }
+
+    @Test
+    fun referenceLabelsAreNotUsesAndDefinitionsAreSkipped() {
+        val edge = LinkEdge(source, target, LinkKind.REFERENCE, "target")
+        for (use in listOf("</#target>", "[click](#target \"Title\")", "{{ \$target }}", "[x][target]", "[^target]", "[target][]")) {
+            val text = "[^target]: definition\nRead [target](b.crv) then $use"
+            assertEquals(use, text.lastIndexOf("target"), edge.offset(text))
+        }
+    }
+
+    @Test
+    fun firstCitationWinsAcrossBothSpellings() {
+        val edge = LinkEdge(source, target, LinkKind.CITATION, "key")
+        val prefix = "[@key]: definition\n[@key2]\n"
+        for (uses in listOf("[see @other; @key] :cite[key]", ":cite[key] [@key]")) {
+            assertEquals(prefix.length + uses.indexOf("key"), edge.offset(prefix + uses))
+        }
+    }
 }

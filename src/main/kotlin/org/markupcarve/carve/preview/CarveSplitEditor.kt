@@ -3,8 +3,10 @@ package org.markupcarve.carve.preview
 import com.intellij.ide.util.PropertiesComponent
 import com.intellij.openapi.fileEditor.FileEditor
 import com.intellij.openapi.fileEditor.FileEditorState
+import com.intellij.openapi.fileEditor.NavigatableFileEditor
 import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.project.Project
+import com.intellij.pom.Navigatable
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.util.UserDataHolderBase
@@ -18,7 +20,11 @@ class CarveSplitEditor(
     file: VirtualFile,
     private val textEditor: TextEditor,
     private val previewEditor: FileEditor,
-) : FileEditor {
+) : NavigatableFileEditor {
+
+    override fun canNavigateTo(navigatable: Navigatable) = textEditor.canNavigateTo(navigatable)
+
+    override fun navigateTo(navigatable: Navigatable) = textEditor.navigateTo(navigatable)
 
     private val workspace = PropertiesComponent.getInstance(project)
     private val view = CarveEditorView(

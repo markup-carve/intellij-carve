@@ -72,9 +72,24 @@ internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKi
             LinkKind.LINK -> """(?<!!)\[[^]]*]\(($k)(?=[\s)])"""
             LinkKind.ASSET -> """!\[[^]]*]\(($k)(?=[\s)])"""
             LinkKind.INCLUDE -> """\{\{\s*["']?($k)(?=["'\s}|]|$)"""
-            LinkKind.CITATION -> """:cite\[(?:[^]]*?;)?\s*($k)(?=\s*[;\]])"""
-            LinkKind.REFERENCE -> """(?:</#|\[\^?|\(#)($k)(?:\](?!:)|[>)])"""
+            LinkKind.CITATION -> return firstUse(
+                text,
+                """:cite\[(?:[^]]*?;)?\s*($k)(?=\s*[;\]])""",
+                """\[[^\[\]\n]*?@($k)(?![\p{L}\p{N}_:.+\-])(?=[^\[\]\n]*](?!:))""",
+            )
+            LinkKind.REFERENCE -> return firstUse(
+                text,
+                """</#($k)>""",
+                """\[\^($k)](?!:)""",
+                """\]\(#($k)(?=[\s)])""",
+                """\{\{\s*\$($k)(?=[\s}|])""",
+                """(?i)\]\[($k)]""",
+                """(?i)\[($k)]\[\]""",
+            )
         }
-        return Regex(pattern).find(text)?.groups?.get(1)?.range?.first ?: 0
+        return firstUse(text, pattern)
     }
+
+    private fun firstUse(text: CharSequence, vararg patterns: String): Int =
+        patterns.mapNotNull { Regex(it).find(text)?.groups?.get(1)?.range?.first }.minOrNull() ?: 0
 }

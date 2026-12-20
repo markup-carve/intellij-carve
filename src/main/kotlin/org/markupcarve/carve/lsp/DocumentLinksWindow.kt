@@ -54,12 +54,12 @@ internal abstract class DocumentLinksAction(private val view: LinkView) : AnActi
 
 internal class DocumentLinksWindow : ToolWindowFactory {
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
-        val panel = DocumentLinksPanel(project)
+        val panel = DocumentLinksPanel(project, toolWindow)
         toolWindow.contentManager.addContent(ContentFactory.getInstance().createContent(panel, "", false))
     }
 }
 
-private class DocumentLinksPanel(private val project: Project) : JPanel(BorderLayout()) {
+private class DocumentLinksPanel(private val project: Project, private val window: ToolWindow) : JPanel(BorderLayout()) {
     private val status = JLabel("Use Show Backlinks or Show Document Graph in a Carve editor.")
     private val rows = JBList<LinkRow>()
     private var generation = 0
@@ -104,7 +104,7 @@ private class DocumentLinksPanel(private val project: Project) : JPanel(BorderLa
                 if (error == null && result.isNotEmpty()) {
                     rows.setListData(result.toTypedArray())
                     rows.selectedIndex = 0
-                    rows.requestFocusInWindow()
+                    if (window.isActive) rows.requestFocusInWindow()
                 }
             }
         }
