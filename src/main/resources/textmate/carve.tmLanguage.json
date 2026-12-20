@@ -1631,7 +1631,7 @@
                   "include": "#attribute-text-inline"
                 }
               ],
-              "while": "^(?![ \\t]*::? )(?=[ \\t]*\\S)"
+              "while": "^(?![ \\t]*\\{)(?![ \\t]*::? )(?=[ \\t]*\\S)"
             },
             {
               "include": "#code-fence-at-body-column"

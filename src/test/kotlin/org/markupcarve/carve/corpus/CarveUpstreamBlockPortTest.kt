@@ -746,4 +746,10 @@ class CarveUpstreamBlockPortTest {
             assertFalse(scopesWith(grammar, src, "After").contains("meta.embedded.block"))
         }
     }
+
+    @Test
+    fun aStandaloneAttributeAfterAnIndentedDefinitionCannotReenterTheParagraph() {
+        val src = "- :: T\n  : d\n  {#id}\n"
+        assertHas(src, "#id", "meta.attributes.carve entity.other.attribute-name.id.carve")
+    }
 }
