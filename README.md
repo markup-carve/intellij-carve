@@ -30,7 +30,7 @@ Right-click a Carve file in the editor and choose **Export to PDF**. The plugin 
 
 ## Marketplace listing
 
-The [Marketplace listing](https://plugins.jetbrains.com/plugin/32204-carve) should link to the [Carve documentation](https://markup-carve.github.io/carve/) and the [issue tracker](https://github.com/markup-carve/intellij-carve/issues). Its tags are **Formatting**, **Editor**, **Viewer**, and **Productivity**. The screenshot captions and source files are listed in [docs/screenshots/README.md](docs/screenshots/README.md). Marketplace links, tags, and media are edited in the listing administration page; the plugin archive does not publish those fields.
+The [Marketplace listing](https://plugins.jetbrains.com/plugin/32204-carve) should link to the [Carve documentation](https://markup-carve.github.io/carve/) and the [issue tracker](https://github.com/markup-carve/intellij-carve/issues). Set the listing tags to **Formatting**, **Editor**, **Viewer**, and **Productivity**. The screenshot captions and source files are listed in [docs/screenshots/README.md](docs/screenshots/README.md). Marketplace links, tags, and media are edited in the listing administration page; the plugin archive does not publish those fields.
 
 ## Documentation
 
