@@ -14,7 +14,7 @@ Write, preview, check, and export Carve documents in JetBrains IDEs. The plugin 
 - The preview enables the standard 0.2 extensions it can draw (details, spoiler, tabs, code groups, list tables, math, mermaid, charts, `:cite[...]` citations with a `references` list, `:term[...]` glossary links, `:index[...]` entries and SVG `img` fences drawn as images) and links bare URLs. The `cwiki` template writes the 0.2 heading reference `[Heading][]`.
 - Import and export commands.
 - In-process diagnostics for Carve files up to 50 KB, even without Node.js or LSP4IJ. Larger files skip fallback diagnostics; LSP4IJ with Node.js provides diagnostics at any size, quick fixes, completion, and navigation.
-- With LSP4IJ, right-click in a Carve editor and choose **Show Backlinks** or **Show Document Graph**. In **Carve Links**, press Enter or double-click to open a document or jump to the source occurrence of a backlink or graph edge. With older servers, resolved graph edges open their targets and other links use a text search in the source. Run the action again to refresh.
+- With LSP4IJ, right-click in a Carve editor and choose **Show Backlinks** or **Show Document Graph**. In **Carve Links**, press Enter or double-click to open a backlink at its first matching use, a graph document, or a link target. Unresolved links open their source. Run the action again to refresh.
 
 ## Install
 
