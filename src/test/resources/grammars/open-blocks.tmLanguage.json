@@ -1,0 +1,13 @@
+{
+  "scopeName": "source.js",
+  "patterns": [
+    { "name": "keyword.control.stub.js", "match": "\\bconst\\b" },
+    { "name": "comment.block.stub.js", "begin": "/\\*", "end": "\\*/" },
+    {
+      "name": "meta.block.stub.js",
+      "begin": "\\{",
+      "end": "\\}",
+      "patterns": [{ "include": "$self" }]
+    }
+  ]
+}

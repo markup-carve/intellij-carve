@@ -33,6 +33,8 @@ class CarveFenceLanguageGenerationTest {
             "fenced-code-languages" to "code-blocks",
             "fenced-code-languages-on-a-marker-line" to "code-fence-on-marker-line",
             "fenced-code-languages-at-a-body-column" to "code-fence-at-body-column",
+            "fenced-code-languages-at-an-indent" to "code-block-at-an-indent",
+            "fenced-code-languages-on-a-description-marker-line" to "description-body-fence-at-column-zero",
         )
 
     @Suppress("UNCHECKED_CAST")
@@ -102,23 +104,33 @@ class CarveFenceLanguageGenerationTest {
             ?: error("the generic fence rule has no info-string capture: $genericBegin")
 
     @Test
-    fun `only the column-0 family guards its body with a while region`() {
+    fun `only the families without a captured boundary guard their body with a while region`() {
         // A `while` guard cannot see the begin rule's captures in the IDE's engine, so the
         // two container families cannot express their container boundary in one and include
         // the language directly instead; their generic rule's own `end` closes the block.
         // The column-0 family has no capture in its boundary, so it keeps the guard, which
         // is what stops an unterminated construct in the embedded language from running
         // past the closer.
-        rules("fenced-code-languages").forEach { rule ->
-            val json = JsonOutput.toJson(rule)
-            val isCarve = json.contains("meta.embedded.block.carve\"")
-            assertEquals(
-                "fenced-code-languages: a ${if (isCarve) "carve" else "language"} body has the wrong body shape: $json",
-                !isCarve,
-                json.contains("\"while\""),
-            )
+        // The two families from #382 have no capture in their boundary either, so they keep it too.
+        listOf(
+            "fenced-code-languages",
+            "fenced-code-languages-at-an-indent",
+            "fenced-code-languages-on-a-description-marker-line",
+        ).forEach { family ->
+            rules(family).forEach { rule ->
+                val json = JsonOutput.toJson(rule)
+                val isCarve = json.contains("meta.embedded.block.carve\"")
+                assertEquals(
+                    "$family: a ${if (isCarve) "carve" else "language"} body has the wrong body shape: $json",
+                    !isCarve,
+                    json.contains("\"while\""),
+                )
+            }
         }
-        listOf("fenced-code-languages-on-a-marker-line", "fenced-code-languages-at-a-body-column").forEach { family ->
+        listOf(
+            "fenced-code-languages-on-a-marker-line",
+            "fenced-code-languages-at-a-body-column",
+        ).forEach { family ->
             rules(family).forEach { rule ->
                 assertTrue(
                     "$family: a rule carries a while guard, whose \\1 the engine does not resolve",
@@ -143,18 +155,17 @@ class CarveFenceLanguageGenerationTest {
     }
 
     @Test
-    fun `the three families cover the same languages`() {
+    fun `the families cover the same languages`() {
         val ids = variants.keys.map { generated ->
             rules(generated).map { JsonOutput.toJson(it).substringAfter("meta.embedded.block.").substringBefore('"') }
         }
         val expected = CarveFenceLanguages.expectedCount()
         assertEquals(
             "the families are not one rule per table language",
-            listOf(expected, expected, expected),
+            List(variants.size) { expected },
             ids.map { it.size },
         )
-        assertEquals("the families cover different languages", ids[0], ids[1])
-        assertEquals("the families cover different languages", ids[0], ids[2])
+        ids.drop(1).forEach { assertEquals("the families cover different languages", ids[0], it) }
         assertEquals("a language is generated twice", ids[0].size, ids[0].toSet().size)
     }
 }

@@ -1,0 +1,41 @@
+> -> source.carve markup.quote.carve keyword.control.quote.carve
+  -> source.carve markup.quote.carve
+- -> source.carve markup.quote.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.quote.carve markup.list.unnumbered.carve
+item  -> source.carve markup.quote.carve
+* -> source.carve markup.quote.carve markup.bold.carve keyword.control.bold.carve
+b -> source.carve markup.quote.carve markup.bold.carve markup.bold.carve
+* -> source.carve markup.quote.carve markup.bold.carve keyword.control.bold.carve
+\n -> source.carve
+> -> source.carve markup.quote.carve keyword.control.quote.carve
+  -> source.carve markup.quote.carve
+- -> source.carve markup.quote.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.quote.carve markup.list.unnumbered.carve
+two -> source.carve markup.quote.carve
+\n -> source.carve
+\n -> source.carve
+> -> source.carve markup.quote.carve keyword.control.quote.carve
+  -> source.carve markup.quote.carve
+:: -> source.carve markup.quote.carve markup.list.definition.term.carve keyword.control.list.begin.carve
+  -> source.carve markup.quote.carve markup.list.definition.term.carve
+Term -> source.carve markup.quote.carve
+\n -> source.carve
+> -> source.carve markup.quote.carve keyword.control.quote.carve
+  -> source.carve markup.quote.carve
+: -> source.carve markup.quote.carve markup.list.definition.carve keyword.control.list.begin.carve
+  -> source.carve markup.quote.carve markup.list.definition.carve
+body  -> source.carve markup.quote.carve
+* -> source.carve markup.quote.carve markup.bold.carve keyword.control.bold.carve
+x -> source.carve markup.quote.carve markup.bold.carve markup.bold.carve
+* -> source.carve markup.quote.carve markup.bold.carve keyword.control.bold.carve
+\n -> source.carve
+\n -> source.carve
+> -> source.carve markup.quote.carve keyword.control.quote.carve
+  -> source.carve markup.quote.carve
+a  -> source.carve markup.quote.carve
+* -> source.carve markup.quote.carve markup.bold.carve keyword.control.bold.carve
+bold\n -> source.carve markup.quote.carve markup.bold.carve markup.bold.carve
+> still -> source.carve markup.quote.carve markup.bold.carve markup.bold.carve
+* -> source.carve markup.quote.carve markup.bold.carve keyword.control.bold.carve
+ end -> source.carve markup.quote.carve
+\n -> source.carve

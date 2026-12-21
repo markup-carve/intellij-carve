@@ -1,0 +1,6 @@
+para
+
+{.attr}
+---toml
+a = 1
+---
