@@ -31,7 +31,11 @@ internal enum class LinkView(val command: String, val title: String) {
                 for (edge in outgoing[uri].orEmpty()) {
                     val target = edge.to?.let(::label) ?: "unresolved"
                     val text = "    ↳ ${edge.kind.wire}  ${edge.key} → $target"
-                    add(LinkRow(text, edge.to ?: uri, edge.takeIf { it.to == null }))
+                    if (edge.start == null && edge.to != null) {
+                        add(LinkRow(text, edge.to))
+                    } else {
+                        add(LinkRow(text, uri, edge))
+                    }
                 }
             }
         }
@@ -60,7 +64,40 @@ private val DIRECTIVE_OPEN = Regex("""^ {0,3}(:{3,})[ \t]*(?:references|bibliogr
 private val LABEL = Regex("""]\[([^\[\]]+)]|\[([^\[\]]+)]\[]""")
 private val LABEL_OR_SHORTCUT = Regex("""]\[([^\[\]]+)]|\[([^\[\]]+)]\[]|(?<![\]!])\[([^\[\]]+)](?![\[(:])""")
 
-internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKind, val key: String) {
+internal data class LinkStart(val line: Int, val character: Int) {
+    // IntelliJ snapshots use LF and count UTF-16 code units, as LSP does for columns.
+    fun offset(text: CharSequence): Int {
+        var start = 0
+        repeat(line) {
+            val newline = text.indexOf('\n', start)
+            if (newline < 0) return text.length
+            start = newline + 1
+        }
+        val end = text.indexOf('\n', start).takeIf { it >= 0 } ?: text.length
+        return start + character.coerceAtMost(end - start)
+    }
+
+    companion object {
+        fun read(range: JsonElement?): LinkStart? {
+            val start = range?.takeIf { it.isJsonObject }?.asJsonObject?.get("start")
+                ?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+            fun coordinate(name: String): Int? {
+                val number = start[name]?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble
+                    ?: return null
+                return number.toInt().takeIf { it >= 0 && it.toDouble() == number }
+            }
+            return LinkStart(coordinate("line") ?: return null, coordinate("character") ?: return null)
+        }
+    }
+}
+
+internal data class LinkEdge(
+    val from: String,
+    val to: String?,
+    val kind: LinkKind,
+    val key: String,
+    val start: LinkStart? = null,
+) {
     companion object {
         fun read(value: JsonElement): LinkEdge {
             val edge = value.asJsonObject
@@ -69,14 +106,14 @@ internal data class LinkEdge(val from: String, val to: String?, val kind: LinkKi
                 edge["to"]?.takeUnless { it.isJsonNull }?.asString,
                 LinkKind.entries.first { it.wire == edge["kind"].asString },
                 edge["key"].asString,
+                LinkStart.read(edge["range"]),
             )
         }
     }
 
-    // The server deduplicates by kind/from/to/key and sends no range. Find the first use in live text,
-    // skipping the regions the server's index skips. Runs off the EDT.
-    // markup-carve/carve-lsp#796 asks for the range on the edge, which would replace this matching.
     fun offset(text: CharSequence): Int {
+        start?.let { return it.offset(text) }
+        // Older servers omit ranges. Approximate the first use in live text off the EDT.
         if (key.isEmpty()) return 0
         val source = text.toString()
         val k = Regex.escape(key)
