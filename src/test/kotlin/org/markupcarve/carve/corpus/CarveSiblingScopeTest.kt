@@ -45,4 +45,48 @@ class CarveSiblingScopeTest {
             assertTrue(tokens.any { "After" in it.text && "markup.heading.carve" in it.scope })
         }
     }
+
+    private fun scope(input: String, text: String): String =
+        tokenizer.tokenize(input).last { text in it.text }.scope
+
+    @Test
+    fun indentedBlocksStillBelongToTheirItemOrDefinition() {
+        val term = "- :: t\n  : d\n\n"
+        assertTrue("markup.table.row.carve" in scope(term + "  | cell |\n", "cell"))
+        val continued = ":: t\n: first\n\n\n\n"
+        assertTrue("markup.list.definition.carve" in scope(continued + "  paragraph\n: second\n", ":"))
+        assertTrue("markup.heading.carve" in scope(continued + "  ```js\n# After\n", "After"))
+    }
+
+    @Test
+    fun laterParagraphsAndLazyTextKeepApparentTermsInline() {
+        for (marker in listOf("- ", "1. ")) {
+            val indent = " ".repeat(marker.length)
+            for (line in listOf("\n${indent}paragraph", "lazy")) {
+                val src = "${marker}item\n$line\n${indent}:: t\n$indent: ```js\n$indent  code\n\n$indent  *after*\n"
+                assertTrue("markup.bold.carve" in scope(src, "after"))
+            }
+        }
+    }
+
+    @Test
+    fun outerCloserWinsAtEqualWidth() {
+        val src = "  ```carve\n  ```js\n  x\n  ```\n# After\n"
+        assertTrue("markup.raw.block" !in scope(src, "After"))
+    }
+
+    @Test
+    fun blockDeclarationsAndJsonKeysHaveBoundedScopes() {
+        for ((language, line, name) in listOf(
+            Triple("js", "class Foo {", "Foo"),
+            Triple("ts", "interface Bar {", "Bar"),
+            Triple("java", "public class Main {", "Main"),
+        )) {
+            val src = "- item\n\n  ```$language\n  $line\n  }\n  ```\n# After\n"
+            assertTrue("entity.name.type" in scope(src, name))
+            assertTrue("meta.embedded" !in scope(src, "After"))
+        }
+        val json = "- item\n\n  ```json\n  {\n    \"name\": 1\n  }\n  ```\n"
+        assertTrue("support.type.property-name.json" in scope(json, "name"))
+    }
 }

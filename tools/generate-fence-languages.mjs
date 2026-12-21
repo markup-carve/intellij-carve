@@ -122,6 +122,110 @@ function cssPatterns(key, include) {
   ]
 }
 
+// Retokenizing an incomplete class or function opens native scopes that
+// outlive the fence. Give block declarations bounded captures and send
+// only complete expressions before an opening call to the native grammar.
+function javascriptPrefixes(tokens) {
+  return [
+    {
+      match: String.raw`^[ \t]*(?:(?:export|default|abstract) +)*(class|interface) +([\w$]+)[^{\n]*\{[ \t]*$`,
+      captures: { 1: { name: 'storage.type.class.js' }, 2: { name: 'entity.name.type.class.js' } },
+    }, {
+      match: String.raw`^([ \t]*(?:export +)?(?:const|let|var) +[\w$]+)\s*=\s*(?:async +)?(?:\([^()]*\)|[\w$]+)\s*(=>)\s*\{[ \t]*$`,
+      captures: { 1: tokens, 2: { name: 'storage.type.function.arrow.js' } },
+    }, {
+      match: String.raw`^([ \t]*(?:(?:export +)?(?:const|let|var) +[\w$]+\s*=\s*)?(?:await +)?[\w$]+(?:\.[\w$]+)*)\([ \t]*$`,
+      captures: { 1: tokens },
+    },
+  ]
+}
+
+function javascriptPatterns(id, scopes, key, opener, include) {
+  const tokens = { patterns: scopes.map((scope) => ({ include: scope })) }
+  include[0] = { match: opener.replaceAll(comment,
+    String.raw`${comment}|/(?![*/])(?:\\.|[^/\\\n])++/[dgimsuvy]*`) }
+  include.unshift(...javascriptPrefixes(tokens))
+  include.unshift({ match: String.raw`^(?!.*//).*?(?:=|=>|(?:[&|?:]|(?<!\+)\+|(?<!-)\-))[ \t]*$` })
+  include.unshift({
+    match: String.raw`^(?=(?<prefix>[ \t]*(?:export +)?(?:const|let|var)\b[^({\[\n=]+)=[ \t]*[\[{])${opener}`,
+    captures: { 1: tokens },
+  }, {
+    match: String.raw`^([ \t]*(?:export +)?(?:const|let|var)\b[^({\[\n]+),[ \t]*(//.*)?$`,
+    captures: { 1: tokens, 2: { name: 'comment.line.double-slash.js' } },
+  }, {
+    match: String.raw`^[ \t]*(?:(?:export|async) +)*(function)\s*\*?\s*([\w$]*)\s*\([^{}]*\)\s*\{[ \t]*$`,
+    captures: { 1: { name: 'storage.type.function.js' }, 2: { name: 'entity.name.function.js' } },
+  }, {
+    match: String.raw`^([ \t]*(?:if|for|while|switch)\b[^{}]*\))\s*\{[ \t]*$`,
+    captures: { 1: tokens },
+  }, {
+    begin: String.raw`^((?:${quoted}|/(?![*/])|[^"'/\x60\n]++)*+)(/\*)(?!.*\*/)`,
+    beginCaptures: { 1: tokens, 2: { name: 'comment.block.js' } }, end: String.raw`\*/|^(?=${BARE_FENCE})`,
+    ...(key === 'fenced-code-languages-at-a-body-column' ? {} : {
+      while: key === 'fenced-code-languages-at-an-indent'
+        ? `^(?!${BARE_FENCE})` : `^(?!${BARE_FENCE})(?=[ \t]|$)`,
+    }),
+    contentName: 'comment.block.js',
+  })
+  if (id === 'typescript' || id === 'typescriptreact') {
+    include.unshift({
+      match: String.raw`^[ \t]*(?:export +)?(let|var|const) +([\w$]+)\s*(:)\s*([^;=\n]+)$`,
+      captures: {
+        1: { name: 'storage.type.ts' }, 2: { name: 'variable.other.readwrite.ts' },
+        3: { name: 'punctuation.separator.type.annotation.ts' }, 4: { name: 'meta.type.annotation.ts' },
+      },
+    })
+  }
+  return include
+}
+
+function documentPatterns(id, key, include) {
+  // Block-oriented grammars keep a document or collection open even on
+  // plain text. Embed their inline rules without the document wrapper.
+  if (id === 'css' || id === 'scss') return cssPatterns(key, include)
+  if (id === 'markdown') return [{ include: 'text.html.markdown#inline' }]
+  if (id === 'yaml') return [
+    { match: String.raw`^([ \t]*)([^:#\n]+)(:)(?= |$)`, captures: {
+      2: { name: 'entity.name.tag.yaml' }, 3: { name: 'punctuation.separator.key-value.mapping.yaml' },
+    } },
+    { include: 'source.yaml#comment' }, { include: 'source.yaml#flow-scalar-plain-out-implicit-type' },
+  ]
+  if (id === 'json') return [
+    { match: String.raw`"(?:[^"\\\n]++|\\.)*+"(?=\s*:)`, name: 'support.type.property-name.json' },
+    { match: String.raw`[{}\[\]]`, name: 'punctuation.definition.structure.json' },
+    ...include,
+  ]
+}
+
+function carvePatterns(include, key) {
+  // A zero-width opener restores the line anchor when the inner region ends.
+  // The guard then prevents reopening on the same bare fence, leaving the
+  // outer rule to check its width. A paragraph in the embedded
+  // document must not take a line outside the surrounding definition.
+  include.splice(0, include.length,
+    { begin: String.raw`^[ \t]*(%{3,}).*$`, name: 'comment.block.carve',
+      end: String.raw`^[ \t]*\1(?!%)[ \t]*$|^(?=${BARE_FENCE})` +
+        (key === 'fenced-code-languages-on-a-description-marker-line' ? '|^(?=\\S)' : '') },
+    { begin: String.raw`^(?!\G)(?=[ \t]*\x60{3,}[^\x60\n]*$)`,
+      end: String.raw`^(?!\G)(?=${BARE_FENCE})` +
+        (key === 'fenced-code-languages-on-a-description-marker-line' ? '|^(?=\\S)' : ''),
+      name: 'markup.raw.block.fenced.code.carve' },
+    { include: '#divs' }, { include: '#headings' }, { include: '#tables' }, { include: '#block-quotes' },
+    { match: String.raw`^[ \t]*([-*]) +(\[[ xX\-_>/!?]\] +)?`, name: 'markup.list.unnumbered.carve',
+      captures: { 1: { name: 'keyword.control.list.begin.carve' }, 2: { name: 'keyword.control.task-list.carve' } } },
+    { begin: String.raw`^([ \t]*)(::) +(?=\S)`, end: String.raw`^(?!\1::? )`,
+      beginCaptures: { 2: { name: 'markup.list.definition.term.carve keyword.control.list.begin.carve' } },
+      patterns: [
+        { match: String.raw`^[ \t]*(:) +`, name: 'markup.list.definition.carve',
+          captures: { 1: { name: 'keyword.control.list.begin.carve' } } },
+        { include: '#heading-inline' },
+      ] },
+    { match: String.raw`^[ \t]*((?:[0-9]+|[a-zA-Z]|[ivxlcdm]+|[IVXLCDM]+)[.)]|\.) +`,
+      name: 'markup.list.numbered.carve', captures: { 1: { name: 'keyword.control.list.begin.carve' } } },
+    { match: String.raw`^[ \t]*%%.*$`, name: 'comment.line.percent.carve' },
+    { include: '#heading-inline' })
+}
+
 function embeddedPatterns(id, scopes, key) {
   const container = key === 'fenced-code-languages-on-a-description-marker-line' ||
     key === 'fenced-code-languages-at-a-body-column' || key === 'fenced-code-languages-on-a-marker-line'
@@ -132,21 +236,20 @@ function embeddedPatterns(id, scopes, key) {
   // creating an embedded region whose end can outlive its owner.
   if (!records && id !== 'carve' && (key === 'fenced-code-languages-at-an-indent' ||
     key === 'fenced-code-languages-on-a-description-marker-line' || key === 'fenced-code-languages-at-a-body-column')) {
-    // Block-oriented grammars keep a document or collection open even on
-    // plain text. Embed their inline rules without the document wrapper.
-    if (id === 'css' || id === 'scss') return cssPatterns(key, include)
-    if (id === 'markdown') return [{ include: 'text.html.markdown#inline' }]
-    if (id === 'yaml') return [
-      { match: String.raw`^([ \t]*)([^:#\n]+)(:)(?= |$)`, captures: {
-        2: { name: 'entity.name.tag.yaml' }, 3: { name: 'punctuation.separator.key-value.mapping.yaml' },
-      } },
-      { include: 'source.yaml#comment' }, { include: 'source.yaml#flow-scalar-plain-out-implicit-type' },
-    ]
+    const document = documentPatterns(id, key, include)
+    if (document) return document
     const python = id === 'python'
     const opener = python
       ? multilineOpener.replaceAll(comment, '#.*$').replaceAll('/(?![*/])', '/').replaceAll('/(){}', '/#(){}')
       : multilineOpener
     include.unshift({ match: opener })
+    if (id === 'java') include.unshift({
+      match: String.raw`^[ \t]*((?:(?:public|protected|private|abstract|static|final|sealed) +)*)(class|interface|enum|record) +([\w$]+)[^{\n]*\{[ \t]*$`,
+      captures: {
+        1: { name: 'storage.modifier.java' }, 2: { name: 'storage.modifier.java' },
+        3: { name: 'entity.name.type.class.java' },
+      },
+    })
     if (python) {
       const guard = key === 'fenced-code-languages-at-a-body-column' ? {} : {
         while: key === 'fenced-code-languages-at-an-indent'
@@ -159,45 +262,7 @@ function embeddedPatterns(id, scopes, key) {
       })
     }
     if (['javascript', 'typescript', 'javascriptreact', 'typescriptreact'].includes(id)) {
-      const tokens = { patterns: scopes.map((scope) => ({ include: scope })) }
-      include[0] = { match: opener.replaceAll(comment,
-        String.raw`${comment}|/(?![*/])(?:\\.|[^/\\\n])++/[dgimsuvy]*`) }
-      // Keep native tokens up to the delimiter without opening a multiline region.
-      include.unshift({
-        match: String.raw`^([^(){}\[\]"'/\x60\n]+?)(?:\(|\{|\[)[ \t]*$`,
-        captures: { 1: tokens },
-      })
-      include.unshift({ match: String.raw`^(?!.*//).*?(?:=|=>|(?:[&|?:]|(?<!\+)\+|(?<!-)\-))[ \t]*$` })
-      include.unshift({
-        match: String.raw`^(?=(?<prefix>[ \t]*(?:export +)?(?:const|let|var)\b[^({\[\n=]+)=[ \t]*[\[{])${opener}`,
-        captures: { 1: tokens },
-      }, {
-        match: String.raw`^([ \t]*(?:export +)?(?:const|let|var)\b[^({\[\n]+),[ \t]*(//.*)?$`,
-        captures: { 1: tokens, 2: { name: 'comment.line.double-slash.js' } },
-      }, {
-        match: String.raw`^[ \t]*(?:(?:export|async) +)*(function)\s*\*?\s*([\w$]*)\s*\([^{}]*\)\s*\{[ \t]*$`,
-        captures: { 1: { name: 'storage.type.function.js' }, 2: { name: 'entity.name.function.js' } },
-      }, {
-        match: String.raw`^([ \t]*(?:if|for|while|switch)\b[^{}]*\))\s*\{[ \t]*$`,
-        captures: { 1: tokens },
-      }, {
-        begin: String.raw`^((?:${quoted}|/(?![*/])|[^"'/\x60\n]++)*+)(/\*)(?!.*\*/)`,
-        beginCaptures: { 1: tokens, 2: { name: 'comment.block.js' } }, end: String.raw`\*/|^(?=${BARE_FENCE})`,
-        ...(key === 'fenced-code-languages-at-a-body-column' ? {} : {
-          while: key === 'fenced-code-languages-at-an-indent'
-            ? `^(?!${BARE_FENCE})` : `^(?!${BARE_FENCE})(?=[ \t]|$)`,
-        }),
-        contentName: 'comment.block.js',
-      })
-    }
-    if (id === 'typescript' || id === 'typescriptreact') {
-      include.unshift({
-        match: String.raw`^[ \t]*(?:export +)?(let|var|const) +([\w$]+)\s*(:)\s*([^;=\n]+)$`,
-        captures: {
-          1: { name: 'storage.type.ts' }, 2: { name: 'variable.other.readwrite.ts' },
-          3: { name: 'punctuation.separator.type.annotation.ts' }, 4: { name: 'meta.type.annotation.ts' },
-        },
-      })
+      return javascriptPatterns(id, scopes, key, opener, include)
     }
     if (['java', 'c', 'cpp', 'csharp', 'go', 'kotlin', 'rust', 'swift', 'scala', 'php'].includes(id)) {
       include.unshift({
@@ -224,30 +289,7 @@ function languageRule(generic, [id, words, scopes], whileGuard, key) {
   // A Carve body may hold fences of its own, so it always takes the outer rule's
   // exact-width closer rather than a guard that stops at the first bare fence.
   if (id === 'carve' && !['fenced-code-languages', 'fenced-code-languages-on-a-quote-marker-line'].includes(key)) {
-    // Let the exact-width fence own the closer. A paragraph in the embedded
-    // document must not take a line outside the surrounding definition.
-    include.splice(0, include.length,
-      { begin: String.raw`^[ \t]*(%{3,}).*$`, name: 'comment.block.carve',
-        end: String.raw`^[ \t]*\1(?!%)[ \t]*$|^(?=${BARE_FENCE})` +
-          (key === 'fenced-code-languages-on-a-description-marker-line' ? '|^(?=\\S)' : '') },
-      { begin: String.raw`^[ \t]*(\x60{3,})[^\x60\n]*$`,
-        end: String.raw`^[ \t]*\1(?!\x60)[ \t]*$|^(?=${BARE_FENCE})` +
-          (key === 'fenced-code-languages-on-a-description-marker-line' ? '|^(?=\\S)' : ''),
-        name: 'markup.raw.block.fenced.code.carve' },
-      { include: '#divs' }, { include: '#headings' }, { include: '#tables' }, { include: '#block-quotes' },
-      { match: String.raw`^[ \t]*([-*]) +(\[[ xX\-_>/!?]\] +)?`, name: 'markup.list.unnumbered.carve',
-        captures: { 1: { name: 'keyword.control.list.begin.carve' }, 2: { name: 'keyword.control.task-list.carve' } } },
-      { begin: String.raw`^([ \t]*)(::) +(?=\S)`, end: String.raw`^(?!\1::? )`,
-        beginCaptures: { 2: { name: 'markup.list.definition.term.carve keyword.control.list.begin.carve' } },
-        patterns: [
-          { match: String.raw`^[ \t]*(:) +`, name: 'markup.list.definition.carve',
-            captures: { 1: { name: 'keyword.control.list.begin.carve' } } },
-          { include: '#heading-inline' },
-        ] },
-      { match: String.raw`^[ \t]*((?:[0-9]+|[a-zA-Z]|[ivxlcdm]+|[IVXLCDM]+)[.)]|\.) +`,
-        name: 'markup.list.numbered.carve', captures: { 1: { name: 'keyword.control.list.begin.carve' } } },
-      { match: String.raw`^[ \t]*%%.*$`, name: 'comment.line.percent.carve' },
-      { include: '#heading-inline' })
+    carvePatterns(include, key)
   }
   if (!whileGuard || id === 'carve') {
     // A scope name may carry several scopes, which is how the body keeps the raw
