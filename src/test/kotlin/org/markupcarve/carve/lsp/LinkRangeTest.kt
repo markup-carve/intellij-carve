@@ -9,17 +9,17 @@ class LinkRangeTest {
     private val source = "file:///book/source.crv"
     private val chapter = "file:///book/chapter.crv"
 
-    private data class Use(val prefix: String, val token: String, val key: String, val kind: LinkKind, val to: String?)
+    private data class Use(val prefix: String, val token: String, val suffix: String, val key: String, val kind: LinkKind, val to: String?)
 
     private val cases = listOf(
-        Use("", "</#Section>", "Section", LinkKind.REFERENCE, chapter),
-        Use("</#Section> ", "{{ \$Section }}", "Section", LinkKind.REFERENCE, "file:///book/snippet.crv"),
-        Use(":cite[abc] ", "[abc]", "abc", LinkKind.REFERENCE, source),
-        Use("", "![abc]", "abc", LinkKind.REFERENCE, source),
-        Use("See ", "[abc]:", "abc", LinkKind.REFERENCE, source),
-        Use("", ":cite[a *book*]", "a book", LinkKind.CITATION, chapter),
-        Use("", ":cite[smith--2024]", "smith–2024", LinkKind.CITATION, null),
-        Use("[go](chapter.crv) ", "[go](chapter.crv)", "chapter.crv", LinkKind.LINK, chapter),
+        Use("</#", "Section", ">", "Section", LinkKind.REFERENCE, chapter),
+        Use("</#Section> {{ \$", "Section", " }}", "Section", LinkKind.REFERENCE, "file:///book/snippet.crv"),
+        Use(":cite[abc] [", "abc", "]", "abc", LinkKind.REFERENCE, source),
+        Use("![", "abc", "]", "abc", LinkKind.REFERENCE, source),
+        Use("See [", "abc", "]:", "abc", LinkKind.REFERENCE, source),
+        Use(":cite[", "a *book*", "]", "a book", LinkKind.CITATION, chapter),
+        Use(":cite[", "smith--2024", "]", "smith–2024", LinkKind.CITATION, null),
+        Use("", "[go](chapter.crv)", " [go](chapter.crv)", "chapter.crv", LinkKind.LINK, chapter),
     )
 
     private fun Use.edge(range: String = ""): String {
@@ -39,7 +39,7 @@ class LinkRangeTest {
                 for (column in 0..15) {
                     val before = "previous\n".repeat(line)
                     val prefix = "😀" + " ".repeat(column) + use.prefix
-                    val text = before + prefix + use.token + " again " + use.token + "\n\n[abc]: url"
+                    val text = before + prefix + use.token + use.suffix + "\n\n[abc]: url"
                     val start = """{"line":$line,"character":${prefix.length}}"""
                     val end = """{"line":$line,"character":${prefix.length + use.token.length}}"""
                     for (row in rows(use.edge(""","range":{"start":$start,"end":$end}"""))) {
@@ -54,18 +54,18 @@ class LinkRangeTest {
     @Test
     fun sharedKeyKeepsEachTargetsOccurrenceInTheSameSource() {
         val text = "</#Section> {{ \$Section }}"
-        val heading = cases[0].edge(""","range":{"start":{"line":0,"character":0},"end":{"line":0,"character":11}}""")
-        val snippet = cases[1].edge(""","range":{"start":{"line":0,"character":12},"end":{"line":0,"character":26}}""")
+        val heading = cases[0].edge(""","range":{"start":{"line":0,"character":3},"end":{"line":0,"character":10}}""")
+        val snippet = cases[1].edge(""","range":{"start":{"line":0,"character":16},"end":{"line":0,"character":23}}""")
         val graph = """{"documents":["$source"],"edges":[$heading,$snippet]}"""
         val edges = LinkView.GRAPH.rows(JsonParser.parseString(graph), null).drop(1)
-        assertEquals(listOf(0, text.indexOf("{{")), edges.map { it.source?.offset(text) })
+        assertEquals(listOf(text.indexOf("Section"), text.lastIndexOf("Section")), edges.map { it.source?.offset(text) })
         assertEquals(listOf(chapter, "file:///book/snippet.crv"), edges.map { it.source?.to })
     }
 
     @Test
     fun olderRepliesKeepTheMatcherAndResolvedGraphTargets() {
         for (use in cases) {
-            val text = "Read " + use.prefix + use.token + "\n\n[abc]: url"
+            val text = "Read " + use.prefix + use.token + use.suffix + "\n\n[abc]: url"
             val expected = LinkEdge(source, use.to, use.kind, use.key).offset(text)
             val (backlink, graph) = rows(use.edge())
             assertEquals(expected, backlink.source?.offset(text))
