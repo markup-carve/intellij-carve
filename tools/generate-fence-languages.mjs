@@ -162,6 +162,11 @@ function embeddedPatterns(id, scopes, key) {
       const tokens = { patterns: scopes.map((scope) => ({ include: scope })) }
       include[0] = { match: opener.replaceAll(comment,
         String.raw`${comment}|/(?![*/])(?:\\.|[^/\\\n])++/[dgimsuvy]*`) }
+      // Keep native tokens up to the delimiter without opening a multiline region.
+      include.unshift({
+        match: String.raw`^([^(){}\[\]"'/\x60\n]+?)(?:\(|\{|\[)[ \t]*$`,
+        captures: { 1: tokens },
+      })
       include.unshift({ match: String.raw`^(?!.*//).*?(?:=|=>|(?:[&|?:]|(?<!\+)\+|(?<!-)\-))[ \t]*$` })
       include.unshift({
         match: String.raw`^(?=(?<prefix>[ \t]*(?:export +)?(?:const|let|var)\b[^({\[\n=]+)=[ \t]*[\[{])${opener}`,
@@ -176,7 +181,7 @@ function embeddedPatterns(id, scopes, key) {
         match: String.raw`^([ \t]*(?:if|for|while|switch)\b[^{}]*\))\s*\{[ \t]*$`,
         captures: { 1: tokens },
       }, {
-        begin: String.raw`^((?:${quoted}|[^"'/\x60\n]++)*+)(/\*)(?!.*\*/)`,
+        begin: String.raw`^((?:${quoted}|/(?![*/])|[^"'/\x60\n]++)*+)(/\*)(?!.*\*/)`,
         beginCaptures: { 1: tokens, 2: { name: 'comment.block.js' } }, end: String.raw`\*/|^(?=${BARE_FENCE})`,
         ...(key === 'fenced-code-languages-at-a-body-column' ? {} : {
           while: key === 'fenced-code-languages-at-an-indent'
@@ -190,7 +195,7 @@ function embeddedPatterns(id, scopes, key) {
         match: String.raw`^[ \t]*(?:export +)?(let|var|const) +([\w$]+)\s*(:)\s*([^;=\n]+)$`,
         captures: {
           1: { name: 'storage.type.ts' }, 2: { name: 'variable.other.readwrite.ts' },
-          3: { name: 'keyword.operator.type.annotation.ts' }, 4: { name: 'meta.type.annotation.ts' },
+          3: { name: 'punctuation.separator.type.annotation.ts' }, 4: { name: 'meta.type.annotation.ts' },
         },
       })
     }
@@ -226,7 +231,7 @@ function languageRule(generic, [id, words, scopes], whileGuard, key) {
         end: String.raw`^[ \t]*\1(?!%)[ \t]*$|^(?=${BARE_FENCE})` +
           (key === 'fenced-code-languages-on-a-description-marker-line' ? '|^(?=\\S)' : '') },
       { begin: String.raw`^[ \t]*(\x60{3,})[^\x60\n]*$`,
-        end: String.raw`^(?=${BARE_FENCE})` +
+        end: String.raw`^[ \t]*\1(?!\x60)[ \t]*$|^(?=${BARE_FENCE})` +
           (key === 'fenced-code-languages-on-a-description-marker-line' ? '|^(?=\\S)' : ''),
         name: 'markup.raw.block.fenced.code.carve' },
       { include: '#divs' }, { include: '#headings' }, { include: '#tables' }, { include: '#block-quotes' },
@@ -374,6 +379,12 @@ function splice(text, entries) {
 
 // Each complete tab stop may be spelled with spaces or a tab independently
 // on each line. Only the residual spaces must be captured literally.
+// Leading tabs reach the next stop. The marker itself uses spaces.
+function markerWidth(width) {
+  const stop = String.raw`(?: {0,3}\t|[^\t\n]{4})`
+  return String.raw`^(?=${stop}{${Math.floor(width / 4)}}[^\t\n]{${width % 4}}:: )`
+}
+
 function termColumns(text, grammar) {
   const [wrapper, plain, bullet] = grammar.repository.lists.patterns
   const markers = grammar.repository.lists.patterns.find((rule) => rule.beginCaptures?.[8] && !rule.while)
@@ -398,7 +409,7 @@ function termColumns(text, grammar) {
           ...rule, begin: rule.begin.replace('([ \\t]+)', '(' + indent + ')'),
           end: rule.end.replace('\\1', indent), while: rule.while.replace('\\1', indent),
         } : rule),
-        begin: markers.begin.replace('^', `^(?=[^\\t\\n]{${depth}}:: )`),
+        begin: markers.begin.replace('^', markerWidth(depth)),
         beginCaptures: markers.beginCaptures,
         end: plain.end.replace('\\1', indent), while: plain.while.replace('\\1', indent),
       })
