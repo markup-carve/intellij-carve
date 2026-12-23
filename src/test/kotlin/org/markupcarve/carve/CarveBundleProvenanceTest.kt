@@ -152,7 +152,7 @@ class CarveBundleProvenanceTest {
     }
 
     @Test
-    fun theBundledServerIsThePinnedNpmVersion() {
+    fun theBundledServerIsThePinnedVersion() {
         val pin = sourceFile("tools/lsp-bundle/package.json").readText()
         val lock = sourceFile("tools/lsp-bundle/package-lock.json").readText()
         val header = headerOf(resource("lsp/server.js"))
@@ -160,27 +160,31 @@ class CarveBundleProvenanceTest {
             .find(pin)?.groupValues?.get(1) ?: throw AssertionError("Missing carve-lsp pin")
         val carveVersion = Regex(""""@markup-carve/carve"\s*:\s*"([^"]+)"""")
             .find(pin)?.groupValues?.get(1) ?: throw AssertionError("Missing carve-js override")
-        // On the 0.2 line both are pinned to an unreleased commit (github:owner/repo#<sha>);
-        // the header must then carry exactly those commits.
+        // Each is pinned to an npm release or to an unreleased commit (github:owner/repo#<sha>).
         val commitPin = Regex("^github:markup-carve/[\\w-]+#([0-9a-f]{40})$")
+        val release = Regex("\\d+\\.\\d+\\.\\d+")
         val lspCommit = commitPin.find(lspVersion)?.groupValues?.get(1)
-        val carveCommit = commitPin.find(carveVersion)?.groupValues?.get(1)
-        if (lspCommit != null || carveCommit != null) {
-            assertTrue("carve-lsp pin must be a commit: $lspVersion", lspCommit != null)
-            assertTrue("carve-js override must be a commit: $carveVersion", carveCommit != null)
+        if (lspCommit != null) {
             assertEquals(lspCommit, capture(header, Regex("Bundled from markup-carve/carve-lsp commit (\\S+)")))
-            assertEquals("commit $carveCommit", capture(header, Regex("carve-js dependency (.+)"))?.trim())
             assertTrue("the lockfile must resolve carve-lsp at $lspCommit", lock.contains("carve-lsp.git#$lspCommit"))
-            return
+        } else {
+            assertTrue("carve-lsp pin must be exact", release.matches(lspVersion))
+            assertEquals("v$lspVersion", capture(header, Regex("carve-lsp release (.+)"))?.trim())
+            assertEquals(lspVersion, locked(lock, "carve-lsp"))
         }
-        assertTrue("carve-lsp pin must be exact", Regex("\\d+\\.\\d+\\.\\d+").matches(lspVersion))
-        assertTrue("carve-js override must be exact", Regex("\\d+\\.\\d+\\.\\d+").matches(carveVersion))
-        assertEquals("v$lspVersion", capture(header, Regex("carve-lsp release (.+)"))?.trim())
-        assertEquals(carveVersion, capture(header, Regex("carve-js release (.+)"))?.trim())
-        val locked = Regex(""""node_modules/@markup-carve/carve-lsp"\s*:\s*\{[^}]*"version"\s*:\s*"([^"]+)"""", RegexOption.DOT_MATCHES_ALL)
-            .find(lock)?.groupValues?.get(1)
-        assertEquals(lspVersion, locked)
+        val carveCommit = commitPin.find(carveVersion)?.groupValues?.get(1)
+        if (carveCommit != null) {
+            assertEquals("commit $carveCommit", capture(header, Regex("carve-js dependency (.+)"))?.trim())
+        } else {
+            assertTrue("carve-js override must be exact", release.matches(carveVersion))
+            assertEquals(carveVersion, capture(header, Regex("carve-js release (.+)"))?.trim())
+            assertEquals(carveVersion, locked(lock, "carve"))
+        }
     }
+
+    private fun locked(lock: String, name: String): String? =
+        Regex(""""node_modules/@markup-carve/$name"\s*:\s*\{[^}]*?"version"\s*:\s*"([^"]+)"""", RegexOption.DOT_MATCHES_ALL)
+            .find(lock)?.groupValues?.get(1)
 
     /** The leading comment block, which is all the provenance ever occupies. */
     private fun headerOf(file: File): List<String> =
