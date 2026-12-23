@@ -364,34 +364,25 @@ object CarveConverter {
               return covers(node.children || [], start, end);
             });
           }
+          var NO_URLS = ["link", "image", "code", "code_block", "raw_block", "raw_inline", "math"];
           function utf8(text) { return unescape(encodeURIComponent(text)); }
-          /** The bare URLs in a text node, as [from, to] pairs in its source. */
-          function urls(node, raw) {
-            var spans = [], at = 0, match, pattern = /mailto:\S*/gi;
-            if (utf8(node.value) !== raw) {
-              // An escape shifts the offsets, so every character up to the next blank counts.
-              pattern = /(?:https?:\/\/|mailto:)\S*/gi;
-            } else {
-              var parent = { type: "paragraph", children: [{ type: "text", value: node.value }] };
-              carve.decorateLinks({ type: "document", children: [parent] }).children[0].children.forEach(function (part) {
-                var length = utf8(part.type === "link" ? part.children[0].value : part.value).length;
-                if (part.type === "link") spans.push([at, at + length]);
-                at += length;
-              });
+          /**
+           * Whether the range takes in only part of a bare URL. The links from decorateLinks have no position, so this
+           * repeats its rules (tools/carve-bundle-entry.js) on the source.
+           */
+          function cutsUrl(node, bytes, start, end) {
+            if (NO_URLS.indexOf(node.type) >= 0) return false;
+            if (node.type !== "text" || !node.pos) {
+              return (node.children || []).some(function (child) { return cutsUrl(child, bytes, start, end); });
             }
-            while ((match = pattern.exec(raw))) spans.push([match.index, match.index + match[0].length]);
-            return spans;
-          }
-          function cutsUrl(document, source, start, end) {
-            var bytes = utf8(source);
-            return find(document, function (node) {
-              if (node.type !== "text" || !node.pos) return false;
-              var offset = node.pos.startOffset;
-              return urls(node, bytes.slice(offset, node.pos.endOffset)).some(function (span) {
-                var from = offset + span[0], to = offset + span[1];
-                return from < end && to > start && (from < start || to > end);
-              });
-            });
+            var raw = decodeURIComponent(escape(bytes.slice(node.pos.startOffset, node.pos.endOffset)));
+            var pattern = /(?:https?:\/\/|mailto:)[^\s<>]+/g, match;
+            while ((match = pattern.exec(raw))) {
+              var from = node.pos.startOffset + utf8(raw.slice(0, match.index)).length;
+              var to = from + utf8(match[0].replace(/[.,;:!?'")\]]+$/, "")).length;
+              if (from < end && to > start && (from < start || to > end)) return true;
+            }
+            return false;
           }
           return {
             onlyChanges: onlyChanges,
@@ -399,7 +390,7 @@ object CarveConverter {
               var document = carve.parse(source);
               return find(document, function (node) {
                 return INLINE_PARENTS.indexOf(node.type) >= 0 && holds(node, start, end) && covers(node.children || [], start, end);
-              }) && !cutsUrl(document, source, start, end);
+              }) && !cutsUrl(document, utf8(source), start, end);
             },
             isCode: function (source, start, end) {
               return find(carve.parse(source), function (node) {

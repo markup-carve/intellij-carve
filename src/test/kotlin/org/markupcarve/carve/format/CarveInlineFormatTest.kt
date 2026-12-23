@@ -88,6 +88,7 @@ class CarveInlineFormatTest {
         val items = "- use ` in docs\n- two\n- three\n- "
         assertEquals("$items`five` `six`", toggle("$items«five» `six`", InlineStyle.CODE))
         unchanged("see «https://example.com»/path", InlineStyle.CODE)
+        check("[https://example.com/«path»](old)", InlineStyle.CODE, "[https://example.com/`path`](old)")
         check("«{^abc^}»", InlineStyle.CODE, "`{^abc^}`")
         check("ü é «word» ö", InlineStyle.CODE, "ü é `word` ö")
     }
@@ -201,6 +202,9 @@ class CarveInlineFormatTest {
         assertEquals(null, link("https://example.com «https://example.com»/path"))
         assertEquals(null, link("«https://example.com»/a\\_b"))
         assertEquals(null, link("«mailto:foo@ex»ample.com"))
+        assertEquals(null, link("\\* «https://example.com/你»/path"))
+        assertEquals("[](mailto:user@example.com)", link("see «mailto:user@example.com»."))
+        assertEquals("[](https://example.com)", link("see \\* «https://example.com»."))
         assertEquals("[](https://example.com)", link("{\$v}: «https://example.com»"))
         assertEquals("[](https://example.com)", link("/«https://example.com»/"))
         assertEquals("[](https://example.com)", link("| «https://example.com» | b |"))
