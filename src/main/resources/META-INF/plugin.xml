@@ -111,6 +111,9 @@
                 scheme="Islands Dark"
                 file="colorSchemes/CarveHighlightDarcula.xml"/>
 
+        <lang.floatingToolbar language="Carve" actionGroup="Carve.Format.Toolbar"/>
+        <actionPromoter implementation="org.markupcarve.carve.format.CarveFormatPromoter"/>
+
         <defaultLiveTemplates file="/liveTemplates/Carve.xml"/>
 
         <projectConfigurable
@@ -131,6 +134,63 @@
     -->
 
     <actions>
+        <group id="Carve.Format" text="Format Carve Text" popup="true">
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+            <action id="Carve.Format.Bold"
+                    class="org.markupcarve.carve.format.ToggleBoldAction"
+                    text="Bold"
+                    description="Toggle bold on the selection or the word at the caret"
+                    icon="/icons/format/bold.svg">
+                <keyboard-shortcut keymap="$default" first-keystroke="ctrl B"/>
+                <keyboard-shortcut keymap="Mac OS X" first-keystroke="meta B" replace-all="true"/>
+                <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta B" replace-all="true"/>
+            </action>
+            <action id="Carve.Format.Italic"
+                    class="org.markupcarve.carve.format.ToggleItalicAction"
+                    text="Italic"
+                    description="Toggle italic on the selection or the word at the caret"
+                    icon="/icons/format/italic.svg">
+                <keyboard-shortcut keymap="$default" first-keystroke="ctrl I"/>
+                <keyboard-shortcut keymap="Mac OS X" first-keystroke="meta I" replace-all="true"/>
+                <keyboard-shortcut keymap="Mac OS X 10.5+" first-keystroke="meta I" replace-all="true"/>
+            </action>
+            <action id="Carve.Format.Underline"
+                    class="org.markupcarve.carve.format.ToggleUnderlineAction"
+                    text="Underline"
+                    description="Toggle underline on the selection or the word at the caret"
+                    icon="/icons/format/underline.svg"/>
+            <action id="Carve.Format.Strike"
+                    class="org.markupcarve.carve.format.ToggleStrikeAction"
+                    text="Strikethrough"
+                    description="Toggle strikethrough on the selection or the word at the caret"
+                    icon="/icons/format/strike.svg"/>
+            <action id="Carve.Format.Highlight"
+                    class="org.markupcarve.carve.format.ToggleHighlightAction"
+                    text="Highlight"
+                    description="Toggle highlight on the selection or the word at the caret"
+                    icon="/icons/format/highlight.svg"/>
+            <action id="Carve.Format.Code"
+                    class="org.markupcarve.carve.format.ToggleCodeAction"
+                    text="Inline Code"
+                    description="Toggle inline code on the selection or the word at the caret"
+                    icon="/icons/format/code.svg"/>
+            <action id="Carve.Format.Link"
+                    class="org.markupcarve.carve.format.InsertLinkAction"
+                    text="Link"
+                    description="Turn the selection into a link"
+                    icon="/icons/format/link.svg"/>
+        </group>
+
+        <group id="Carve.Format.Toolbar" searchable="false">
+            <reference ref="Carve.Format.Bold"/>
+            <reference ref="Carve.Format.Italic"/>
+            <reference ref="Carve.Format.Underline"/>
+            <reference ref="Carve.Format.Strike"/>
+            <reference ref="Carve.Format.Highlight"/>
+            <reference ref="Carve.Format.Code"/>
+            <reference ref="Carve.Format.Link"/>
+        </group>
+
         <action id="Carve.Preview"
                 class="org.markupcarve.carve.actions.TogglePreviewAction"
                 text="Toggle Carve Preview"

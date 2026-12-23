@@ -40,6 +40,7 @@ WebStorm, PyCharm, GoLand, RubyMine, Rider, and the rest of the family).
 - **Export to HTML** and **Export to Markdown**
 - **Import Markdown or HTML as Carve** - converts a `.md` or `.html` file to a `.crv` beside it
 - **Export Bundle** - the document plus every file it includes, as a folder beside it
+- **Formatting toolbar and shortcuts** - bold, italic, underline, strikethrough, highlight, inline code and links for the selected text
 - **Live templates** for Carve's visual mnemonics (type `c` + `Tab`)
 - **Comment and bracket support** - Comment with Line Comment toggles `%% `, Comment with Block Comment wraps the selection in `{%` and `%}`, and `()`, `[]` and `{}` are matched and closed as you type
 - **File type** recognition for `.crv`
@@ -119,6 +120,31 @@ asks before overwriting it. The action is only shown for `.md`, `.markdown`,
 When LSP4IJ is installed, the plugin tells the language server to hide its own
 *Export as Markdown/HTML* source actions (`exportActions: false`), so export is
 not offered twice next to the plugin's export actions.
+
+## Formatting Text
+
+Select text to get a floating toolbar with **Bold**, **Italic**, **Underline**,
+**Strikethrough**, **Highlight**, **Inline Code** and **Link**. The same actions are under
+**Format Carve Text** in the editor's context menu, where they also work on the word at the caret.
+
+| Action | Shortcut | Writes |
+|--------|----------|--------|
+| Bold | `Ctrl+B` (`⌘B`) | `*text*` |
+| Italic | `Ctrl+I` (`⌘I`) | `/text/` |
+| Underline | | `{_text_}` |
+| Strikethrough | | `{~text~}` |
+| Highlight | | `{=text=}` |
+| Inline Code | | `` `text` `` |
+| Link | | `[text]()`, or `[](url)` when a URL is selected |
+
+Running a style on text that already has it removes it. Inside a word, or when the text contains
+the marker itself, bold and italic use the braced form (`un{*believ*}able`), because the short form
+would stay plain text there. A selection over several lines is formatted line by line, and list,
+quote and heading markers are left out.
+
+The two shortcuts apply only while text is selected in a `.crv` file. Without a selection, `Ctrl+B`
+is still **Go to Declaration**. Assign keys to the other actions under **Settings → Keymap → Carve**.
+To hide the toolbar, use the menu at its right end.
 
 ## Live Templates
 

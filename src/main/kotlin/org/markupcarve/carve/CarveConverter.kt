@@ -5,7 +5,9 @@ import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.project.Project
 import org.graalvm.polyglot.Context
 import org.graalvm.polyglot.Engine
+import org.graalvm.polyglot.PolyglotException
 import org.graalvm.polyglot.Source
+import org.markupcarve.carve.format.FormatCheck
 import org.markupcarve.carve.includes.CarveIncludeExpansion
 import org.markupcarve.carve.settings.CarveRenderer
 import org.markupcarve.carve.settings.CarveSettings
@@ -37,6 +39,7 @@ object CarveConverter {
     private val flattenSource by lazy { Source.newBuilder("js", CarveIncludeExpansion.FLATTEN_JS, "carve-flatten.js").build() }
     private val htmlRenderSource by lazy { Source.newBuilder("js", RENDER_HTML_JS, "carve-render.js").build() }
     private val markdownRenderSource by lazy { Source.newBuilder("js", RENDER_MARKDOWN_JS, "carve-render.js").build() }
+    private val formatCheckSource by lazy { Source.newBuilder("js", FORMAT_CHECK_JS, "carve-format-check.js").build() }
     private val importOptionsSource by lazy {
         Source.newBuilder("js", "(function (from) { return { from: from }; })", "carve-import-options.js").build()
     }
@@ -196,6 +199,38 @@ object CarveConverter {
         }
     }
 
+    /** Runs [body] with a check backed by one engine context. Fails when the engine does. */
+    fun <T> withFormatCheck(body: (FormatCheck) -> T): Result<T> = try {
+        val runtime = runtime
+        val bundleSource = checkNotNull(runtime.bundleSource) { "Bundled carve.iife.js is missing from the plugin." }
+        newContext(runtime).use { context ->
+            context.eval(bundleSource)
+            val functions = context.eval(formatCheckSource)
+            fun ask(name: String, vararg arguments: Any) = functions.getMember(name).execute(*arguments).asBoolean()
+            Result.success(
+                body(object : FormatCheck {
+                    override fun onlyChanges(before: String, after: String, node: String) =
+                        ask("onlyChanges", before, after, node)
+
+                    override fun isInline(source: String, start: Int, end: Int) =
+                        ask("isInline", source, utf8(source, start), utf8(source, end))
+
+                    override fun isCode(source: String, start: Int, end: Int) =
+                        ask("isCode", source, utf8(source, start), utf8(source, end))
+                }),
+            )
+        }
+    } catch (e: PolyglotException) {
+        LOG.warn("Carve format check failed", e)
+        Result.failure(e)
+    } catch (e: IllegalStateException) {
+        LOG.warn("Carve format check failed", e)
+        Result.failure(e)
+    }
+
+    /** The engine counts positions in UTF-8 bytes. */
+    private fun utf8(source: String, index: Int): Int = source.substring(0, index).toByteArray().size
+
     private fun renderWithJs(
         carve: String,
         renderSource: Source,
@@ -265,6 +300,108 @@ object CarveConverter {
             rawHtml: allowRawHtml !== false
           };
         })
+    """.trimIndent()
+
+    /** The destination a link trial uses, so that the links already in the document still count. */
+    const val NEW_LINK = "carve-format-link"
+
+    /** The [FormatCheck] functions. `onlyChanges` ignores positions. */
+    private val FORMAT_CHECK_JS = """
+        (function () {
+          function onlyChanges(before, after, type) {
+            function tree(source) { return carve.decorateLinks(carve.parse(source)); }
+            function read(tree, unwrap) {
+              var links = 0, nested = false;
+              function items(list) {
+                var out = [];
+                function push(item) {
+                  var last = out[out.length - 1];
+                  if (item && last && item.type === "text" && last.type === "text") last.value += item.value;
+                  else out.push(item);
+                }
+                list.forEach(function (item) {
+                  var match = item && item.type === type && (type !== "link" || item.href === "$NEW_LINK");
+                  if (!unwrap || !match) return push(plain(item));
+                  if (type === "link" && links++) nested = true;
+                  items(item.children || [{ type: "text", value: item.value }]).forEach(push);
+                  if (type === "link") links--;
+                });
+                return out;
+              }
+              function plain(value) {
+                if (Array.isArray(value)) return items(value);
+                if (!value || typeof value !== "object") return value;
+                var copy = {}, link = value.type === "link";
+                if (link && links++) nested = true;
+                Object.keys(value).sort().forEach(function (key) {
+                  if (key !== "pos" && key !== "srcByteLength") copy[key] = plain(value[key]);
+                });
+                if (link) links--;
+                return copy;
+              }
+              var text = JSON.stringify(plain(tree));
+              return nested ? null : text;
+            }
+            before = tree(before);
+            after = tree(after);
+            var content = read(after, true);
+            return content !== null && content === read(before, true) && read(after, false) !== read(before, false);
+          }
+
+          var PLAIN = ["text", "non_breaking_space", "soft_break", "hard_break", "smart_punctuation"];
+          var INLINE_PARENTS = ["paragraph", "heading", "cell_paragraph", "definition_term", "line", "caption", "snippet_definition", "citation_definition", "leaf_extension"];
+          function holds(node, start, end) { return node.pos && node.pos.startOffset <= start && node.pos.endOffset >= end; }
+          function find(node, test) {
+            return test(node) || (node.children || []).some(function (child) { return find(child, test); });
+          }
+          /** Whether the range covers whole nodes of one inline run, or parts of its plain text. */
+          function covers(list, start, end) {
+            if (!list.length || !list.every(function (node) { return node.pos; })) return false;
+            if (list[0].pos.startOffset > start || list[list.length - 1].pos.endOffset < end) return false;
+            return list.every(function (node) {
+              var from = node.pos.startOffset, to = node.pos.endOffset;
+              if (PLAIN.indexOf(node.type) >= 0 || to <= start || from >= end || (from >= start && to <= end)) return true;
+              return covers(node.children || [], start, end);
+            });
+          }
+          var NO_URLS = ["link", "image", "code", "code_block", "raw_block", "raw_inline", "math"];
+          function utf8(text) { return unescape(encodeURIComponent(text)); }
+          /**
+           * Whether the range takes in only part of a bare URL. The links from decorateLinks have no position, so this
+           * repeats its rules (tools/carve-bundle-entry.js) on the source.
+           */
+          function cutsUrl(node, bytes, start, end) {
+            if (NO_URLS.indexOf(node.type) >= 0) return false;
+            if (node.type !== "text" || !node.pos) {
+              return (node.children || []).some(function (child) { return cutsUrl(child, bytes, start, end); });
+            }
+            var raw = decodeURIComponent(escape(bytes.slice(node.pos.startOffset, node.pos.endOffset)));
+            var pattern = /(?:https?:\/\/|[Mm][Aa][Ii][Ll][Tt][Oo]:)[^\s<>]+/g, match, at = 0, to = node.pos.startOffset;
+            while ((match = pattern.exec(raw))) {
+              var url = match[0].replace(/[.,;:!?'")\]]+$/, "");
+              if (!/^(?:https?:\/\/|mailto:)./i.test(url)) continue;
+              var from = to + utf8(raw.slice(at, match.index)).length;
+              at = match.index + url.length;
+              to = from + utf8(url).length;
+              if (from < end && to > start && (from < start || to > end)) return true;
+            }
+            return false;
+          }
+          return {
+            onlyChanges: onlyChanges,
+            isInline: function (source, start, end) {
+              var document = carve.parse(source);
+              return find(document, function (node) {
+                return INLINE_PARENTS.indexOf(node.type) >= 0 && holds(node, start, end) && covers(node.children || [], start, end);
+              }) && !cutsUrl(document, utf8(source), start, end);
+            },
+            isCode: function (source, start, end) {
+              return find(carve.parse(source), function (node) {
+                return node.type === "code" && node.pos.startOffset === start && node.pos.endOffset === end;
+              });
+            }
+          };
+        })()
     """.trimIndent()
 
     private fun errorHtml(title: String, message: String): String {
