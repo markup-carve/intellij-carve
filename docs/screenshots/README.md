@@ -13,6 +13,8 @@ when uploading them under **Media** on the JetBrains Marketplace listing:
 | `export.png` | Export documents to HTML or PDF. |
 | `includes.png` | Preview and package documents with includes. |
 | `import.png` | Convert Markdown and HTML into Carve. |
+| `formatting-toolbar.png` | Format selected text from a floating toolbar. |
+| `document-graph.png` | See how your documents link to each other. |
 
 ## Capture them again
 
@@ -29,6 +31,8 @@ completion shots. Open `trip.crv` and restore the original text after each shot.
 | `export.png` | Right-click in the editor, right of the text, and keep **Export to HTML** and **Export to PDF** visible together. |
 | `includes.png` | In split view, keep the include directive and the rendered “Walking route” list visible. Open the editor menu to show **Export Bundle (Document and Its Includes)**. |
 | `import.png` | In the Project view, right-click `packing.md` and highlight **Import as Carve**. |
+| `formatting-toolbar.png` | Open `checklist.crv` and drag over “shorebirds”. Move the pointer away from the text so that hover help does not cover the toolbar. |
+| `document-graph.png` | Right-click in `checklist.crv` and choose **Show Document Graph**. Needs LSP4IJ and Node.js 20+. |
 
 Use real IDE captures. Check that the menus leave the relevant text visible
 and crop out local paths and unrelated projects.
@@ -46,7 +50,7 @@ After saving, check the public fields and image URLs with:
 
 ```sh
 curl -fsSL https://plugins.jetbrains.com/api/plugins/32204 |
-  jq '{docUrl, bugtrackerUrl, tags: [.tags[].name], screenshots: [.screens[].url]}'
+  jq '{docUrl: .urls.docUrl, bugtrackerUrl: .urls.bugtrackerUrl, tags: [.tags[].name], screenshots: [.screens[].url]}'
 ```
 
 Check the published listing for the image order and captions.
