@@ -349,7 +349,7 @@ object CarveConverter {
           }
 
           var PLAIN = ["text", "non_breaking_space", "soft_break", "hard_break", "smart_punctuation"];
-          var INLINE = ["text", "strong", "emphasis", "underline", "strike", "highlight", "code", "link", "image"].concat(PLAIN);
+          var INLINE_PARENTS = ["paragraph", "heading", "cell_paragraph", "definition_term", "line", "caption"];
           function holds(node, start, end) { return node.pos && node.pos.startOffset <= start && node.pos.endOffset >= end; }
           function find(node, test) {
             return test(node) || (node.children || []).some(function (child) { return find(child, test); });
@@ -364,14 +364,25 @@ object CarveConverter {
               return covers(node.children || [], start, end);
             });
           }
+          /** Whether the range takes in only part of a bare URL. The engine gives those links no position. */
+          function cutsUrl(document, source, start, end) {
+            var bytes = unescape(encodeURIComponent(source)), next = 0;
+            return find(carve.decorateLinks(document), function (node) {
+              if (node.type !== "link" || node.pos || !node.children || !node.children[0]) return false;
+              var url = unescape(encodeURIComponent(node.children[0].value || ""));
+              var from = bytes.indexOf(url, next), to = from + url.length;
+              if (!url || from < 0) return false;
+              next = to;
+              return from < end && to > start && (from < start || to > end);
+            });
+          }
           return {
             onlyChanges: onlyChanges,
             isInline: function (source, start, end) {
-              return find(carve.parse(source), function (node) {
-                var list = node.children || [];
-                return INLINE.indexOf(node.type) < 0 && holds(node, start, end) &&
-                  list.some(function (child) { return INLINE.indexOf(child.type) >= 0; }) && covers(list, start, end);
-              });
+              var document = carve.parse(source);
+              return find(document, function (node) {
+                return INLINE_PARENTS.indexOf(node.type) >= 0 && holds(node, start, end) && covers(node.children || [], start, end);
+              }) && !cutsUrl(document, source, start, end);
             },
             isCode: function (source, start, end) {
               return find(carve.parse(source), function (node) {

@@ -20,7 +20,7 @@ interface FormatCheck {
     /** Whether the sources differ, and only in which content [node] nodes wrap. */
     fun onlyChanges(before: String, after: String, node: String): Boolean
 
-    /** Whether the range is inline content that cuts through no markup. */
+    /** Whether the range is inline content that cuts through no markup and no bare URL. */
     fun isInline(source: String, start: Int, end: Int): Boolean
 
     /** Whether the range is exactly one code span. */
@@ -74,7 +74,6 @@ class CarveInlineFormat(private val check: FormatCheck) {
         val targets = targets(text, listOf(range))
         val candidates = targets.singleOrNull()?.map { target ->
             val label = target.substring(text)
-            if (URL.matches(label) && !wholeUrl(text, target)) return null
             val url = URL.matches(label) && balanced(label)
             Candidate(
                 listOf(Edit(target.startOffset, target.length, if (url) "[]($label)" else "[$label]()")),
@@ -98,13 +97,6 @@ class CarveInlineFormat(private val check: FormatCheck) {
         if (range == null) return true
         val block = block(text, range.startOffset, range.endOffset)
         return question(block.substring(text), range.startOffset - block.startOffset, range.endOffset - block.startOffset)
-    }
-
-    /** Whether [range] is all of the URL it starts in. */
-    private fun wholeUrl(text: String, range: TextRange): Boolean {
-        var end = range.endOffset
-        while (end < text.length && !text[end].isWhitespace() && text[end] !in "<>") end++
-        return text.substring(range.endOffset, end).all { it in ").,;:!?\"'*_}]" }
     }
 
     private fun balanced(url: String): Boolean {
