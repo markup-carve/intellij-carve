@@ -15,9 +15,16 @@ enum class InlineStyle(val marker: String, val bare: Boolean, val node: String) 
     CODE("`", true, "code"),
 }
 
-/** Whether two sources differ, and only in which content the engine's [node] type wraps. */
-fun interface FormatCheck {
+/** What the engine's parser says about a source. */
+interface FormatCheck {
+    /** Whether the sources differ, and only in which content [node] nodes wrap. */
     fun onlyChanges(before: String, after: String, node: String): Boolean
+
+    /** Whether the range is inline content that cuts through no markup. */
+    fun isInline(source: String, start: Int, end: Int): Boolean
+
+    /** Whether the range is exactly one code span. */
+    fun isCode(source: String, start: Int, end: Int): Boolean
 }
 
 /**
@@ -32,13 +39,15 @@ class CarveInlineFormat(private val check: FormatCheck) {
     /**
      * @param content a range the trial replaces with a word, because it is empty or the edit makes it literal
      * @param tried the edits as the trial makes them
-     * @param inline a range that must hold inline content, checked with its own text because [content] hides it
+     * @param inline a range that must be inline content, asked separately because [content] hides it
+     * @param code a range that must be one code span, for the same reason
      */
     private class Candidate(
         val edits: List<Edit>,
         val content: TextRange? = null,
         val tried: List<Edit> = edits,
         val inline: TextRange? = null,
+        val code: TextRange? = null,
     )
 
     /** Edits in document order; empty when the style cannot apply to any range. An empty range means a caret. */
@@ -65,6 +74,7 @@ class CarveInlineFormat(private val check: FormatCheck) {
         val targets = targets(text, listOf(range))
         val candidates = targets.singleOrNull()?.map { target ->
             val label = target.substring(text)
+            if (URL.matches(label) && !wholeUrl(text, target)) return null
             val url = URL.matches(label) && balanced(label)
             Candidate(
                 listOf(Edit(target.startOffset, target.length, if (url) "[]($label)" else "[$label]()")),
@@ -81,15 +91,21 @@ class CarveInlineFormat(private val check: FormatCheck) {
 
     private fun choose(text: String, candidates: List<Candidate>, node: String): Candidate? = candidates.firstOrNull {
         ProgressManager.checkCanceled()
-        val probe = it.inline?.let { range ->
-            Candidate(listOf(Edit(range.startOffset, 0, "{="), Edit(range.endOffset, 0, "=}")))
-        }
-        (probe == null || passes(masked(text, it.inline), probe, InlineStyle.HIGHLIGHT.node)) && passes(text, it, node)
+        ask(text, it.inline, check::isInline) && ask(text, it.code, check::isCode) && passes(text, it, node)
     }
 
-    /** Hides characters in [range] that are fine in code or a URL but would disturb the probe's own braces. */
-    private fun masked(text: String, range: TextRange): String =
-        text.replaceRange(range.startOffset, range.endOffset, range.substring(text).replace(PROBE_SYNTAX, "x"))
+    private fun ask(text: String, range: TextRange?, question: (String, Int, Int) -> Boolean): Boolean {
+        if (range == null) return true
+        val block = block(text, range.startOffset, range.endOffset)
+        return question(block.substring(text), range.startOffset - block.startOffset, range.endOffset - block.startOffset)
+    }
+
+    /** Whether [range] is all of the URL it starts in. */
+    private fun wholeUrl(text: String, range: TextRange): Boolean {
+        var end = range.endOffset
+        while (end < text.length && !text[end].isWhitespace() && text[end] !in "<>") end++
+        return text.substring(range.endOffset, end).all { it in ").,;:!?\"'*_}]" }
+    }
 
     private fun balanced(url: String): Boolean {
         var depth = 0
@@ -119,29 +135,33 @@ class CarveInlineFormat(private val check: FormatCheck) {
         return result.append(text, from, block.endOffset).toString()
     }
 
+    private var verbatim = emptyList<IntRange>()
+
+    private fun isVerbatim(offset: Int) = verbatim.any { offset in it }
+
     /** Lines of the paragraph that a trial sees on each side; fewer when many lines each need trials. */
     private var context = CONTEXT_LINES
 
-    /** The paragraph around the edit, cut to [context] lines on each side so a long one stays cheap to parse. */
+    /** The paragraph around the edit, cut to [context] lines on each side and at code blocks. */
     private fun block(text: String, start: Int, end: Int): TextRange {
         var from = text.lastIndexOf('\n', start - 1) + 1
         repeat(context) {
             if (from == 0) return@repeat
             val previous = text.lastIndexOf('\n', from - 2) + 1
-            if (text.substring(previous, from).isNotBlank()) from = previous else return@repeat
+            if (text.substring(previous, from).isNotBlank() && !isVerbatim(previous)) from = previous else return@repeat
         }
         var to = text.indexOf('\n', end).let { if (it < 0) text.length else it }
         repeat(context) {
             if (to == text.length) return@repeat
             val next = text.indexOf('\n', to + 1).let { if (it < 0) text.length else it }
-            if (text.substring(to, next).isNotBlank()) to = next else return@repeat
+            if (text.substring(to, next).isNotBlank() && !isVerbatim(to + 1)) to = next else return@repeat
         }
         return TextRange(from, to)
     }
 
     /** One group per line of a selection: the trimmed text, then the text without its block markers. */
     private fun targets(text: String, ranges: List<TextRange>): List<List<TextRange>> {
-        val verbatim = CarveMarkerScanner.verbatimRanges(text)
+        verbatim = CarveMarkerScanner.verbatimRanges(text)
         return ranges.flatMap { if (it.isEmpty) listOf(listOf(word(text, it.startOffset))) else lines(text, it) }
             .filter { group ->
                 val start = group.first().startOffset
@@ -232,6 +252,7 @@ class CarveInlineFormat(private val check: FormatCheck) {
                 edits,
                 TextRange(outer.startOffset + marker, outer.endOffset - marker),
                 listOf(Edit(outer.startOffset, marker, ""), Edit(outer.endOffset - marker, marker, "")),
+                code = outer,
             )
         }
     }
@@ -253,7 +274,6 @@ class CarveInlineFormat(private val check: FormatCheck) {
     private companion object {
         const val CONTEXT_LINES = 120
         const val MIN_CONTEXT_LINES = 3
-        val PROBE_SYNTAX = Regex("""[{}\\`]""")
         val BACKTICKS = Regex("`+")
         val URL = Regex("""(?:https?://|mailto:)[^\s<>]+""")
         val BLOCK_PREFIX = Regex(

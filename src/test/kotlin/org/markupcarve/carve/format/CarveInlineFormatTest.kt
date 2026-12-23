@@ -83,6 +83,18 @@ class CarveInlineFormatTest {
     }
 
     @Test
+    fun codeNeverPairsWithMarkupOutsideTheSelection() {
+        unchanged("a «some {*bold» here*}", InlineStyle.CODE)
+        val items = "- use ` in docs\n- two\n- three\n- "
+        assertEquals("$items`five` `six`", toggle("$items«five» `six`", InlineStyle.CODE))
+        check("ü é «word» ö", InlineStyle.CODE, "ü é `word` ö")
+    }
+
+    @Test
+    fun proseRightAfterACodeBlockIsStillProse() =
+        check("```\na\n\nb\n```\n1\n2\n3\n4\n«five»", InlineStyle.BOLD, "```\na\n\nb\n```\n1\n2\n3\n4\n*five*")
+
+    @Test
     fun seesSpansThatStartManyLinesAbove() {
         unchanged("`a\nb\nc\nd\ne\n«fifth»\ng`")
         check("*a\nb\nc\nd\ne\n«fifth»\ng*", InlineStyle.BOLD, "a\nb\nc\nd\ne\nfifth\ng")
