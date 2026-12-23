@@ -44,8 +44,9 @@ dependencies {
         // LSP4IJ (RedHat) is the LSP client framework. It maps the bundled carve-lsp's
         // capabilities (diagnostics, completion, folding, document symbols, hover,
         // code actions, rename, formatting, semantic tokens) onto native IDE features.
-        // 0.20.1 declares since-build 242.0 and no until-build, so it resolves on 251+.
-        plugin("com.redhat.devtools.lsp4ij", "0.20.1")
+        // 0.30.3 is the last release for 251: 0.31.0 needs 253. It is also the first with working
+        // file moves (willRenameFiles), which CarveFileMoveTest runs against the real server.
+        plugin("com.redhat.devtools.lsp4ij", "0.30.3")
 
         // 2.x no longer puts the platform test framework on the test classpath implicitly.
         testFramework(TestFrameworkType.Platform)

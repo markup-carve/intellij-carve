@@ -67,7 +67,7 @@ class CarveLspServer(private val project: Project) : OSProcessStreamConnectionPr
             nodePath,
             serverPath.toString(),
             "--stdio",
-        )
+        ).withEnvironment(fileRenameEnvironment())
     }
 
     /**
@@ -106,6 +106,21 @@ class CarveLspServer(private val project: Project) : OSProcessStreamConnectionPr
     }
 
     companion object {
+        /**
+         * New in LSP4IJ 0.30.3 and used by its rename listener. Older versions can send a wrong target path for a moved
+         * file or drop the link edits. Every lookup of the plugin version itself is internal API since 2026.2.
+         */
+        private const val FILE_RENAME_SUPPORT = "com.redhat.devtools.lsp4ij.ChangeAnnotations"
+
+        /** Read by the bundled server; see `tools/patch-lsp-copy.mjs`. */
+        internal fun fileRenameEnvironment(marker: String = FILE_RENAME_SUPPORT): Map<String, String> =
+            try {
+                Class.forName(marker, false, OSProcessStreamConnectionProvider::class.java.classLoader)
+                emptyMap()
+            } catch (_: ClassNotFoundException) {
+                mapOf("CARVE_FILE_RENAMES" to "off")
+            }
+
         /** Sent both at `initialize` and on `workspace/didChangeConfiguration`. */
         fun clientSettings(project: Project): Any {
             val settings = CarveSettings.getInstance(project)
