@@ -1,10 +1,13 @@
 package org.markupcarve.carve.lsp
 
 import com.intellij.ide.impl.isTrusted
+import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
+import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.util.text.VersionComparatorUtil
 import com.redhat.devtools.lsp4ij.server.CannotStartProcessException
 import com.redhat.devtools.lsp4ij.server.OSProcessStreamConnectionProvider
 import org.markupcarve.carve.settings.CarveSettings
@@ -67,7 +70,7 @@ class CarveLspServer(private val project: Project) : OSProcessStreamConnectionPr
             nodePath,
             serverPath.toString(),
             "--stdio",
-        )
+        ).withEnvironment(fileRenameEnvironment(PluginManagerCore.getPlugin(PluginId.getId(LSP4IJ))?.version))
     }
 
     /**
@@ -106,6 +109,16 @@ class CarveLspServer(private val project: Project) : OSProcessStreamConnectionPr
     }
 
     companion object {
+        private const val LSP4IJ = "com.redhat.devtools.lsp4ij"
+
+        /** Older LSP4IJ versions report a wrong target path for a moved file, which would break its links. */
+        private const val FILE_RENAME_LSP4IJ = "0.30.3"
+
+        /** Read by the bundled server; see `tools/patch-lsp-copy.mjs`. */
+        internal fun fileRenameEnvironment(lsp4ijVersion: String?): Map<String, String> =
+            if (VersionComparatorUtil.compare(lsp4ijVersion, FILE_RENAME_LSP4IJ) >= 0) emptyMap()
+            else mapOf("CARVE_FILE_RENAMES" to "off")
+
         /** Sent both at `initialize` and on `workspace/didChangeConfiguration`. */
         fun clientSettings(project: Project): Any {
             val settings = CarveSettings.getInstance(project)

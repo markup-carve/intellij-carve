@@ -61050,7 +61050,7 @@ function tableRows3(table3) {
   }
   return rows;
 }
-var ATTRIBUTE_OR_COMMENT = /^\uFEFF?[ \t>]*(?:(?:\{(?:[^}"']|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')*\})+|%%(?!%).*)[ \t]*$/;
+var ATTRIBUTE_OR_COMMENT = /^\uFEFF?[ \t>]*(?:(?:\{(?:[^}"']|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')*\})+|%%(?!%)[\s\S]*)[ \t]*$/;
 function ownStartLine(pos, lines3) {
   const first = pos.startLine ?? 1;
   const last = (pos.endLine ?? first) - 1;
@@ -62659,7 +62659,8 @@ function includeOptionsFor(input) {
   if (documentPath === void 0)
     return void 0;
   const override = input.settings.includeRoot === void 0 ? void 0 : usableIncludeRoot(input.settings.includeRoot).root;
-  const configured = override ?? workspaceRootFor(documentPath, input.workspaceRoots) ?? (0, import_node_path3.dirname)(documentPath);
+  const declared = override ?? workspaceRootFor(documentPath, input.workspaceRoots);
+  const configured = declared ?? (0, import_node_path3.dirname)(documentPath);
   let root;
   try {
     root = (0, import_node_fs2.realpathSync)(configured);
@@ -62677,6 +62678,8 @@ function includeOptionsFor(input) {
     return void 0;
   }
   const options = { resolver, sourcePath: documentPath, includeRoot: root, paths: nodeIncludePaths };
+  if (declared === void 0)
+    options.rootFromDirectory = true;
   if (input.settings.maxDepth !== void 0)
     options.maxDepth = input.settings.maxDepth;
   if (input.settings.maxBytes !== void 0)
@@ -62871,11 +62874,16 @@ function jobIncludeOptions(uri, gate, caches2, preview) {
   const options = preview ? previewIncludeOptionsFor(input) : includeOptionsFor(input);
   return options && withOpenDocuments(options, gate.openDocuments);
 }
+var openByPathCache = /* @__PURE__ */ new WeakMap();
 function withOpenDocuments(options, openDocuments) {
   const diskResolver = options.resolver;
   if (!diskResolver || openDocuments.length === 0)
     return options;
-  const openByPath = new Map(openDocuments.map((open2) => [open2.path, open2]));
+  let openByPath = openByPathCache.get(openDocuments);
+  if (!openByPath) {
+    openByPath = new Map(openDocuments.map((open2) => [open2.path, open2]));
+    openByPathCache.set(openDocuments, openByPath);
+  }
   options.resolver = (includePath, context) => {
     const result = diskResolver(includePath, context);
     if (!result.ok)

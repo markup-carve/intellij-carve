@@ -27,6 +27,9 @@ WebStorm, PyCharm, GoLand, RubyMine, Rider, and the rest of the family).
     (for example `**bold**` to `*bold*`, `_em_` to `/em/`)
   - **Hover** documentation
   - **Rename** refactoring
+  - **Link updates on move and rename** - moving or renaming a file or folder in
+    the Project view updates the links, images and includes that point to it, and
+    the relative links inside a moved document. Needs LSP4IJ 0.30.3 or newer
   - **Reformat Code** (document formatting)
   - **Code lenses** - footnote reference counts
   - **Tab / Shift+Tab on list items** nest and un-nest the item through the

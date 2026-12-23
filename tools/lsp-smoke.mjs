@@ -62,7 +62,7 @@ try {
     capabilities: { workspace: { fileOperations: { willRename: true, didRename: true } } },
   });
   const operations = capabilities.workspace?.fileOperations;
-  if (operations?.willRename || operations?.didRename) fail('Unexpected workspace file rename edits');
+  if (!operations?.willRename || !operations?.didRename) fail('Missing workspace file rename support');
   if (!capabilities.renameProvider) fail('Missing symbol rename support');
   send({ method: 'initialized', params: {} });
   const uri = 'file:///smoke/table.crv';
