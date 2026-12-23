@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest an improvement to the Carve plugin.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is for the IDE plugin. Propose new Carve syntax in the [language repository](https://github.com/markup-carve/carve/issues).
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What should the plugin do?
+      description: If another plugin or editor does this well, name it.
+    validations:
+      required: true
