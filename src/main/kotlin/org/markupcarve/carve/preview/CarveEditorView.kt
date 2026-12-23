@@ -95,7 +95,10 @@ internal class CarveEditorView(
                 CustomShortcutSet(KeyStroke.getKeyStroke(key, KeyEvent.CTRL_DOWN_MASK or KeyEvent.ALT_DOWN_MASK)),
                 this@CarveEditorView, parentDisposable,
             )
-            templatePresentation.setText("$label (Ctrl+Alt+${KeyEvent.getKeyText(key)})", false)
+            val hint = "$label (Ctrl+Alt+${KeyEvent.getKeyText(key)})"
+            templatePresentation.setText(hint, false)
+            // A button with text takes its tooltip from the description.
+            if (icon == null) templatePresentation.description = hint
         }
 
         override fun getActionUpdateThread() = ActionUpdateThread.EDT
