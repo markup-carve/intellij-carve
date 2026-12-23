@@ -1,12 +1,13 @@
 package org.markupcarve.carve.preview
 
+import com.intellij.openapi.actionSystem.Presentation
+import com.intellij.openapi.actionSystem.Separator
+import com.intellij.openapi.actionSystem.ex.CustomComponentAction
+import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import org.markupcarve.carve.settings.CarveSettings
-import javax.swing.AbstractButton
 import javax.swing.JPanel
-import javax.swing.JScrollPane
 import javax.swing.JSplitPane
-import javax.swing.JToolBar
 
 class CarveEditorViewTest : BasePlatformTestCase() {
     private val settings = CarveSettings()
@@ -19,8 +20,9 @@ class CarveEditorViewTest : BasePlatformTestCase() {
     ) { saved = it.name }
 
     private fun CarveEditorView.click(label: String) {
-        val toolbar = components.filterIsInstance<JScrollPane>().single().viewport.view as JToolBar
-        toolbar.components.filterIsInstance<AbstractButton>().single { it.text == label }.doClick(0)
+        val (action, event) = actions.filter { it !is Separator }.map { it to TestActionEvent.createTestEvent(it) }
+            .single { (action, event) -> action.update(event); event.presentation.text.substringBefore(" (") == label }
+        action.actionPerformed(event)
     }
 
     fun testModesAndOrientation() {
@@ -44,35 +46,35 @@ class CarveEditorViewTest : BasePlatformTestCase() {
         assertTrue(split.dividerSize > 0)
     }
 
-    fun testReloadUpdatesAnOpenNarrowView() {
+    fun testReloadUpdatesAnOpenView() {
         val view = createView()
         settings.loadState(CarveSettings.State(verticalSplit = true, previewZoom = 130))
         assertEquals(JSplitPane.VERTICAL_SPLIT, view.components.filterIsInstance<JSplitPane>().single().orientation)
-        view.setSize(250, 400)
-        view.doLayout()
-        val scroll = view.components.filterIsInstance<JScrollPane>().single()
-        scroll.doLayout()
-        assertTrue(scroll.horizontalScrollBar.isVisible)
-        assertTrue(scroll.viewport.height >= scroll.viewport.view.preferredSize.height)
         view.click("130%")
         assertEquals(100, settings.previewZoom)
     }
 
     fun testZoomPersistsAndResets() {
         val view = createView()
-        view.click("+")
+        view.click("Zoom in")
         assertEquals(110, CarveSettings().apply { loadState(settings.getState().copy()) }.previewZoom)
-        view.click("−")
-        view.click("−")
+        view.click("Zoom out")
+        view.click("Zoom out")
         assertEquals(90, settings.previewZoom)
         view.click("90%")
         assertEquals(100, settings.previewZoom)
         settings.previewZoom = 300
-        view.click("+")
+        view.click("Zoom in")
         assertEquals(300, settings.previewZoom)
         settings.previewZoom = 50
-        view.click("−")
+        view.click("Zoom out")
         assertEquals(50, settings.previewZoom)
+    }
+
+    fun testResetButtonKeepsItsAccessibleName() {
+        val reset = createView().actions.filterIsInstance<CustomComponentAction>().single()
+        val button = reset.createCustomComponent(Presentation("130%"), "test")
+        assertEquals("Reset zoom", button.accessibleContext.accessibleName)
     }
 
     fun testModeSwitchKeepsTheUserDivider() {
