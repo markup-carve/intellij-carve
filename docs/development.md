@@ -92,7 +92,7 @@ launched as `node lsp/server.js --stdio`. Only a `node` binary is needed at
 runtime - no `node_modules` are shipped.
 
 The server bundle is built from the pins in `tools/lsp-bundle/package.json`:
-exact published npm versions, whose source commits the build stamps directly. The lockfile and generated `server.js` and
+an exact npm version, or a carve-lsp commit while a needed fix has no release. The build stamps the source commits. The lockfile and generated `server.js` and
 `VERSION` files are committed together. To rebuild the server on carve-lsp 0.2.4 with the 0.2.3 engine:
 
 ```bash
