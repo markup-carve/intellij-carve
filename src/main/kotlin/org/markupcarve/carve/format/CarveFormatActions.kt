@@ -1,5 +1,6 @@
 package org.markupcarve.carve.format
 
+import com.intellij.codeInsight.hint.HintManager
 import com.intellij.openapi.actionSystem.ActionPromoter
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnAction
@@ -9,9 +10,11 @@ import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.editor.EditorModificationUtil
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
+import org.markupcarve.carve.CarveConverter
 import org.markupcarve.carve.CarveFileType
 import java.awt.event.KeyEvent
 
@@ -38,6 +41,22 @@ sealed class CarveFormatAction : AnAction(), DumbAware {
 
     protected abstract fun format(project: Project, editor: Editor)
 
+    /** Runs the engine off the EDT, or returns null when the user cancels. The modal progress keeps the text still. */
+    protected fun compute(
+        project: Project,
+        body: CarveInlineFormat.() -> List<CarveInlineFormat.Edit>,
+    ): List<CarveInlineFormat.Edit>? {
+        var edits: List<CarveInlineFormat.Edit>? = null
+        val done = ProgressManager.getInstance().runProcessWithProgressSynchronously(
+            { edits = CarveInlineFormat(CarveConverter::pickFormatTrials).body() }, "Formatting Carve Text", true, project,
+        )
+        return edits.takeIf { done }
+    }
+
+    protected fun refuse(editor: Editor) {
+        HintManager.getInstance().showInformationHint(editor, "$templateText cannot be applied here")
+    }
+
     protected fun write(project: Project, body: () -> Unit) {
         WriteCommandAction.writeCommandAction(project).withName(templateText).run<RuntimeException> { body() }
     }
@@ -49,8 +68,9 @@ sealed class CarveStyleAction(private val style: InlineStyle) : CarveFormatActio
         val document = editor.document
         val carets = editor.caretModel.allCarets
         val ranges = carets.map { TextRange(it.selectionStart, it.selectionEnd) }
-        val edits = CarveInlineFormat.toggle(document.text, ranges, style)
-        if (edits.isEmpty()) return
+        val text = document.text
+        val edits = compute(project) { toggle(text, ranges, style) } ?: return
+        if (edits.isEmpty()) return refuse(editor)
         write(project) {
             // Markers keep each selection on its text, so a second press finds the same span.
             val kept = carets.filter { it.hasSelection() }
@@ -82,19 +102,14 @@ class InsertLinkAction : CarveFormatAction() {
     override fun format(project: Project, editor: Editor) {
         val caret = editor.caretModel.primaryCaret
         val selection = TextRange(caret.selectionStart, caret.selectionEnd)
-        val target = CarveInlineFormat.linkTarget(editor.document.text, selection) ?: return
-        val text = target.substring(editor.document.text)
-        val isUrl = URL.matches(text)
-        val link = if (isUrl) "[]($text)" else "[$text]()"
+        val text = editor.document.text
+        val edit = compute(project) { listOfNotNull(link(text, selection)) } ?: return
+        val (offset, length, link) = edit.singleOrNull() ?: return refuse(editor)
         write(project) {
-            editor.document.replaceString(target.startOffset, target.endOffset, link)
+            editor.document.replaceString(offset, offset + length, link)
             caret.removeSelection()
-            caret.moveToOffset(target.startOffset + if (isUrl || text.isEmpty()) 1 else link.length - 1)
+            caret.moveToOffset(offset + if (link.startsWith("[]")) 1 else link.length - 1)
         }
-    }
-
-    private companion object {
-        val URL = Regex("""(?:https?://|mailto:)[^\s()<>]+""")
     }
 }
 

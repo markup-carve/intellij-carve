@@ -1,176 +1,227 @@
 package org.markupcarve.carve.format
 
 import com.intellij.openapi.util.TextRange
+import org.markupcarve.carve.CarveConverter
 import org.markupcarve.carve.highlight.CarveMarkerScanner
 
-enum class InlineStyle(val marker: String, val bare: Boolean) {
-    BOLD("*", true),
-    ITALIC("/", true),
-    UNDERLINE("_", false),
-    STRIKE("~", false),
-    HIGHLIGHT("=", false),
-    CODE("`", true),
+/** @param node the engine's node type */
+enum class InlineStyle(val marker: String, val bare: Boolean, val node: String) {
+    BOLD("*", true, "strong"),
+    ITALIC("/", true, "emphasis"),
+    UNDERLINE("_", false, "underline"),
+    STRIKE("~", false, "strike"),
+    HIGHLIGHT("=", false, "highlight"),
+    CODE("`", true, "code"),
 }
 
-/** Computes the edits that toggle an inline style, without touching an editor. */
-object CarveInlineFormat {
+/** Source before and after one candidate edit. It is valid when both parse alike, apart from [node] wrappers. */
+data class FormatTrial(val before: String, val after: String, val node: String)
+
+/**
+ * Computes the edits that toggle an inline style, without touching an editor. It proposes candidates in order of
+ * preference and leaves the syntax rules to the engine, which picks the first candidate that changes nothing else.
+ *
+ * @param pick for each list of trials, the index of the first valid one, or null
+ */
+class CarveInlineFormat(private val pick: (List<List<FormatTrial>>) -> List<Int?>) {
 
     /** Replace [length] characters at [offset] with [text]. */
     data class Edit(val offset: Int, val length: Int, val text: String)
 
-    private data class Span(val outer: TextRange, val inner: TextRange)
-
-    private val BLOCK_PREFIX =
-        Regex("""^[ \t]*(?:(?:>|[-*]|\d+[.)]|[A-Za-z][.)]|={1,6}|#{1,6}|\[[ xX]]|\^|:)[ \t]+)*""")
-
-    /** Lines whose text is syntax, not prose. */
-    private val STRUCTURAL_LINE =
-        Regex("""^[ \t]*(?:>[ \t]*)*(?::::.*|\{[#.%A-Za-z][^}]*}[ \t]*|\*{3,}[ \t]*|\[[^]]+]:.*|%%.*|\{\{.*|`{3,}.*|~{3,}.*)$""")
-    private val CODE_SPAN = Regex("""(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)""")
-    private val LINK_TARGET = Regex("""(?<=])\([^()\n]*(?:\([^()\n]*\)[^()\n]*)*\)|<[^<>\s]+>|\b[a-z][a-z0-9+.-]*://\S+""")
-    private val ATTRIBUTES = Regex("""\{[#.%][^{}\n]*}""")
+    /**
+     * @param content a range the trial replaces with a word, because it is empty or the edit makes it literal
+     * @param tried the edits as the trial makes them
+     */
+    private class Candidate(val edits: List<Edit>, val content: TextRange? = null, val tried: List<Edit> = edits)
 
     /** Edits in document order; empty when the style cannot apply to any range. An empty range means a caret. */
     fun toggle(text: String, ranges: List<TextRange>, style: InlineStyle): List<Edit> {
-        val verbatim = CarveMarkerScanner.verbatimRanges(text)
-        val targets = ranges.flatMap { segments(text, it) }
-            .filter { target -> verbatim.none { it.first < maxOf(target.endOffset, target.startOffset + 1) && target.startOffset <= it.last } }
-            .distinct()
-        val spans = targets.map { enclosing(text, it, style) }
-        if (targets.isNotEmpty() && spans.all { it != null }) {
-            return spans.filterNotNull().distinct().flatMap { span ->
-                listOf(
-                    Edit(span.outer.startOffset, span.inner.startOffset - span.outer.startOffset, ""),
-                    Edit(span.inner.endOffset, span.outer.endOffset - span.inner.endOffset, ""),
-                )
-            }.sortedBy { it.offset }
-        }
-        return targets.filterIndexed { index, _ -> spans[index] == null }
-            .flatMap { wrap(text, it, style) }
-            .sortedBy { it.offset }
+        val targets = targets(text, ranges)
+        if (targets.isEmpty()) return emptyList()
+        val removals = choose(text, targets.map { removals(text, it, style) }, style.node)
+        if (removals.all { it != null }) return merge(removals)
+        val open = targets.filterIndexed { index, _ -> removals[index] == null }
+        return merge(choose(text, open.map { additions(text, it, style) }, style.node))
     }
 
-    /** The one trimmed, single-line range a link can wrap, or null. */
-    fun linkTarget(text: String, range: TextRange): TextRange? {
-        val target = segments(text, range).singleOrNull() ?: return null
-        val inside = CarveMarkerScanner.verbatimRanges(text).any { target.startOffset in it }
-        return target.takeUnless { inside || cutsOpaque(text, it) || !balanced(it.substring(text)) }
+    /** The edit that turns the one line in [range] into a link, or null where a link cannot stand. */
+    fun link(text: String, range: TextRange): Edit? {
+        val targets = targets(text, listOf(range))
+        val candidates = targets.singleOrNull()?.map { target ->
+            val label = target.substring(text)
+            val url = URL.matches(label) && balanced(label)
+            Candidate(
+                listOf(Edit(target.startOffset, target.length, if (url) "[]($label)" else "[$label]()")),
+                target.takeIf { url || it.isEmpty },
+                listOf(Edit(target.startOffset, 0, "["), Edit(target.endOffset, 0, "](${CarveConverter.NEW_LINK})")),
+            )
+        } ?: return null
+        return choose(text, listOf(candidates), "link").single()?.edits?.single()
     }
 
-    private fun balanced(label: String): Boolean {
+    private fun merge(candidates: List<Candidate?>): List<Edit> =
+        candidates.filterNotNull().map { it.edits }.distinct().flatten().sortedBy { it.offset }
+
+    private fun choose(text: String, groups: List<List<Candidate>>, node: String): List<Candidate?> {
+        val picks = pick(groups.map { group -> group.map { trial(text, it, node) } })
+        return groups.mapIndexed { index, group -> picks[index]?.let(group::get) }
+    }
+
+    private fun balanced(url: String): Boolean {
         var depth = 0
-        for (char in label) {
-            if (char == '[') depth++
-            if (char == ']' && --depth < 0) return false
+        for (char in url) {
+            if (char == '(') depth++
+            if (char == ')' && --depth < 0) return false
         }
-        return depth == 0 && !endsEscaped(label)
+        return depth == 0
     }
 
-    /** One range per line, without block markers and surrounding blanks; a caret grows to its word. */
-    private fun segments(text: String, range: TextRange): List<TextRange> {
-        if (range.isEmpty) {
-            var start = range.startOffset
-            var end = start
-            while (start > 0 && text[start - 1].isLetterOrDigit()) start--
-            while (end < text.length && text[end].isLetterOrDigit()) end++
-            val lineStart = text.lastIndexOf('\n', start - 1) + 1
-            val lineEnd = text.indexOf('\n', end).let { if (it < 0) text.length else it }
-            if (STRUCTURAL_LINE.matches(text.substring(lineStart, lineEnd))) return emptyList()
-            return listOf(TextRange(start, end))
+    private fun trial(text: String, candidate: Candidate, node: String): FormatTrial {
+        val edits = candidate.tried
+        val block = block(text, edits.first().offset, edits.last().let { it.offset + it.length })
+        val word = candidate.content?.let { Edit(it.startOffset, it.length, "x") }
+        return FormatTrial(apply(text, block, listOfNotNull(word)), apply(text, block, edits.dropLast(1) + listOfNotNull(word) + edits.last()), node)
+    }
+
+    /** [edits] are in document order; those at one offset apply in list order. */
+    private fun apply(text: String, block: TextRange, edits: List<Edit>): String {
+        val result = StringBuilder()
+        var from = block.startOffset
+        for (edit in edits) {
+            result.append(text, from, edit.offset).append(edit.text)
+            from = edit.offset + edit.length
         }
-        val result = ArrayList<TextRange>()
+        return result.append(text, from, block.endOffset).toString()
+    }
+
+    /** The blank-line-delimited lines around the edit. */
+    private fun block(text: String, start: Int, end: Int): TextRange {
+        val from = BLANK_LINES.findAll(text.substring(0, start)).lastOrNull()?.let { it.range.last + 1 } ?: 0
+        val to = BLANK_LINES.find(text, end)?.range?.first ?: text.length
+        return TextRange(from, maxOf(to, end))
+    }
+
+    /** One group per line of a selection: the trimmed text, then the text without its block markers. */
+    private fun targets(text: String, ranges: List<TextRange>): List<List<TextRange>> {
+        val verbatim = CarveMarkerScanner.verbatimRanges(text)
+        return ranges.flatMap { if (it.isEmpty) listOf(listOf(word(text, it.startOffset))) else lines(text, it) }
+            .filter { group ->
+                val start = group.first().startOffset
+                val end = maxOf(group.first().endOffset, start + 1)
+                verbatim.none { it.first < end && start <= it.last }
+            }
+            .distinct()
+    }
+
+    private fun word(text: String, offset: Int): TextRange {
+        var start = offset
+        var end = offset
+        while (start > 0 && text[start - 1].isLetterOrDigit()) start--
+        while (end < text.length && text[end].isLetterOrDigit()) end++
+        return TextRange(start, end)
+    }
+
+    private fun lines(text: String, range: TextRange): List<List<TextRange>> {
+        val result = ArrayList<List<TextRange>>()
         var lineStart = text.lastIndexOf('\n', range.startOffset - 1) + 1
         while (lineStart < range.endOffset) {
             val lineEnd = text.indexOf('\n', lineStart).let { if (it < 0) text.length else it }
-            val line = text.substring(lineStart, lineEnd)
-            if (!STRUCTURAL_LINE.matches(line)) {
-                val content = lineStart + (BLOCK_PREFIX.find(line)?.value?.length ?: 0)
-                var start = maxOf(range.startOffset, content)
-                var end = minOf(range.endOffset, lineEnd)
-                while (start < end && text[start].isWhitespace()) start++
-                while (start < end && text[end - 1].isWhitespace()) end--
-                val crossesCells = line.trimStart().startsWith("|") && start < end && '|' in text.substring(start, end)
-                if (start < end && !crossesCells) result += TextRange(start, end)
-            }
+            val content = lineStart + (BLOCK_PREFIX.find(text.substring(lineStart, lineEnd))?.value?.length ?: 0)
+            val group = listOf(range.startOffset, maxOf(range.startOffset, content))
+                .mapNotNull { trim(text, maxOf(it, lineStart), minOf(range.endOffset, lineEnd)) }
+                .distinct()
+            if (group.isNotEmpty()) result += group
             lineStart = lineEnd + 1
         }
         return result
     }
 
-    private fun wrap(text: String, target: TextRange, style: InlineStyle): List<Edit> {
-        if (cutsOpaque(text, target)) return emptyList()
-        val content = target.substring(text)
-        val (open, close) = delimiters(text, target, content, style) ?: return emptyList()
-        return listOf(Edit(target.startOffset, 0, open), Edit(target.endOffset, 0, close))
+    private fun trim(text: String, from: Int, to: Int): TextRange? {
+        var start = from
+        var end = to
+        while (start < end && text[start].isWhitespace()) start++
+        while (start < end && text[end - 1].isWhitespace()) end--
+        return if (start < end) TextRange(start, end) else null
     }
 
-    private fun delimiters(text: String, target: TextRange, content: String, style: InlineStyle): Pair<String, String>? {
+    private fun removals(text: String, target: List<TextRange>, style: InlineStyle): List<Candidate> =
+        target.flatMap { range ->
+            spans(text, range, style).filter { it.outer.contains(range) }.map { it.removal(style) }
+        }
+
+    private fun additions(text: String, target: List<TextRange>, style: InlineStyle): List<Candidate> = target.flatMap { range ->
+        if (style == InlineStyle.CODE) return@flatMap listOf(code(text, range))
+        // Spans of the same style inside the target would nest or close it early.
+        val inner = spans(text, range, style).filter { range.contains(it.outer) }.flatMap { it.removal(style).edits }
+        val content = range.takeIf { it.isEmpty }
         val marker = style.marker
-        if (style == InlineStyle.CODE) {
-            val longest = Regex("`+").findAll(content).maxOfOrNull { it.value.length } ?: 0
-            val fence = "`".repeat(longest + 1)
-            // The engine drops a space only where it separates the fence from a backtick.
-            val before = if (content.startsWith("`")) " " else ""
-            val after = if (content.endsWith("`")) " " else ""
-            return fence + before to after + fence
-        }
-        if (endsEscaped(content) || "$marker}" in content || "{$marker" in content) return null
-        // Bare markers need a non-word neighbor on both sides and no marker inside.
-        val bare = style.bare && marker !in content &&
-            boundary(text.getOrNull(target.startOffset - 1)) && boundary(text.getOrNull(target.endOffset))
-        return if (bare) marker to marker else "{$marker" to "$marker}"
-    }
-
-    private fun boundary(char: Char?) = char == null || char.isWhitespace() || char in "()[].,;:!?\"'"
-
-    private fun endsEscaped(content: String) = content.takeLastWhile { it == '\\' }.length % 2 == 1
-
-    /** Whether an edge of [target] falls inside code, a link target or an attribute block. */
-    private fun cutsOpaque(text: String, target: TextRange): Boolean {
-        val (line, base) = lineAt(text, target.startOffset)
-        return listOf(CODE_SPAN, LINK_TARGET, ATTRIBUTES).any { pattern ->
-            pattern.findAll(line).any { match ->
-                val start = base + match.range.first
-                val end = base + match.range.last + 1
-                target.startOffset in (start + 1) until end || target.endOffset in (start + 1) until end
+        val forms = listOfNotNull((marker to marker).takeIf { style.bare }, "{$marker" to "$marker}")
+        listOf(inner, emptyList()).distinct().flatMap { nested ->
+            forms.map { (open, close) ->
+                Candidate(listOf(Edit(range.startOffset, 0, open)) + nested + Edit(range.endOffset, 0, close), content)
             }
         }
     }
 
-    /** The styled span that [target] equals, contains exactly, or lies in. */
-    private fun enclosing(text: String, target: TextRange, style: InlineStyle): Span? {
-        val (line, base) = lineAt(text, target.startOffset)
-        val opaque = if (style == InlineStyle.CODE) emptyList()
-        else listOf(CODE_SPAN, LINK_TARGET).flatMap { it.findAll(line).map { match -> match.range }.toList() }
-        return patterns(style).asSequence()
-            .flatMap { it.findAll(line) }
-            .filter { match -> opaque.none { match.range.first in it || match.range.last in it } }
-            .map { match ->
-                val inner = requireNotNull(match.groups["inner"]).range
-                Span(
-                    TextRange(base + match.range.first, base + match.range.last + 1),
-                    TextRange(base + inner.first, base + inner.last + 1),
-                )
-            }
-            .firstOrNull { it.outer.contains(target) }
-    }
-
-    private fun patterns(style: InlineStyle): List<Regex> {
-        if (style == InlineStyle.CODE) {
-            return listOf(Regex("""(?<!`)(?<fence>`+)(?!`)(?: (?=`))?(?<inner>.+?)(?:(?<=`) )?(?<!`)\k<fence>(?!`)"""))
-        }
-        val marker = Regex.escape(style.marker)
-        val braced = Regex("""(?<!\\)\{$marker(?<inner>.+?)$marker}""")
-        if (!style.bare) return listOf(braced)
-        return listOf(
-            braced,
-            Regex("""(?<![\p{L}\p{N}\\{$marker])$marker(?!\s)(?<inner>[^$marker]+)(?<![\s\\])$marker(?![\p{L}\p{N}}$marker])"""),
+    private fun code(text: String, range: TextRange): Candidate {
+        val content = range.substring(text)
+        val fence = "`".repeat((BACKTICKS.findAll(content).maxOfOrNull { it.value.length } ?: 0) + 1)
+        // The engine drops a space only where it separates the fence from a backtick.
+        val before = if (content.startsWith("`")) " " else ""
+        val after = if (content.endsWith("`")) " " else ""
+        return Candidate(
+            listOf(Edit(range.startOffset, 0, fence + before), Edit(range.endOffset, 0, after + fence)),
+            range,
+            listOf(Edit(range.startOffset, 0, fence), Edit(range.endOffset, 0, fence)),
         )
     }
 
-    private fun lineAt(text: String, offset: Int): Pair<String, Int> {
-        val start = text.lastIndexOf('\n', offset - 1) + 1
-        val end = text.indexOf('\n', offset).let { if (it < 0) text.length else it }
-        return text.substring(start, end) to start
+    /** @param marker the length of one delimiter; a code span may also have a space next to it */
+    private class Span(val outer: TextRange, val inner: TextRange, val marker: Int) {
+        fun removal(style: InlineStyle): Candidate {
+            val edits = listOf(
+                Edit(outer.startOffset, inner.startOffset - outer.startOffset, ""),
+                Edit(inner.endOffset, outer.endOffset - inner.endOffset, ""),
+            )
+            if (style != InlineStyle.CODE) return Candidate(edits)
+            return Candidate(
+                edits,
+                TextRange(outer.startOffset + marker, outer.endOffset - marker),
+                listOf(Edit(outer.startOffset, marker, ""), Edit(outer.endOffset - marker, marker, "")),
+            )
+        }
+    }
+
+    /** What looks like a span of [style] in the block around [range]. */
+    private fun spans(text: String, range: TextRange, style: InlineStyle): List<Span> {
+        val block = block(text, range.startOffset, range.endOffset)
+        val source = block.substring(text)
+        return PATTERNS.getValue(style).flatMap { it.findAll(source) }.map { match ->
+            val inner = requireNotNull(match.groups["inner"]).range
+            Span(
+                TextRange(match.range.first, match.range.last + 1).shiftRight(block.startOffset),
+                TextRange(inner.first, inner.last + 1).shiftRight(block.startOffset),
+                if (style == InlineStyle.CODE) match.value.takeWhile { it == '`' }.length else inner.first - match.range.first,
+            )
+        }
+    }
+
+    private companion object {
+        val BLANK_LINES = Regex("""\n[ \t]*\n""")
+        val BACKTICKS = Regex("`+")
+        val URL = Regex("""(?:https?://|mailto:)[^\s<>]+""")
+        val BLOCK_PREFIX = Regex(
+            """^[ \t]*(?:(?:>|\+|\||\|=|\^|::?|={1,6}|#{1,6}|\[[^\]\s]?.?]|(?:[-*]|(?:\d+|[A-Za-z]|[ivxlcdmIVXLCDM]+)[.)])(?:\{[^}\n]*})?)[ \t]+)*""",
+        )
+        val PATTERNS = InlineStyle.entries.associateWith { style ->
+            val marker = Regex.escape(style.marker)
+            val braced = Regex("""\{$marker(?<inner>(?s:.+?))$marker}""")
+            when {
+                style == InlineStyle.CODE ->
+                    listOf(Regex("""(?<!`)(?<fence>`+)(?!`)(?: (?=`))?(?<inner>(?s:.+?))(?:(?<=`) )?(?<!`)\k<fence>(?!`)"""))
+                style.bare -> listOf(braced, Regex("""(?<!\{)$marker(?!\s)(?<inner>[^$marker]+)(?<!\s)$marker(?!})"""))
+                else -> listOf(braced)
+            }
+        }
     }
 }

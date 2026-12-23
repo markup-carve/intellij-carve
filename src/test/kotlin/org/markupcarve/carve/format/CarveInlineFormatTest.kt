@@ -9,12 +9,14 @@ import org.markupcarve.carve.CarveConverter
 /** `«` and `»` mark the selection, `¦` a caret. */
 class CarveInlineFormatTest {
 
+    private val format = CarveInlineFormat(CarveConverter::pickFormatTrials)
+
     private fun toggle(marked: String, style: InlineStyle): String {
         val caret = marked.indexOf('¦')
         val range = if (caret >= 0) TextRange(caret, caret)
         else TextRange(marked.indexOf('«'), marked.indexOf('»') - 1)
         val text = marked.filterNot { it in "«»¦" }
-        return CarveInlineFormat.toggle(text, listOf(range), style).asReversed()
+        return format.toggle(text, listOf(range), style).asReversed()
             .fold(text) { result, edit -> result.replaceRange(edit.offset, edit.offset + edit.length, edit.text) }
     }
 
@@ -66,12 +68,15 @@ class CarveInlineFormatTest {
 
     @Test
     fun nestsDifferentStyles() {
-        check("*«word»*", InlineStyle.ITALIC, "*{/word/}*", "<strong><em>word</em></strong>")
+        check("*«word»*", InlineStyle.ITALIC, "*/word/*", "<strong><em>word</em></strong>")
         check("/*«word»*/", InlineStyle.BOLD, "/word/")
     }
 
     @Test
-    fun twoSpansAreNotOne() = check("«*a* and *b*»", InlineStyle.BOLD, "{**a* and *b**}")
+    fun absorbsSpansOfTheSameStyle() {
+        check("«*a* and *b*»", InlineStyle.BOLD, "*a and b*", "<strong>a and b</strong>")
+        check("«hello *world*»", InlineStyle.BOLD, "*hello world*", "<strong>hello world</strong>")
+    }
 
     @Test
     fun caretTakesItsWordOrOpensAnEmptyPair() {
@@ -102,8 +107,48 @@ class CarveInlineFormatTest {
         unchanged("::: «note»")
         unchanged("| «a | b» |")
         unchanged("«a\\»")
+        unchanged("*one «two* three»", InlineStyle.ITALIC)
+        unchanged("> «| a | b |»")
+        unchanged("[x]{title=\"«demo»\"}")
+        unchanged("[x]{.c title=\"*«test»*\"}")
+        unchanged("[x](y \"`«a»`\")", InlineStyle.CODE)
     }
 
     @Test
     fun stylesATableCell() = check("| «a» | b |", InlineStyle.BOLD, "| *a* | b |", "<strong>a</strong>")
+
+    @Test
+    fun keepsEveryKindOfListMarker() {
+        for (marker in listOf("- [!]", "iv.", "-{#id}", "::", "- [-]", "2)")) {
+            check("«$marker item»", InlineStyle.BOLD, "$marker *item*", "<strong>item</strong>")
+        }
+        val attached = "- a\n+\n```\nx\n```"
+        val styled = toggle("«$attached»", InlineStyle.BOLD)
+        assertEquals(CarveConverter.toHtml(attached), CarveConverter.toHtml(styled).replace(Regex("</?strong>"), ""))
+    }
+
+    @Test
+    fun aStyledUrlTogglesOffAgain() {
+        val url = "https://example.com"
+        val styled = toggle("see «$url» now", InlineStyle.BOLD)
+        assertTrue(styled, "<strong>" in CarveConverter.toHtml(styled))
+        val start = styled.indexOf(url)
+        assertEquals("see $url now", toggle("${styled.take(start)}«$url»${styled.drop(start + url.length)}", InlineStyle.BOLD))
+    }
+
+    private fun link(marked: String): String? {
+        val range = TextRange(marked.indexOf('«'), marked.indexOf('»') - 1)
+        return format.link(marked.filterNot { it in "«»" }, range)?.text
+    }
+
+    @Test
+    fun linksWrapTextOrAUrlButNeverAnotherLink() {
+        assertEquals("[word]()", link("a «word» b"))
+        assertEquals("[]()", link("a «» b"))
+        assertEquals("[a *b* c]()", link("«a *b* c»"))
+        assertEquals("[](https://en.wikipedia.org/wiki/A_(b))", link("«https://en.wikipedia.org/wiki/A_(b)»"))
+        assertEquals(null, link("[«site»](old)"))
+        assertEquals(null, link("«a] b»"))
+        assertEquals(null, link("```\n«a»\n```"))
+    }
 }
