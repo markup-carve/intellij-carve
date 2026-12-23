@@ -1,13 +1,10 @@
 package org.markupcarve.carve.lsp
 
 import com.intellij.ide.impl.isTrusted
-import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.notification.NotificationGroupManager
 import com.intellij.notification.NotificationType
-import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
-import com.intellij.util.text.VersionComparatorUtil
 import com.redhat.devtools.lsp4ij.server.CannotStartProcessException
 import com.redhat.devtools.lsp4ij.server.OSProcessStreamConnectionProvider
 import org.markupcarve.carve.settings.CarveSettings
@@ -70,7 +67,7 @@ class CarveLspServer(private val project: Project) : OSProcessStreamConnectionPr
             nodePath,
             serverPath.toString(),
             "--stdio",
-        ).withEnvironment(fileRenameEnvironment(PluginManagerCore.getPlugin(PluginId.getId(LSP4IJ))?.version))
+        ).withEnvironment(fileRenameEnvironment())
     }
 
     /**
@@ -109,15 +106,20 @@ class CarveLspServer(private val project: Project) : OSProcessStreamConnectionPr
     }
 
     companion object {
-        private const val LSP4IJ = "com.redhat.devtools.lsp4ij"
-
-        /** Older LSP4IJ versions report a wrong target path for a moved file, which would break its links. */
-        private const val FILE_RENAME_LSP4IJ = "0.30.3"
+        /**
+         * New in LSP4IJ 0.30.3 and used by its rename listener. Older versions can send a wrong target path for a moved
+         * file or drop the link edits. Every lookup of the plugin version itself is internal API since 2026.2.
+         */
+        private const val FILE_RENAME_SUPPORT = "com.redhat.devtools.lsp4ij.ChangeAnnotations"
 
         /** Read by the bundled server; see `tools/patch-lsp-copy.mjs`. */
-        internal fun fileRenameEnvironment(lsp4ijVersion: String?): Map<String, String> =
-            if (VersionComparatorUtil.compare(lsp4ijVersion, FILE_RENAME_LSP4IJ) >= 0) emptyMap()
-            else mapOf("CARVE_FILE_RENAMES" to "off")
+        internal fun fileRenameEnvironment(marker: String = FILE_RENAME_SUPPORT): Map<String, String> =
+            try {
+                Class.forName(marker, false, OSProcessStreamConnectionProvider::class.java.classLoader)
+                emptyMap()
+            } catch (_: ClassNotFoundException) {
+                mapOf("CARVE_FILE_RENAMES" to "off")
+            }
 
         /** Sent both at `initialize` and on `workspace/didChangeConfiguration`. */
         fun clientSettings(project: Project): Any {

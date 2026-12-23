@@ -166,11 +166,8 @@ class CarveFileMoveTest : HeavyPlatformTestCase() {
         assertEquals("[a](manual.crv).\n", text(marked))
     }
 
-    fun testOldLsp4ijVersionsTurnFileRenamesOff() {
-        val off = mapOf("CARVE_FILE_RENAMES" to "off")
-        assertEquals(off, CarveLspServer.fileRenameEnvironment("0.20.1"))
-        assertEquals(off, CarveLspServer.fileRenameEnvironment(null))
-        assertEquals(emptyMap<String, String>(), CarveLspServer.fileRenameEnvironment("0.30.3"))
-        assertEquals(emptyMap<String, String>(), CarveLspServer.fileRenameEnvironment("0.31.0"))
+    fun testFileRenamesAreOffWithoutLsp4ijSupport() {
+        assertEquals(emptyMap<String, String>(), CarveLspServer.fileRenameEnvironment())
+        assertEquals(mapOf("CARVE_FILE_RENAMES" to "off"), CarveLspServer.fileRenameEnvironment("missing.Marker"))
     }
 }
