@@ -2,7 +2,7 @@
   "name": "intellij-carve-lsp-bundle",
   "private": true,
   "dependencies": {
-    "@markup-carve/carve-lsp": "github:markup-carve/carve-lsp#831cdb7ffcf2ee04143c30035a735a2817873cfc"
+    "@markup-carve/carve-lsp": "github:markup-carve/carve-lsp#c3cebcbf030748b0bda4c2517a8f1b8c8d06edf0"
   },
   "overrides": {
     "@markup-carve/carve": "0.2.3"

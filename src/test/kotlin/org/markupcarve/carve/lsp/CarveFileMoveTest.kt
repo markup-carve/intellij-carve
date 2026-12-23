@@ -149,6 +149,23 @@ class CarveFileMoveTest : HeavyPlatformTestCase() {
         assertEquals("See [guide](manual.crv).\n", text(index))
     }
 
+    fun testAByteOrderMarkDoesNotShiftTheEdit() {
+        val index = write("index.crv", "See [guide](guide.crv).\n")
+        write("marked.crv", "").let { file ->
+            WriteAction.runAndWait<Throwable> {
+                file.setBinaryContent(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + "[a](guide.crv).\n".toByteArray())
+            }
+        }
+        val guide = write("guide.crv", "= Setup\n")
+        startServer(index, guide)
+
+        RenameProcessor(project, PsiManager.getInstance(project).findFile(guide)!!, "manual.crv", false, false).run()
+
+        val marked = root.findChild("marked.crv")!!
+        pumpUntil("the link is updated") { "manual" in text(marked) }
+        assertEquals("[a](manual.crv).\n", text(marked))
+    }
+
     fun testOldLsp4ijVersionsTurnFileRenamesOff() {
         val off = mapOf("CARVE_FILE_RENAMES" to "off")
         assertEquals(off, CarveLspServer.fileRenameEnvironment("0.20.1"))
