@@ -48,7 +48,7 @@ sealed class CarveFormatAction : AnAction(), DumbAware {
     ): List<CarveInlineFormat.Edit>? {
         var edits: List<CarveInlineFormat.Edit>? = null
         val done = ProgressManager.getInstance().runProcessWithProgressSynchronously(
-            { edits = CarveInlineFormat(CarveConverter::pickFormatTrials).body() }, "Formatting Carve Text", true, project,
+            { edits = CarveConverter.withFormatCheck { CarveInlineFormat(it).body() }.getOrDefault(emptyList()) }, "Formatting Carve Text", true, project,
         )
         return edits.takeIf { done }
     }

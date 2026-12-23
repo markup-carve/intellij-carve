@@ -1,5 +1,6 @@
 package org.markupcarve.carve.format
 
+import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.util.TextRange
 import org.markupcarve.carve.CarveConverter
 import org.markupcarve.carve.highlight.CarveMarkerScanner
@@ -14,16 +15,16 @@ enum class InlineStyle(val marker: String, val bare: Boolean, val node: String) 
     CODE("`", true, "code"),
 }
 
-/** Source before and after one candidate edit. It is valid when both parse alike, apart from [node] wrappers. */
-data class FormatTrial(val before: String, val after: String, val node: String)
+/** Whether two sources differ, and only in which content the engine's [node] type wraps. */
+fun interface FormatCheck {
+    fun onlyChanges(before: String, after: String, node: String): Boolean
+}
 
 /**
  * Computes the edits that toggle an inline style, without touching an editor. It proposes candidates in order of
- * preference and leaves the syntax rules to the engine, which picks the first candidate that changes nothing else.
- *
- * @param pick for each list of trials, the index of the first valid one, or null
+ * preference and leaves the syntax rules to the engine: the first candidate that changes nothing else wins.
  */
-class CarveInlineFormat(private val pick: (List<List<FormatTrial>>) -> List<Int?>) {
+class CarveInlineFormat(private val check: FormatCheck) {
 
     /** Replace [length] characters at [offset] with [text]. */
     data class Edit(val offset: Int, val length: Int, val text: String)
@@ -31,17 +32,24 @@ class CarveInlineFormat(private val pick: (List<List<FormatTrial>>) -> List<Int?
     /**
      * @param content a range the trial replaces with a word, because it is empty or the edit makes it literal
      * @param tried the edits as the trial makes them
+     * @param inline a range that must hold inline content, checked with its own text because [content] hides it
      */
-    private class Candidate(val edits: List<Edit>, val content: TextRange? = null, val tried: List<Edit> = edits)
+    private class Candidate(
+        val edits: List<Edit>,
+        val content: TextRange? = null,
+        val tried: List<Edit> = edits,
+        val inline: TextRange? = null,
+    )
 
     /** Edits in document order; empty when the style cannot apply to any range. An empty range means a caret. */
     fun toggle(text: String, ranges: List<TextRange>, style: InlineStyle): List<Edit> {
         val targets = targets(text, ranges)
         if (targets.isEmpty()) return emptyList()
-        val removals = choose(text, targets.map { removals(text, it, style) }, style.node)
-        if (removals.all { it != null }) return merge(removals)
-        val open = targets.filterIndexed { index, _ -> removals[index] == null }
-        return merge(choose(text, open.map { additions(text, it, style) }, style.node))
+        val removals = targets.map { choose(text, removals(text, it, style), style.node) }
+        val additions = targets.filterIndexed { index, _ -> removals[index] == null }
+            .mapNotNull { choose(text, additions(text, it, style), style.node) }
+        // Lines that take no style, such as comments, have no say in the direction.
+        return merge(additions.ifEmpty { removals.filterNotNull() })
     }
 
     /** The edit that turns the one line in [range] into a link, or null where a link cannot stand. */
@@ -54,17 +62,21 @@ class CarveInlineFormat(private val pick: (List<List<FormatTrial>>) -> List<Int?
                 listOf(Edit(target.startOffset, target.length, if (url) "[]($label)" else "[$label]()")),
                 target.takeIf { url || it.isEmpty },
                 listOf(Edit(target.startOffset, 0, "["), Edit(target.endOffset, 0, "](${CarveConverter.NEW_LINK})")),
+                target.takeIf { url },
             )
         } ?: return null
-        return choose(text, listOf(candidates), "link").single()?.edits?.single()
+        return choose(text, candidates, "link")?.edits?.single()
     }
 
-    private fun merge(candidates: List<Candidate?>): List<Edit> =
-        candidates.filterNotNull().map { it.edits }.distinct().flatten().sortedBy { it.offset }
+    private fun merge(candidates: List<Candidate>): List<Edit> =
+        candidates.map { it.edits }.distinct().flatten().sortedBy { it.offset }
 
-    private fun choose(text: String, groups: List<List<Candidate>>, node: String): List<Candidate?> {
-        val picks = pick(groups.map { group -> group.map { trial(text, it, node) } })
-        return groups.mapIndexed { index, group -> picks[index]?.let(group::get) }
+    private fun choose(text: String, candidates: List<Candidate>, node: String): Candidate? = candidates.firstOrNull {
+        ProgressManager.checkCanceled()
+        val probe = it.inline?.let { range ->
+            Candidate(listOf(Edit(range.startOffset, 0, "{="), Edit(range.endOffset, 0, "=}")))
+        }
+        (probe == null || passes(text, probe, InlineStyle.HIGHLIGHT.node)) && passes(text, it, node)
     }
 
     private fun balanced(url: String): Boolean {
@@ -76,11 +88,12 @@ class CarveInlineFormat(private val pick: (List<List<FormatTrial>>) -> List<Int?
         return depth == 0
     }
 
-    private fun trial(text: String, candidate: Candidate, node: String): FormatTrial {
+    private fun passes(text: String, candidate: Candidate, node: String): Boolean {
         val edits = candidate.tried
         val block = block(text, edits.first().offset, edits.last().let { it.offset + it.length })
         val word = candidate.content?.let { Edit(it.startOffset, it.length, "x") }
-        return FormatTrial(apply(text, block, listOfNotNull(word)), apply(text, block, edits.dropLast(1) + listOfNotNull(word) + edits.last()), node)
+        val after = apply(text, block, edits.dropLast(1) + listOfNotNull(word) + edits.last())
+        return check.onlyChanges(apply(text, block, listOfNotNull(word)), after, node)
     }
 
     /** [edits] are in document order; those at one offset apply in list order. */
@@ -94,11 +107,21 @@ class CarveInlineFormat(private val pick: (List<List<FormatTrial>>) -> List<Int?
         return result.append(text, from, block.endOffset).toString()
     }
 
-    /** The blank-line-delimited lines around the edit. */
+    /** The paragraph around the edit, cut to [CONTEXT_LINES] on each side so a long one stays cheap to parse. */
     private fun block(text: String, start: Int, end: Int): TextRange {
-        val from = BLANK_LINES.findAll(text.substring(0, start)).lastOrNull()?.let { it.range.last + 1 } ?: 0
-        val to = BLANK_LINES.find(text, end)?.range?.first ?: text.length
-        return TextRange(from, maxOf(to, end))
+        var from = text.lastIndexOf('\n', start - 1) + 1
+        repeat(CONTEXT_LINES) {
+            if (from == 0) return@repeat
+            val previous = text.lastIndexOf('\n', from - 2) + 1
+            if (text.substring(previous, from).isNotBlank()) from = previous else return@repeat
+        }
+        var to = text.indexOf('\n', end).let { if (it < 0) text.length else it }
+        repeat(CONTEXT_LINES) {
+            if (to == text.length) return@repeat
+            val next = text.indexOf('\n', to + 1).let { if (it < 0) text.length else it }
+            if (text.substring(to, next).isNotBlank()) to = next else return@repeat
+        }
+        return TextRange(from, to)
     }
 
     /** One group per line of a selection: the trimmed text, then the text without its block markers. */
@@ -152,7 +175,11 @@ class CarveInlineFormat(private val pick: (List<List<FormatTrial>>) -> List<Int?
     private fun additions(text: String, target: List<TextRange>, style: InlineStyle): List<Candidate> = target.flatMap { range ->
         if (style == InlineStyle.CODE) return@flatMap listOf(code(text, range))
         // Spans of the same style inside the target would nest or close it early.
-        val inner = spans(text, range, style).filter { range.contains(it.outer) }.flatMap { it.removal(style).edits }
+        val inner = spans(text, range, style).filter { range.contains(it.outer) }.sortedBy { it.outer.startOffset }
+            .fold(emptyList<Span>()) { kept, span ->
+                if (kept.isEmpty() || kept.last().outer.endOffset <= span.outer.startOffset) kept + span else kept
+            }
+            .flatMap { it.removal(style).edits }
         val content = range.takeIf { it.isEmpty }
         val marker = style.marker
         val forms = listOfNotNull((marker to marker).takeIf { style.bare }, "{$marker" to "$marker}")
@@ -173,6 +200,7 @@ class CarveInlineFormat(private val pick: (List<List<FormatTrial>>) -> List<Int?
             listOf(Edit(range.startOffset, 0, fence + before), Edit(range.endOffset, 0, after + fence)),
             range,
             listOf(Edit(range.startOffset, 0, fence), Edit(range.endOffset, 0, fence)),
+            range.takeUnless { it.isEmpty },
         )
     }
 
@@ -207,7 +235,7 @@ class CarveInlineFormat(private val pick: (List<List<FormatTrial>>) -> List<Int?
     }
 
     private companion object {
-        val BLANK_LINES = Regex("""\n[ \t]*\n""")
+        const val CONTEXT_LINES = 3
         val BACKTICKS = Regex("`+")
         val URL = Regex("""(?:https?://|mailto:)[^\s<>]+""")
         val BLOCK_PREFIX = Regex(

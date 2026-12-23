@@ -5,8 +5,9 @@ import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.project.Project
 import org.graalvm.polyglot.Context
 import org.graalvm.polyglot.Engine
+import org.graalvm.polyglot.PolyglotException
 import org.graalvm.polyglot.Source
-import org.markupcarve.carve.format.FormatTrial
+import org.markupcarve.carve.format.FormatCheck
 import org.markupcarve.carve.includes.CarveIncludeExpansion
 import org.markupcarve.carve.settings.CarveRenderer
 import org.markupcarve.carve.settings.CarveSettings
@@ -38,7 +39,7 @@ object CarveConverter {
     private val flattenSource by lazy { Source.newBuilder("js", CarveIncludeExpansion.FLATTEN_JS, "carve-flatten.js").build() }
     private val htmlRenderSource by lazy { Source.newBuilder("js", RENDER_HTML_JS, "carve-render.js").build() }
     private val markdownRenderSource by lazy { Source.newBuilder("js", RENDER_MARKDOWN_JS, "carve-render.js").build() }
-    private val sameDocumentSource by lazy { Source.newBuilder("js", SAME_DOCUMENT_JS, "carve-same-document.js").build() }
+    private val onlyStyleChangesSource by lazy { Source.newBuilder("js", ONLY_STYLE_CHANGES_JS, "carve-only-style-changes.js").build() }
     private val importOptionsSource by lazy {
         Source.newBuilder("js", "(function (from) { return { from: from }; })", "carve-import-options.js").build()
     }
@@ -198,23 +199,21 @@ object CarveConverter {
         }
     }
 
-    /**
-     * For each group, the index of the first trial whose two sources parse to the same document apart from
-     * wrappers of the trial's node type, or null when none does.
-     */
-    fun pickFormatTrials(groups: List<List<FormatTrial>>): List<Int?> = try {
+    /** Runs [body] with a check backed by one engine context. Fails when the engine does. */
+    fun <T> withFormatCheck(body: (FormatCheck) -> T): Result<T> = try {
         val runtime = runtime
         val bundleSource = checkNotNull(runtime.bundleSource) { "Bundled carve.iife.js is missing from the plugin." }
         newContext(runtime).use { context ->
             context.eval(bundleSource)
-            val same = context.eval(sameDocumentSource)
-            groups.map { trials ->
-                trials.indexOfFirst { same.execute(it.before, it.after, it.node).asBoolean() }.takeIf { it >= 0 }
-            }
+            val only = context.eval(onlyStyleChangesSource)
+            Result.success(body { before, after, node -> only.execute(before, after, node).asBoolean() })
         }
-    } catch (e: Exception) {
+    } catch (e: PolyglotException) {
         LOG.warn("Carve format check failed", e)
-        groups.map { null }
+        Result.failure(e)
+    } catch (e: IllegalStateException) {
+        LOG.warn("Carve format check failed", e)
+        Result.failure(e)
     }
 
     private fun renderWithJs(
@@ -291,40 +290,49 @@ object CarveConverter {
     /** The destination a link trial uses, so that the links already in the document still count. */
     const val NEW_LINK = "carve-format-link"
 
-    /** `(before, after, type) -> boolean`: [type] nodes count as their content, and positions do not count. */
-    private val SAME_DOCUMENT_JS = """
+    /**
+     * `(before, after, type) -> boolean`: whether the documents differ, and only in which content [type] nodes wrap.
+     * Positions do not count.
+     */
+    private val ONLY_STYLE_CHANGES_JS = """
         (function (before, after, type) {
-          var links = 0, nested = false;
-          function items(list) {
-            var out = [];
-            list.forEach(function (item) {
-              if (item && item.type === type && (type !== "link" || item.href === "$NEW_LINK")) {
-                if (type === "link" && (links || JSON.stringify(item.children).indexOf('"type":"link"') >= 0)) nested = true;
-                items(item.children || [{ type: "text", value: item.value }]).forEach(push);
-              } else {
-                push(plain(item));
+          function tree(source) { return carve.decorateLinks(carve.parse(source)); }
+          function read(tree, unwrap) {
+            var links = 0, nested = false;
+            function items(list) {
+              var out = [];
+              function push(item) {
+                var last = out[out.length - 1];
+                if (item && last && item.type === "text" && last.type === "text") last.value += item.value;
+                else out.push(item);
               }
-            });
-            function push(item) {
-              var last = out[out.length - 1];
-              if (item && last && item.type === "text" && last.type === "text") last.value += item.value;
-              else out.push(item);
+              list.forEach(function (item) {
+                var match = item && item.type === type && (type !== "link" || item.href === "$NEW_LINK");
+                if (!unwrap || !match) return push(plain(item));
+                if (type === "link" && links++) nested = true;
+                items(item.children || [{ type: "text", value: item.value }]).forEach(push);
+                if (type === "link") links--;
+              });
+              return out;
             }
-            return out;
+            function plain(value) {
+              if (Array.isArray(value)) return items(value);
+              if (!value || typeof value !== "object") return value;
+              var copy = {}, link = value.type === "link";
+              if (link && links++) nested = true;
+              Object.keys(value).sort().forEach(function (key) {
+                if (key !== "pos" && key !== "srcByteLength") copy[key] = plain(value[key]);
+              });
+              if (link) links--;
+              return copy;
+            }
+            var text = JSON.stringify(plain(tree));
+            return nested ? null : text;
           }
-          function plain(value) {
-            if (Array.isArray(value)) return items(value);
-            if (!value || typeof value !== "object") return value;
-            var copy = {}, link = value.type === "link";
-            if (link && links++) nested = true;
-            Object.keys(value).sort().forEach(function (key) {
-              if (key !== "pos" && key !== "srcByteLength") copy[key] = plain(value[key]);
-            });
-            if (link) links--;
-            return copy;
-          }
-          function read(source) { return JSON.stringify(plain(carve.decorateLinks(carve.parse(source)))); }
-          return read(before) === read(after) && !nested;
+          before = tree(before);
+          after = tree(after);
+          var content = read(after, true);
+          return content !== null && content === read(before, true) && read(after, false) !== read(before, false);
         })
     """.trimIndent()
 

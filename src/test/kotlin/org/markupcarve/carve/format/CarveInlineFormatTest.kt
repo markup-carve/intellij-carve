@@ -9,14 +9,15 @@ import org.markupcarve.carve.CarveConverter
 /** `«` and `»` mark the selection, `¦` a caret. */
 class CarveInlineFormatTest {
 
-    private val format = CarveInlineFormat(CarveConverter::pickFormatTrials)
+    private fun <T> format(body: CarveInlineFormat.() -> T): T =
+        CarveConverter.withFormatCheck { CarveInlineFormat(it).body() }.getOrThrow()
 
     private fun toggle(marked: String, style: InlineStyle): String {
         val caret = marked.indexOf('¦')
         val range = if (caret >= 0) TextRange(caret, caret)
         else TextRange(marked.indexOf('«'), marked.indexOf('»') - 1)
         val text = marked.filterNot { it in "«»¦" }
-        return format.toggle(text, listOf(range), style).asReversed()
+        return format { toggle(text, listOf(range), style) }.asReversed()
             .fold(text) { result, edit -> result.replaceRange(edit.offset, edit.offset + edit.length, edit.text) }
     }
 
@@ -73,8 +74,26 @@ class CarveInlineFormatTest {
     }
 
     @Test
+    fun codeKeepsTheBlockMarker() = check("«- item»", InlineStyle.CODE, "- `item`", "<code>item</code>")
+
+    @Test
+    fun linesThatTakeNoStyleDoNotDecideTheDirection() =
+        check("«*one*\n%% comment\n*two*»", InlineStyle.BOLD, "one\n%% comment\ntwo")
+
+    @Test
+    fun aLongParagraphStaysFast() {
+        val lines = List(200) { "line $it of a long paragraph with *some* text in it" }.joinToString("\n")
+        val started = System.nanoTime()
+        val edits = format { toggle(lines, listOf(TextRange(0, lines.length)), InlineStyle.ITALIC) }
+        assertEquals(400, edits.size)
+        val seconds = (System.nanoTime() - started) / 1_000_000_000
+        assertTrue("took $seconds s", seconds < 20)
+    }
+
+    @Test
     fun absorbsSpansOfTheSameStyle() {
         check("«*a* and *b*»", InlineStyle.BOLD, "*a and b*", "<strong>a and b</strong>")
+        check("«foo *a* and {*b*}»", InlineStyle.BOLD, "*foo a and b*", "<strong>foo a and b</strong>")
         check("«hello *world*»", InlineStyle.BOLD, "*hello world*", "<strong>hello world</strong>")
     }
 
@@ -105,6 +124,8 @@ class CarveInlineFormatTest {
         unchanged("[a](/«path»/)", InlineStyle.ITALIC)
         unchanged("see https://exa«mple».com")
         unchanged("::: «note»")
+        unchanged("«***»")
+        unchanged("| «a | b» |", InlineStyle.CODE)
         unchanged("| «a | b» |")
         unchanged("«a\\»")
         unchanged("*one «two* three»", InlineStyle.ITALIC)
@@ -138,7 +159,7 @@ class CarveInlineFormatTest {
 
     private fun link(marked: String): String? {
         val range = TextRange(marked.indexOf('«'), marked.indexOf('»') - 1)
-        return format.link(marked.filterNot { it in "«»" }, range)?.text
+        return format { link(marked.filterNot { it in "«»" }, range) }?.text
     }
 
     @Test
@@ -148,6 +169,7 @@ class CarveInlineFormatTest {
         assertEquals("[a *b* c]()", link("«a *b* c»"))
         assertEquals("[](https://en.wikipedia.org/wiki/A_(b))", link("«https://en.wikipedia.org/wiki/A_(b)»"))
         assertEquals(null, link("[«site»](old)"))
+        assertEquals(null, link("«https://example.com»/path"))
         assertEquals(null, link("«a] b»"))
         assertEquals(null, link("```\n«a»\n```"))
     }
