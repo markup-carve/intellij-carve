@@ -45,11 +45,19 @@ class CarveInlineFormat(private val check: FormatCheck) {
     fun toggle(text: String, ranges: List<TextRange>, style: InlineStyle): List<Edit> {
         val targets = targets(text, ranges)
         if (targets.isEmpty()) return emptyList()
+        context = (CONTEXT_LINES / targets.size).coerceAtLeast(MIN_CONTEXT_LINES)
         val removals = targets.map { choose(text, removals(text, it, style), style.node) }
         val additions = targets.filterIndexed { index, _ -> removals[index] == null }
             .mapNotNull { choose(text, additions(text, it, style), style.node) }
         // Lines that take no style, such as comments, have no say in the direction.
-        return merge(additions.ifEmpty { removals.filterNotNull() })
+        val chosen = additions.ifEmpty { removals.filterNotNull() }
+        val edits = merge(chosen)
+        // The narrow windows can miss a span that starts further up, so the whole change gets one more look.
+        if (context == CONTEXT_LINES || edits.isEmpty()) return edits
+        val whole = TextRange(0, text.length)
+        val contents = chosen.mapNotNull { it.content }
+        if (contents.isNotEmpty()) return edits
+        return edits.takeIf { check.onlyChanges(text, apply(text, whole, it), style.node) }.orEmpty()
     }
 
     /** The edit that turns the one line in [range] into a link, or null where a link cannot stand. */
@@ -76,8 +84,12 @@ class CarveInlineFormat(private val check: FormatCheck) {
         val probe = it.inline?.let { range ->
             Candidate(listOf(Edit(range.startOffset, 0, "{="), Edit(range.endOffset, 0, "=}")))
         }
-        (probe == null || passes(text, probe, InlineStyle.HIGHLIGHT.node)) && passes(text, it, node)
+        (probe == null || passes(masked(text, it.inline), probe, InlineStyle.HIGHLIGHT.node)) && passes(text, it, node)
     }
+
+    /** Hides characters in [range] that are fine in code or a URL but would disturb the probe's own braces. */
+    private fun masked(text: String, range: TextRange): String =
+        text.replaceRange(range.startOffset, range.endOffset, range.substring(text).replace(PROBE_SYNTAX, "x"))
 
     private fun balanced(url: String): Boolean {
         var depth = 0
@@ -107,16 +119,19 @@ class CarveInlineFormat(private val check: FormatCheck) {
         return result.append(text, from, block.endOffset).toString()
     }
 
-    /** The paragraph around the edit, cut to [CONTEXT_LINES] on each side so a long one stays cheap to parse. */
+    /** Lines of the paragraph that a trial sees on each side; fewer when many lines each need trials. */
+    private var context = CONTEXT_LINES
+
+    /** The paragraph around the edit, cut to [context] lines on each side so a long one stays cheap to parse. */
     private fun block(text: String, start: Int, end: Int): TextRange {
         var from = text.lastIndexOf('\n', start - 1) + 1
-        repeat(CONTEXT_LINES) {
+        repeat(context) {
             if (from == 0) return@repeat
             val previous = text.lastIndexOf('\n', from - 2) + 1
             if (text.substring(previous, from).isNotBlank()) from = previous else return@repeat
         }
         var to = text.indexOf('\n', end).let { if (it < 0) text.length else it }
-        repeat(CONTEXT_LINES) {
+        repeat(context) {
             if (to == text.length) return@repeat
             val next = text.indexOf('\n', to + 1).let { if (it < 0) text.length else it }
             if (text.substring(to, next).isNotBlank()) to = next else return@repeat
@@ -176,8 +191,9 @@ class CarveInlineFormat(private val check: FormatCheck) {
         if (style == InlineStyle.CODE) return@flatMap listOf(code(text, range))
         // Spans of the same style inside the target would nest or close it early.
         val inner = spans(text, range, style).filter { range.contains(it.outer) }.sortedBy { it.outer.startOffset }
-            .fold(emptyList<Span>()) { kept, span ->
-                if (kept.isEmpty() || kept.last().outer.endOffset <= span.outer.startOffset) kept + span else kept
+            .fold(ArrayList<Span>()) { kept, span ->
+                if (kept.isEmpty() || kept.last().outer.endOffset <= span.outer.startOffset) kept += span
+                kept
             }
             .flatMap { it.removal(style).edits }
         val content = range.takeIf { it.isEmpty }
@@ -235,7 +251,9 @@ class CarveInlineFormat(private val check: FormatCheck) {
     }
 
     private companion object {
-        const val CONTEXT_LINES = 3
+        const val CONTEXT_LINES = 120
+        const val MIN_CONTEXT_LINES = 3
+        val PROBE_SYNTAX = Regex("""[{}\\`]""")
         val BACKTICKS = Regex("`+")
         val URL = Regex("""(?:https?://|mailto:)[^\s<>]+""")
         val BLOCK_PREFIX = Regex(

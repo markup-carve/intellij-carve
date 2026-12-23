@@ -77,6 +77,18 @@ class CarveInlineFormatTest {
     fun codeKeepsTheBlockMarker() = check("«- item»", InlineStyle.CODE, "- `item`", "<code>item</code>")
 
     @Test
+    fun codeTakesTextThatIsHalfOfOtherMarkup() {
+        check("Use «{=» for markup", InlineStyle.CODE, "Use `{=` for markup", "<code>{=</code>")
+        check("in «C:\\dir\\» now", InlineStyle.CODE, "in `C:\\dir\\` now", "<code>C:\\dir\\</code>")
+    }
+
+    @Test
+    fun seesSpansThatStartManyLinesAbove() {
+        unchanged("`a\nb\nc\nd\ne\n«fifth»\ng`")
+        check("*a\nb\nc\nd\ne\n«fifth»\ng*", InlineStyle.BOLD, "a\nb\nc\nd\ne\nfifth\ng")
+    }
+
+    @Test
     fun linesThatTakeNoStyleDoNotDecideTheDirection() =
         check("«*one*\n%% comment\n*two*»", InlineStyle.BOLD, "one\n%% comment\ntwo")
 
