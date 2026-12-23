@@ -1,0 +1,91 @@
+name: Bug report
+description: Something in the Carve plugin does not work in your JetBrains IDE.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If the same Carve source also renders wrong in the [playground](https://markup-carve.github.io/carve/), the bug is in the engine: please report it in [carve-js](https://github.com/markup-carve/carve-js/issues) instead.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Preview
+        - Syntax highlighting
+        - Diagnostics, completion or navigation
+        - Editing, formatting or paste
+        - Export or import
+        - Installation or settings
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: ide
+    attributes:
+      label: IDE and version
+      description: Copy it from Help | About.
+      placeholder: "PhpStorm 2026.3, build PS-263.1234.56"
+    validations:
+      required: true
+
+  - type: input
+    id: plugin
+    attributes:
+      label: Carve plugin version
+      description: Shown in Settings | Plugins.
+      placeholder: "0.2.3"
+    validations:
+      required: true
+
+  - type: input
+    id: server
+    attributes:
+      label: LSP4IJ and Node.js versions
+      description: Only for diagnostics, completion or navigation. Write "not installed" if either is missing.
+      placeholder: "LSP4IJ 0.30.3, Node.js 22.12"
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Linux
+        - macOS
+        - Windows
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a .crv file with the source below
+        2. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: source
+    attributes:
+      label: Carve source
+      description: The smallest document that shows the problem.
+      render: text
+
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what did you expect?
+      description: Screenshots help for preview and highlighting problems.
+    validations:
+      required: true
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Log excerpt
+      description: From Help | Show Log. Look for "carve" near the time of the problem, and remove private paths.
+      render: text
