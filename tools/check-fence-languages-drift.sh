@@ -31,11 +31,16 @@ if ! diff -q "$local_file" "$remote_file" >/dev/null; then
   echo "Re-copy tools/fence-languages.json, then run node tools/generate-fence-languages.mjs."
   exit 1
 fi
+# The csv and tsv grammars are ports: the local copies also close at their fence, so they never equal
+# upstream. These are the upstream files they were ported from. Port a change first, then update the hash.
+declare -A ported=(
+  [csv]=079293d8fba090dee97cffe20fbc7e43741b468229b1376e9f6e576388a59241
+  [tsv]=5163cfae5071f2c5c74de83834819b2ab3e688013c39eaa4aec19a8084612510
+)
 for language in csv tsv; do
-  local_grammar="$here/../src/main/resources/textmate/$language.tmLanguage.json"
   remote_grammar="$upstream/textmate/$language.tmLanguage.json"
-  if [[ ! -f "$remote_grammar" ]] || ! diff -q "$local_grammar" "$remote_grammar" >/dev/null; then
-    echo "The vendored $language grammar differs from carve-grammars: $remote_grammar" >&2
+  if ! printf '%s  %s\n' "${ported[$language]}" "$remote_grammar" | sha256sum --check --status; then
+    echo "carve-grammars changed its $language grammar since it was ported: $remote_grammar" >&2
     exit 1
   fi
 done
