@@ -51,6 +51,16 @@ class CarveFileMoveTest : HeavyPlatformTestCase() {
         }
     }
 
+    /** Gives edits that should not come the time to arrive. */
+    private fun settle() {
+        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
+        while (System.nanoTime() < end) {
+            PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+            Thread.sleep(20)
+        }
+        root.refresh(false, true)
+    }
+
     private fun write(path: String, text: String): VirtualFile = WriteAction.computeAndWait<VirtualFile, Throwable> {
         val parent = VfsUtil.createDirectoryIfMissing(root, path.substringBeforeLast('/', ""))
         parent.createChildData(this, path.substringAfterLast('/')).also { VfsUtil.saveText(it, text) }
@@ -89,6 +99,43 @@ class CarveFileMoveTest : HeavyPlatformTestCase() {
         pumpUntil("the moved links are updated") { "docs/" in text(index) && "../" in text(guide) }
         assertEquals("See [guide](docs/guide.crv#setup).\n\n{{ docs/guide.crv }}\n", text(index))
         assertEquals("= Setup\n\nBack to [index](../index.crv).\n", text(guide))
+        settle()
+        assertNull("the old file is not recreated", root.findChild("guide.crv"))
+    }
+
+    fun testMovedFoldersKeepTheirLinks() {
+        val index = write("index.crv", "See [guide](docs/guide.crv).\n")
+        val guide = write("docs/guide.crv", "Back to [index](../index.crv).\n")
+        val dest = WriteAction.computeAndWait<VirtualFile, Throwable> { root.createChildDirectory(this, "dest") }
+        startServer(index, guide)
+
+        val psi = PsiManager.getInstance(project)
+        MoveFilesOrDirectoriesProcessor(
+            project, arrayOf(psi.findDirectory(guide.parent)!!), psi.findDirectory(dest)!!, false, false, null, null,
+        ).run()
+
+        pumpUntil("the moved links are updated") { "dest/" in text(index) && "../../" in text(guide) }
+        assertEquals("See [guide](dest/docs/guide.crv).\n", text(index))
+        assertEquals("Back to [index](../../index.crv).\n", text(guide))
+        settle()
+        assertNull("the old folder is not recreated", root.findChild("docs"))
+    }
+
+    fun testDocumentsInARenamedFolderStayKnown() {
+        val index = write("index.crv", "See [guide](docs/guide.crv).\n")
+        val guide = write("docs/guide.crv", "Back to [index](../index.crv).\n")
+        startServer(index, guide)
+
+        val psi = PsiManager.getInstance(project)
+        RenameProcessor(project, psi.findDirectory(guide.parent)!!, "manual", false, false).run()
+        pumpUntil("the folder link is updated") { "manual/" in text(index) }
+        settle()
+        RenameProcessor(project, psi.findFile(index)!!, "start.crv", false, false).run()
+
+        pumpUntil("the link in the renamed folder is updated") { "start" in text(guide) }
+        assertEquals("Back to [index](../start.crv).\n", text(guide))
+        settle()
+        assertNull("the old folder is not recreated", root.findChild("docs"))
     }
 
     fun testRenamingAFileUpdatesLinksToIt() {
