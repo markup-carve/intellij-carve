@@ -376,10 +376,13 @@ object CarveConverter {
               return (node.children || []).some(function (child) { return cutsUrl(child, bytes, start, end); });
             }
             var raw = decodeURIComponent(escape(bytes.slice(node.pos.startOffset, node.pos.endOffset)));
-            var pattern = /(?:https?:\/\/|mailto:)[^\s<>]+/g, match;
+            var pattern = /(?:https?:\/\/|[Mm][Aa][Ii][Ll][Tt][Oo]:)[^\s<>]+/g, match, at = 0, to = node.pos.startOffset;
             while ((match = pattern.exec(raw))) {
-              var from = node.pos.startOffset + utf8(raw.slice(0, match.index)).length;
-              var to = from + utf8(match[0].replace(/[.,;:!?'")\]]+$/, "")).length;
+              var url = match[0].replace(/[.,;:!?'")\]]+$/, "");
+              if (!/^(?:https?:\/\/|mailto:)./i.test(url)) continue;
+              var from = to + utf8(raw.slice(at, match.index)).length;
+              at = match.index + url.length;
+              to = from + utf8(url).length;
               if (from < end && to > start && (from < start || to > end)) return true;
             }
             return false;

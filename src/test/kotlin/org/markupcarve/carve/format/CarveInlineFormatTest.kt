@@ -89,6 +89,8 @@ class CarveInlineFormatTest {
         assertEquals("$items`five` `six`", toggle("$items«five» `six`", InlineStyle.CODE))
         unchanged("see «https://example.com»/path", InlineStyle.CODE)
         check("[https://example.com/«path»](old)", InlineStyle.CODE, "[https://example.com/`path`](old)")
+        unchanged("«Mailto:foo@ex»ample.com", InlineStyle.CODE)
+        check("Type «https»://.", InlineStyle.CODE, "Type `https`://.")
         check("«{^abc^}»", InlineStyle.CODE, "`{^abc^}`")
         check("ü é «word» ö", InlineStyle.CODE, "ü é `word` ö")
     }
