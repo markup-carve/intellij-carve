@@ -1,25 +1,35 @@
 package org.markupcarve.carve.preview
 
+import com.intellij.icons.AllIcons
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.openapi.actionSystem.ActionToolbar
+import com.intellij.openapi.actionSystem.ActionUpdateThread
+import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CustomShortcutSet
+import com.intellij.openapi.actionSystem.DefaultActionGroup
+import com.intellij.openapi.actionSystem.Presentation
+import com.intellij.openapi.actionSystem.Separator
+import com.intellij.openapi.actionSystem.ex.CustomComponentAction
+import com.intellij.openapi.actionSystem.impl.ActionButtonWithText
 import com.intellij.openapi.project.DumbAwareAction
+import com.intellij.openapi.project.DumbAwareToggleAction
+import com.intellij.ui.JBColor
+import com.intellij.util.ui.JBUI
 import org.markupcarve.carve.settings.CarveSettings
 import java.awt.BorderLayout
-import java.awt.Dimension
 import java.awt.event.KeyEvent
-import javax.swing.ButtonGroup
-import javax.swing.JButton
+import javax.swing.Icon
 import javax.swing.JComponent
 import javax.swing.JPanel
-import javax.swing.JScrollPane
 import javax.swing.JSplitPane
-import javax.swing.JToggleButton
-import javax.swing.JToolBar
 import javax.swing.KeyStroke
 
-internal enum class EditorMode(val label: String) {
-    EDITOR("Editor only"), BOTH("Editor and preview"), PREVIEW("Preview only");
+internal enum class EditorMode(val label: String, val icon: Icon) {
+    EDITOR("Editor only", AllIcons.General.LayoutEditorOnly),
+    BOTH("Editor and preview", AllIcons.General.LayoutEditorPreview),
+    PREVIEW("Preview only", AllIcons.General.LayoutPreviewOnly);
 
     companion object {
         fun restore(value: String?) = entries.firstOrNull { it.name == value } ?: BOTH
@@ -32,72 +42,81 @@ internal class CarveEditorView(
     private val settings: CarveSettings,
     private val parentDisposable: Disposable,
     initial: EditorMode,
-    remember: (EditorMode) -> Unit,
+    private val remember: (EditorMode) -> Unit,
 ) : JPanel(BorderLayout()) {
     private val split = JSplitPane(JSplitPane.HORIZONTAL_SPLIT, editor, preview).apply {
         resizeWeight = 0.5
     }
-    private val reset = JButton()
     private var dividerProportion = 0.5
     var mode = initial
         private set
-    private val toggles = HashMap<EditorMode, JToggleButton>()
+    val actions: List<AnAction> = EditorMode.entries.map(::ModeAction) + Separator.getInstance() + listOf(
+        ZoomAction("Zoom out", AllIcons.General.ZoomOut, KeyEvent.VK_MINUS) { settings.previewZoom -= 10 },
+        ResetZoomAction(),
+        ZoomAction("Zoom in", AllIcons.General.ZoomIn, KeyEvent.VK_EQUALS) { settings.previewZoom += 10 },
+    )
+    private val toolbar = ActionManager.getInstance().createActionToolbar("CarveEditorView", DefaultActionGroup(actions), true)
 
     /** Navigation to a source position needs the editor pane; preview-only switches to both panes. */
     fun revealSource() {
-        if (mode == EditorMode.PREVIEW) toggles.getValue(EditorMode.BOTH).doClick(0)
+        if (mode == EditorMode.PREVIEW) select(EditorMode.BOTH)
     }
 
     init {
-        val toolbar = JToolBar().apply { isFloatable = false }
-        val group = ButtonGroup()
-        for (choice in EditorMode.entries) {
-            val toggle = JToggleButton(choice.label, choice == initial)
-            toggles[choice] = toggle
-            group.add(toggle)
-            toolbar.add(toggle)
-            toggle.addActionListener {
-                if (mode == choice) return@addActionListener
-                if (mode == EditorMode.BOTH) saveDivider()
-                mode = choice
-                updateLayoutMode()
-                remember(choice)
-            }
-        }
-        toolbar.addSeparator()
-        toolbar.add(zoomButton(JButton("−"), "Zoom out", KeyEvent.VK_MINUS) { settings.previewZoom -= 10 })
-        toolbar.add(zoomButton(reset, "Reset zoom", KeyEvent.VK_0) { settings.previewZoom = 100 })
-        toolbar.add(zoomButton(JButton("+"), "Zoom in", KeyEvent.VK_EQUALS) { settings.previewZoom += 10 })
-        add(object : JScrollPane(toolbar) {
-            override fun getPreferredSize(): Dimension = super.getPreferredSize().apply {
-                if (this@CarveEditorView.width in 1 until width) {
-                    height += horizontalScrollBar.preferredSize.height
-                }
-            }
-        }.apply {
-            border = null
-            verticalScrollBarPolicy = JScrollPane.VERTICAL_SCROLLBAR_NEVER
-            horizontalScrollBar.unitIncrement = 24
-        }, BorderLayout.NORTH)
+        toolbar.targetComponent = this
+        toolbar.component.border = JBUI.Borders.customLineBottom(JBColor.border())
+        add(toolbar.component, BorderLayout.NORTH)
         add(split, BorderLayout.CENTER)
         settings.observeView(parentDisposable, ::refresh)
         refresh()
         updateLayoutMode()
     }
 
-    private fun zoomButton(button: JButton, label: String, key: Int, change: () -> Unit): JButton {
-        val shortcut = KeyStroke.getKeyStroke(key, KeyEvent.CTRL_DOWN_MASK or KeyEvent.ALT_DOWN_MASK)
-        button.toolTipText = "$label (Ctrl+Alt+${KeyEvent.getKeyText(key)})"
-        button.accessibleContext.accessibleName = label
-        button.addActionListener { change() }
-        object : DumbAwareAction(label) {
-            override fun actionPerformed(e: AnActionEvent) = change()
-        }.registerCustomShortcutSet(CustomShortcutSet(shortcut), this, parentDisposable)
-        return button
+    private fun select(choice: EditorMode) {
+        if (mode == choice) return
+        if (mode == EditorMode.BOTH) saveDivider()
+        mode = choice
+        updateLayoutMode()
+        remember(choice)
+        toolbar.updateActionsAsync()
+    }
+
+    private inner class ModeAction(private val choice: EditorMode) : DumbAwareToggleAction(choice.label, null, choice.icon) {
+        override fun getActionUpdateThread() = ActionUpdateThread.EDT
+        override fun isSelected(e: AnActionEvent) = mode == choice
+        override fun setSelected(e: AnActionEvent, state: Boolean) = select(choice)
+    }
+
+    private open inner class ZoomAction(label: String, icon: Icon?, key: Int, private val change: () -> Unit) :
+        DumbAwareAction(label, null, icon) {
+        init {
+            // On the button itself, the shortcut of the reset would underline a digit of the percentage.
+            DumbAwareAction.create { change() }.registerCustomShortcutSet(
+                CustomShortcutSet(KeyStroke.getKeyStroke(key, KeyEvent.CTRL_DOWN_MASK or KeyEvent.ALT_DOWN_MASK)),
+                this@CarveEditorView, parentDisposable,
+            )
+            val hint = "$label (Ctrl+Alt+${KeyEvent.getKeyText(key)})"
+            templatePresentation.setText(hint, false)
+            // A button with text takes its tooltip from the description.
+            if (icon == null) templatePresentation.description = hint
+        }
+
+        override fun getActionUpdateThread() = ActionUpdateThread.EDT
+        override fun actionPerformed(e: AnActionEvent) = change()
+    }
+
+    /** Shows the current zoom, and tells a screen reader what the button does. */
+    private inner class ResetZoomAction : ZoomAction("Reset zoom", null, KeyEvent.VK_0, { settings.previewZoom = 100 }), CustomComponentAction {
+        override fun update(e: AnActionEvent) = e.presentation.setText("${settings.previewZoom}%", false)
+
+        override fun createCustomComponent(presentation: Presentation, place: String): JComponent =
+            ActionButtonWithText(this, presentation, place, ActionToolbar.DEFAULT_MINIMUM_BUTTON_SIZE).apply {
+                accessibleContext.accessibleName = "Reset zoom"
+            }
     }
 
     private fun refresh() {
-        reset.text = "${settings.previewZoom}%"
+        toolbar.updateActionsAsync()
         val orientation = if (settings.verticalSplit) JSplitPane.VERTICAL_SPLIT else JSplitPane.HORIZONTAL_SPLIT
         if (split.orientation != orientation) {
             split.orientation = orientation
