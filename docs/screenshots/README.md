@@ -1,28 +1,29 @@
 # Marketplace screenshots
 
-The checked-in images are captures from a running sandbox IDE. Use these captions
-when uploading them under **Media** on the JetBrains Marketplace listing:
+The checked-in images are captures from a running sandbox IDE, listed in the order
+of the JetBrains Marketplace listing. The listing itself has no caption field:
 
 | File | Caption |
 |------|---------|
 | `live-preview.png` | Write Carve beside a live HTML preview. |
 | `theme-dark.png` | Preview follows the IDE's dark theme. |
-| `highlighting.png` | Syntax highlighting covers Carve documents. |
+| `formatting-toolbar.png` | Format selected text from a floating toolbar. |
 | `quick-fix.png` | Find markup problems and apply quick fixes. |
 | `completion.png` | Complete local file paths as you write. |
 | `export.png` | Export documents to HTML or PDF. |
-| `includes.png` | Preview and package documents with includes. |
-| `import.png` | Convert Markdown and HTML into Carve. |
-| `formatting-toolbar.png` | Format selected text from a floating toolbar. |
 | `document-graph.png` | See how your documents link to each other. |
+| `highlighting.png` | Syntax highlighting covers Carve documents. |
+| `import.png` | Convert Markdown and HTML into Carve. |
+| `includes.png` | Preview and package documents with includes. |
 
 ## Capture them again
 
-Start the sandbox with `./gradlew runIde`. The first three show
-[sample.crv](../../examples/sample.crv). For the other five, open a copy of
-[field-trip](field-trip/) as a trusted project so the preview can resolve local
-includes. Enable LSP4IJ and make Node.js 20+ available for the quick fix and
-completion shots. Open `trip.crv` and restore the original text after each shot.
+Start the sandbox with `./gradlew runIde`. `live-preview.png`, `theme-dark.png`
+and `highlighting.png` show [sample.crv](../../examples/sample.crv); run
+`carve fmt -w` on it first so that it uses the current spelling. For the others,
+open a copy of [field-trip](field-trip/) as a trusted project so the preview can
+resolve local includes. Enable LSP4IJ and make Node.js 20+ available for the
+quick fix and completion shots. Open `trip.crv` and restore the original text after each shot.
 
 | Save as | What to show |
 |---------|--------------|
@@ -43,8 +44,9 @@ In the [listing](https://plugins.jetbrains.com/plugin/32204-carve) administratio
 page, set **Documentation** to https://markup-carve.github.io/carve/ and
 **Issue tracker** to https://github.com/markup-carve/intellij-carve/issues.
 Keep **Formatting** and add **Editor**, **Viewer**, and **Productivity**.
-Under **Media**, lead with the split preview and add each missing feature once,
-using the captions above.
+Under **Media**, upload the images in the order of the first table, light and dark
+preview first. New uploads go to the end, so a changed order needs a new upload.
+The listing leaves out `includes.png`, which is nearly the same as `export.png`.
 
 After saving, check the public fields and image URLs with:
 

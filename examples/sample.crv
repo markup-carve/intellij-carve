@@ -1,9 +1,9 @@
----yaml
+---
 title: Carve sample
 author: markup-carve
 ---
 
-# Carve sample
+= Carve sample
 
 Carve uses visual mnemonics: /italic/ leans, *bold* is heavy, {_underline_} sits
 below, {~strike~} runs through, and {=highlight=} stands out. Superscript and
@@ -19,10 +19,9 @@ A mention @markup-carve and a #carve tag, plus an HTML abbreviation.
 [^fn]: Footnotes are resolved by label and collected at the end.
 
 [repo]: https://github.com/markup-carve/carve
-
 %% this whole line is a comment, and so is the trailing one below
 
-## Lists %% trailing comment
+== Lists %% trailing comment
 
 A list starts after a blank line; a marker directly under text is paragraph text:
 
@@ -38,16 +37,16 @@ A list starts after a blank line; a marker directly under text is paragraph text
 . ordered
 . items, numbered by the renderer
 
-## Quote and code
+== Quote and code
 
 > A blockquote line.
 > Continued.
 
 ```php
-echo (new \Carve\CarveConverter())->convert('# Hi');
+echo Carve::render('= Hi');
 ```
 
-## Tables
+== Tables
 
 Header cells use `|=`; `|={>}` right-aligns and `|={~}` centers a column:
 
@@ -56,7 +55,7 @@ Header cells use `|=`; `|={>}` right-aligns and `|={~}` centers a column:
 | Highlight | `=x=`      | core     |
 ^ Inline marks at a glance
 
-### Rowspan and colspan
+=== Rowspan and colspan
 
 `^` extends the cell above (rowspan); `<` merges into the cell at left (colspan):
 
@@ -65,7 +64,7 @@ Header cells use `|=`; `|={>}` right-aligns and `|={~}` centers a column:
 | ^         | Banana | $0.50     |
 | Total     | <      | $1.50     |
 
-### A table inside a list item
+=== A table inside a list item
 
 A block indented to the item's content column belongs to the list item:
 
@@ -76,31 +75,31 @@ A block indented to the item's content column belongs to the list item:
   | Q2       | 140         |
 - Next steps follow as an ordinary item.
 
-## Image with caption
+== Image with caption
 
 ![Carve logo](logo.svg)
 ^ Figure 1: a caption attached with `^`
 
-## Definition list
+== Definition list
 
 :: color
 :: colour
-:  The visual property of objects.
+: The visual property of objects.
 
-## Math
+== Math
 
 Inline $`E = mc^2` stays crisp; display math gets its own block:
 
 $$`\int_0^1 x\,dx = \tfrac{1}{2}`
 
-## Inline extras
+== Inline extras
 
 A hard line break ends this line\
 and continues on the next. An inline span carries attributes:
-[flagged]{.featured #note-1}. Smart typography turns "quotes", -- dashes, and
+[flagged]{#note-1 .featured}. Smart typography turns "quotes", -- dashes, and
 ... into typographic forms automatically.
 
-## Admonitions
+== Admonitions
 
 ::: note
 Heads up - canonical types render as `<aside class="admonition note">`.
@@ -114,7 +113,7 @@ A quoted title becomes an `admonition-title`.
 A non-canonical type renders as a generic `<div>` with that class.
 :::
 
-## Cross-reference and break
+== Cross-reference and break
 
 See </#Carve-sample> to jump back to the top.
 
@@ -122,8 +121,8 @@ See </#Carve-sample> to jump back to the top.
 
 Attributes attach to blocks too, on the line above the block they describe.
 
-{.featured #styled}
-## Styled heading
+{#styled .featured}
+== Styled heading
 
 Per-item classes ride an inline span (`[text]{.class}`); carve-js drops a bare
 `{.class}` line under an item, so the span form is what actually emits a class:
@@ -131,7 +130,7 @@ Per-item classes ride an inline span (`[text]{.class}`); carve-js drops a bare
 - [ ] [needs fixing]{.error}
 - [x] [shipped]{.success}
 
-## Extension showcase
+== Extension showcase
 
 Verifies the live-preview hydration: language badge, header caption, tabs,
 spoiler, details, mermaid, chart, and math (each should render in preview).
@@ -148,6 +147,7 @@ A code group switches panels on tab click:
 ```js [JavaScript]
 const x = 1;
 ```
+
 ```ts [TypeScript]
 const x: number = 1;
 ```
@@ -159,6 +159,7 @@ A tab set:
 ::: tab [First]
 First panel body.
 :::
+
 ::: tab [Second]
 Second panel body.
 :::
@@ -186,7 +187,7 @@ A chart:
 {"type":"bar","data":{"labels":["Q1","Q2","Q3"],"datasets":[{"label":"Sales","data":[12,19,7]}]}}
 ```
 
-Display math uses a `` ```math `` fence, inline math $`a^2 + b^2 = c^2`.
+Display math uses a ` ```math ` fence, inline math $`a^2 + b^2 = c^2`.
 
 ```math
 \int_0^1 x^2 \, dx = \frac{1}{3}
