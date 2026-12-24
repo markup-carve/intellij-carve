@@ -20,7 +20,7 @@ plugins {
 }
 
 group = "org.markupcarve"
-version = "0.2.3"
+version = "0.2.4"
 
 repositories {
     mavenCentral()

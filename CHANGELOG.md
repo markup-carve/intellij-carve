@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-23
+
+This release adds formatting shortcuts and paste conversion to the Carve editor, and links now follow a file when you move or rename it.
+
+### Fixes
+
+- Indented code fences, fences and tables inside definitions, and table continuation rows are highlighted the way the preview renders them (#387).
+- With LSP4IJ, go to definition, find references and rename follow included files and numbered cross-references the way they render (#394).
+
+### Improvements
+
+- Format selected text as bold, italic, underline, strikethrough, highlight, inline code or a link from the selection toolbar or the context menu. Ctrl+B and Ctrl+I work on a selection (#393).
+- Moving or renaming a file or folder updates the links, images and includes that point to it, and the relative links inside a moved document. This needs LSP4IJ 0.30.3 or newer (#394).
+- Pasted HTML becomes Carve, spreadsheet cells become a table, and pasted or dropped images are saved beside the document (#386).
+- Switch each file between editor, preview and both, stack the panes, and zoom the preview (#385, #397).
+- **Show Backlinks** and **Show Document Graph** list the links between your documents and open them at their source. Both need LSP4IJ (#384, #391).
+- The plugin description says that the plugin is free and what works offline (#383, #399).
+
+**Full Changelog**: https://github.com/markup-carve/intellij-carve/compare/0.2.3...0.2.4
+
 ## [0.2.3] - 2026-12-19
 
 Carve 0.2.3 highlights attribute blocks on fence and div openers, keeps code fences inside their list items and quotes, and moves the preview, export and checks to the Carve 0.2.3 engine.
