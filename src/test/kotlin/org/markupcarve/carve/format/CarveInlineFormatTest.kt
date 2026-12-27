@@ -169,12 +169,17 @@ class CarveInlineFormatTest {
 
     @Test
     fun keepsEveryKindOfListMarker() {
-        for (marker in listOf("- [!]", "iv.", "-{#id}", "::", "- [-]", "2)")) {
+        for (marker in listOf("- [!]", ".", "iv.", "-{#id}", "::", "- [-]", "2)")) {
             check("«$marker item»", InlineStyle.BOLD, "$marker *item*", "<strong>item</strong>")
         }
         val attached = "- a\n+\n```\nx\n```"
         val styled = toggle("«$attached»", InlineStyle.BOLD)
         assertEquals(CarveConverter.toHtml(attached), CarveConverter.toHtml(styled).replace(Regex("</?strong>"), ""))
+    }
+
+    @Test
+    fun aDotAfterAnotherMarkerIsText() {
+        check("«# . item»", InlineStyle.BOLD, "# *. item*")
     }
 
     @Test

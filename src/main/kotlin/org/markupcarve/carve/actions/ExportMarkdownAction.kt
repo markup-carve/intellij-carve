@@ -40,7 +40,7 @@ class ExportMarkdownAction : AnAction() {
             val markdown = CarveConverter.toMarkdown(content)
             ApplicationManager.getApplication().invokeLater {
                 try {
-                    wrapper.file.writeText(markdown)
+                    wrapper.file.writeText(markdown.getOrThrow())
                     Messages.showInfoMessage(
                         project,
                         "Exported to ${wrapper.file.absolutePath}",
