@@ -19,6 +19,24 @@ class CarveMarkerScannerTest {
         assertEquals(listOf("###" to CarveColors.HEADING_MARKER), covered("### Title\n"))
     }
 
+    /** Each of these overflowed the stack of `java.util.regex`. */
+    @Test
+    fun longAttributeBlocksAreScanned() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        for (quote in listOf("\"", "'")) {
+            val value = "A\\$quote}".repeat(20_000)
+            assertEquals(listOf(dash), covered("-{title=$quote$value$quote} item\n"))
+            assertEquals(listOf("a." to CarveColors.LIST_MARKER), covered("a.{title=$quote$value$quote}  item\n"))
+            assertEquals(
+                listOf("#" to CarveColors.HEADING_MARKER),
+                covered("{title=$quote$value$quote}\n# Heading\n"),
+            )
+            // Unclosed, so the brace is text and the line is prose.
+            assertEquals(none, covered("-{title=$quote$value} item\n"))
+        }
+        assertEquals(listOf(dash), covered("-{${".a ".repeat(20_000)}} item\n"))
+    }
+
     @Test
     fun bulletAndOrdered() {
         assertEquals(listOf("-" to CarveColors.LIST_MARKER), covered("- item\n"))
