@@ -49,7 +49,7 @@ class ExportFlattenedCarveAction : AnAction() {
                 Messages.showInfoMessage(
                     project,
                     "Wrote ${wrapper.file.absolutePath}\n\n" +
-                        CarveFlattenReport.summary(flattened.warnings, flattened.dependencies),
+                        CarveFlattenReport.summary(flattened),
                     TITLE,
                 )
             }

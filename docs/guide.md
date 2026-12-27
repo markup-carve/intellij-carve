@@ -315,9 +315,11 @@ long file.
 
 The files are copied, not merged. To merge them, **Export Self-Contained Carve**
 writes the document as one `.crv` file with every include expanded, and
-**Copy as a Single Document** puts the same text on the clipboard. Both report
-the ids they renamed and the targets they could not read. The preview expands
-includes as well.
+**Copy as a Single Document** puts the same text on the clipboard. An include
+that did not expand, such as a missing file or section, stays a directive, and
+both actions name it and the reason. When one file would render differently,
+as when two files each define the footnote `[^1]`, both refuse and write
+nothing. The preview expands includes as well.
 
 ## About Carve
 
