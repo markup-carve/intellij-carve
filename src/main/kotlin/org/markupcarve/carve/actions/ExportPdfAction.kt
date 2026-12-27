@@ -48,7 +48,7 @@ class ExportPdfAction : AnAction() {
                 if (tool.kind == PdfExportTools.Kind.CRV2PDF) {
                     input.writeText(content)
                 } else {
-                    val html = CarveConverter.toHtml(content, project)
+                    val html = CarveConverter.renderHtml(content, project).getOrThrow()
                     val page = CarveHtmlExport.page(file.nameWithoutExtension, html)
                     val base = sourceDir?.takeIf { it != inputDir }?.toUri()?.toASCIIString()
                     input.writeText(if (base == null) page else page.replace("<head>", "<head>\n    <base href=\"$base\">"))
