@@ -25,14 +25,14 @@ internal sealed interface TransferContent {
             private set
 
         @Volatile
-        private var edges: Pair<Int?, Int?> = null to null
+        private var edges = emptyList<CarveConverter.EdgeSpan>()
 
         override fun convert(parent: Path, folder: String): String? {
             val carve = CarveConverter.importToCarve(html, CarveImportFormat.HTML).getOrNull()
                 ?.removeSuffix("\n")?.takeIf { it.isNotBlank() } ?: return null
             // The importer separates top-level blocks by a blank line; a definition alone may render nothing.
             block = "\n\n" in carve || !INLINE.matches(CarveConverter.toHtml(carve).trim())
-            if (!block) edges = CarveConverter.bareEdges(carve)
+            if (!block) edges = CarveConverter.edgeSpans(carve)
             return carve
         }
 
@@ -40,13 +40,9 @@ internal sealed interface TransferContent {
         fun fit(carve: String, text: CharSequence, range: TextRange): String {
             val before = range.startOffset > 0 && joins(Character.codePointBefore(text, range.startOffset))
             val after = range.endOffset < text.length && joins(Character.codePointAt(text, range.endOffset))
-            val head = edges.first?.takeIf { before || after && it == carve.length }
-            val tail = edges.second?.takeIf { after && head != carve.length }
-            return buildString {
-                append(carve)
-                if (tail != null) append('}').insert(tail, '{')
-                if (head != null) insert(head, '}').insert(0, '{')
-            }
+            return edges.filter { before && it.start == 0 || after && it.end == carve.length }
+                .sortedByDescending { it.start }
+                .fold(carve) { result, span -> result.replaceRange(span.start, span.end, span.braced) }
         }
 
         private fun joins(codePoint: Int) = WORD.matches(Character.toString(codePoint))

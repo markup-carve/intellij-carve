@@ -55,7 +55,10 @@ class TransferContentTest {
     }
 
     @Test
-    fun joiningAWordKeepsEscapes() {
+    fun joiningAWordKeepsEscapesAndAttributes() {
+        assertEquals("{*bold*}{.x}", paste("<b class=\"x\">bold</b>", "n", "a"))
+        val nested = paste("<b>a{*y</b>", "n", "a")
+        assertTrue(nested, "<strong>a{*y</strong>" in CarveConverter.toHtml("n${nested}a"))
         assertEquals("\\\\", paste("<p>\\</p>", "C:\\", "abc"))
         assertEquals("\\@anna {*test*}", paste("<p>@anna <b>test</b></p>", "n", "s"))
     }
