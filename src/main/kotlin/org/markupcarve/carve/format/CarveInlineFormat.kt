@@ -269,7 +269,8 @@ class CarveInlineFormat(private val check: FormatCheck) {
         val BACKTICKS = Regex("`+")
         val URL = Regex("""(?:https?://|mailto:)[^\s<>]+""")
         val BLOCK_PREFIX = Regex(
-            """^[ \t]*(?:(?:>|\+|\||\|=|\^|::?|={1,6}|#{1,6}|\[[^\]\s]?.?]|(?:[-*]|(?:\d+|[A-Za-z]|[ivxlcdmIVXLCDM]+)[.)]|\.)(?:\{[^}\n]*})?)[ \t]+)*""",
+            // The bare dot only at the start of the line: after another marker it is often text.
+            """^[ \t]*(?:\.(?:\{[^}\n]*})?[ \t]+)?(?:(?:>|\+|\||\|=|\^|::?|={1,6}|#{1,6}|\[[^\]\s]?.?]|(?:[-*]|(?:\d+|[A-Za-z]|[ivxlcdmIVXLCDM]+)[.)])(?:\{[^}\n]*})?)[ \t]+)*""",
         )
         val PATTERNS = InlineStyle.entries.associateWith { style ->
             val marker = Regex.escape(style.marker)

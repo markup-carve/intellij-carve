@@ -178,6 +178,11 @@ class CarveInlineFormatTest {
     }
 
     @Test
+    fun aDotAfterAnotherMarkerIsText() {
+        check("«# . item»", InlineStyle.BOLD, "# *. item*")
+    }
+
+    @Test
     fun aStyledUrlTogglesOffAgain() {
         val url = "https://example.com"
         val styled = toggle("see «$url» now", InlineStyle.BOLD)
