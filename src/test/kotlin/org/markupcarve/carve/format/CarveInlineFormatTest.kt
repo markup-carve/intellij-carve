@@ -178,8 +178,21 @@ class CarveInlineFormatTest {
     }
 
     @Test
-    fun aDotAfterAnotherMarkerIsText() {
+    fun aDotAfterAnotherMarkerIsTextWhereTheEngineSaysSo() {
         check("«# . item»", InlineStyle.BOLD, "# *. item*")
+        check("«> # . item»", InlineStyle.BOLD, "> # *. item*")
+        check("«> . . item»", InlineStyle.BOLD, "> *. . item*")
+    }
+
+    @Test
+    fun aDotInAQuoteOrAnotherListIsAMarker() {
+        for (marker in listOf("> .", "> > .", "> .{#x}", "> . -", "> . [ ]", "- .", "1. .", "- [ ] .", "- > .", "- . > .")) {
+            check("«$marker item»", InlineStyle.BOLD, "$marker *item*", "<strong>item</strong>")
+            check("«$marker *item*»", InlineStyle.BOLD, "$marker item")
+        }
+        check("«> . item»", InlineStyle.CODE, "> . `item`", "<code>item</code>")
+        check("«> . one\n> . two»", InlineStyle.ITALIC, "> . /one/\n> . /two/")
+        check("«:: t\n: . item»", InlineStyle.BOLD, ":: *t*\n: . *item*")
     }
 
     @Test
