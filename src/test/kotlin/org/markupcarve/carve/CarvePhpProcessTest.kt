@@ -49,12 +49,17 @@ class CarvePhpProcessTest {
         assertEquals("PHP exited with code 7: broken\n", result.exceptionOrNull()?.message)
     }
 
+    @Test(timeout = 30_000)
+    fun aProcessThatStopsReadingIsAFailure() {
+        assertTrue(runScript("head -c 10\n").isFailure)
+    }
+
     @Test
-    fun theCliGetsRawHtmlOnlyWhenItIsAllowed() {
+    fun theCliIsAlwaysToldTheRawHtmlSetting() {
         write("vendor/bin/carve", "cat >/dev/null\necho \"[$*]\"\n")
         fun flags(safe: Boolean) =
             CarvePhpConverter.toHtml("a", phpPath = "/bin/sh", workingDir = tmp.root.path, safe = safe).getOrThrow().trim()
-        assertEquals("[]", flags(safe = true))
+        assertEquals("[--no-raw-html]", flags(safe = true))
         assertEquals("[--raw-html]", flags(safe = false))
     }
 
@@ -78,6 +83,6 @@ class CarvePhpProcessTest {
         assertEquals("a|false", render(safe = true).getOrThrow())
         assertEquals("a|true", render(safe = false).getOrThrow())
         write("vendor/autoload.php", "<?php\n")
-        assertTrue(render(safe = true).exceptionOrNull()!!.message!!.contains("carve-php 0.2 or newer"))
+        assertTrue(render(safe = true).exceptionOrNull()!!.message!!.contains("carve-php 0.2.1 or newer"))
     }
 }

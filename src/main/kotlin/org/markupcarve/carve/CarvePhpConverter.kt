@@ -14,10 +14,11 @@ import kotlin.concurrent.thread
  *   2. the project's `vendor/bin/carve` CLI if installed;
  *   3. an inline one-liner using `Carve::render()` against the project autoloader.
  *
- * carve-php suppresses raw HTML by default; without `safe` the CLI gets `--raw-html` and
- * the one-liner sets the `rawHtml` option. A custom
- * script takes no flags and gets `CARVE_SAFE=1` in its environment instead; whether it
- * honors that is up to the script, and the preview's CSP still blocks script execution.
+ * The CLI is always told which raw HTML setting applies: carve-php 0.1 refuses the flag, where
+ * a call without one would render raw HTML in the protected preview. The one-liner sets the
+ * `rawHtml` option. A custom script takes no flags and gets `CARVE_SAFE=1` in its environment
+ * instead; whether it honors that is up to the script, and the preview's CSP still blocks
+ * script execution.
  */
 object CarvePhpConverter {
 
@@ -26,11 +27,13 @@ object CarvePhpConverter {
     private fun inlineScript(safe: Boolean) = """
         require_once 'vendor/autoload.php';
         ${'$'}input = file_get_contents('php://stdin');
-        if (!class_exists('\\MarkupCarve\\Carve\\Carve')) {
-            fwrite(STDERR, 'carve-php 0.2 or newer is not installed in this project.');
+        try {
+            ${'$'}options = new \MarkupCarve\Carve\Options(rawHtml: ${!safe});
+        } catch (\Error ${'$'}e) {
+            fwrite(STDERR, 'This project needs carve-php 0.2.1 or newer: ' . ${'$'}e->getMessage());
             exit(3);
         }
-        echo \MarkupCarve\Carve\Carve::render(${'$'}input, new \MarkupCarve\Carve\Options(rawHtml: ${!safe}));
+        echo \MarkupCarve\Carve\Carve::render(${'$'}input, ${'$'}options);
     """.trimIndent()
 
     fun toHtml(
@@ -48,7 +51,7 @@ object CarvePhpConverter {
                 scriptPath.isNotBlank() && File(scriptPath).exists() ->
                     listOf(effectivePhpPath, scriptPath)
                 vendorCli != null && vendorCli.exists() ->
-                    listOfNotNull(effectivePhpPath, vendorCli.absolutePath, "--raw-html".takeUnless { safe })
+                    listOf(effectivePhpPath, vendorCli.absolutePath, if (safe) "--no-raw-html" else "--raw-html")
                 else ->
                     listOf(effectivePhpPath, "-r", inlineScript(safe))
             }
@@ -67,7 +70,7 @@ object CarvePhpConverter {
             // All three pipes move at once: PHP blocks on a full one and would never exit.
             val output = inBackground { process.inputStream.bufferedReader().readText() }
             val errors = inBackground { process.errorStream.bufferedReader().readText() }
-            inBackground { process.outputStream.bufferedWriter().use { it.write(carve) } }
+            val input = inBackground { process.outputStream.bufferedWriter().use { it.write(carve) } }
 
             if (!process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
                 process.destroyForcibly()
@@ -81,6 +84,8 @@ object CarvePhpConverter {
                 return Result.failure(Exception("PHP exited with code $exitCode: $error"))
             }
 
+            // A renderer that stopped reading rendered only part of the document.
+            input.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
             Result.success(output.get(TIMEOUT_SECONDS, TimeUnit.SECONDS))
         } catch (e: Exception) {
             LOG.warn("carve-php exception", e)
