@@ -22,7 +22,7 @@ object CarveColors {
     private fun key(externalName: String, fallback: TextAttributesKey): TextAttributesKey =
         TextAttributesKey.createTextAttributesKey(externalName, fallback)
 
-    /** `#` .. `######` heading markers. */
+    /** `=` .. `======` and `#` .. `######` heading markers. */
     val HEADING_MARKER = key("CARVE_HEADING_MARKER", DefaultLanguageHighlighterColors.KEYWORD)
 
     /** `-` `*` bullet and `1.` `a)` ordered-list markers. */
