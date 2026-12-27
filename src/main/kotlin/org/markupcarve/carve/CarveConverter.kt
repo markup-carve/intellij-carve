@@ -39,7 +39,7 @@ object CarveConverter {
     private val flattenSource by lazy { Source.newBuilder("js", CarveIncludeExpansion.FLATTEN_JS, "carve-flatten.js").build() }
     private val htmlRenderSource by lazy { Source.newBuilder("js", RENDER_HTML_JS, "carve-render.js").build() }
     private val markdownRenderSource by lazy { Source.newBuilder("js", RENDER_MARKDOWN_JS, "carve-render.js").build() }
-    private val joinInlineSource by lazy { Source.newBuilder("js", JOIN_INLINE_JS, "carve-join-inline.js").build() }
+    private val bareEdgesSource by lazy { Source.newBuilder("js", BARE_EDGES_JS, "carve-bare-edges.js").build() }
     private val formatCheckSource by lazy { Source.newBuilder("js", FORMAT_CHECK_JS, "carve-format-check.js").build() }
     private val importOptionsSource by lazy {
         Source.newBuilder("js", "(function (from) { return { from: from }; })", "carve-import-options.js").build()
@@ -204,21 +204,21 @@ object CarveConverter {
     }
 
     /**
-     * Writes the paragraph [carve] so that it still reads the same between two neighboring characters, null for
-     * none: next to a letter a bare delimiter is literal text and needs its braced form. Null when it cannot.
+     * The bare emphasis at the edges of the one paragraph in [carve]: where a leading span ends and where a trailing
+     * one starts, null for none. Next to a letter such a span needs braces.
      */
-    fun joinInline(carve: String, before: Char?, after: Char?): String? = try {
+    fun bareEdges(carve: String): Pair<Int?, Int?> = try {
         val runtime = runtime
-        runtime.bundleSource?.let { bundleSource ->
+        val edges = runtime.bundleSource?.let { bundleSource ->
             newContext(runtime).use { context ->
                 context.eval(bundleSource)
-                context.eval(joinInlineSource).execute(carve, before?.toString().orEmpty(), after?.toString().orEmpty())
-                    .takeIf { it.isString }?.asString()
+                context.eval(bareEdgesSource).execute(carve).let { listOf(it.getArrayElement(0).asInt(), it.getArrayElement(1).asInt()) }
             }
-        }
+        }.orEmpty().map { edge -> edge.takeIf { it >= 0 } }
+        edges.getOrNull(0) to edges.getOrNull(1)
     } catch (e: Exception) {
-        LOG.warn("Carve inline join failed", e)
-        null
+        LOG.warn("Carve edge lookup failed", e)
+        null to null
     }
 
     /** Runs [body] with a check backed by one engine context. Fails when the engine does. */
@@ -300,17 +300,21 @@ object CarveConverter {
         })
     """.trimIndent()
 
-    /** `(source, before, after) -> source or null`: the writer picks the delimiters that fit the neighbors. */
-    private val JOIN_INLINE_JS = """
-        (function (source, before, after) {
+    /** `(source) -> [end of a leading bare span, start of a trailing one]`, -1 for none. */
+    private val BARE_EDGES_JS = """
+        (function (source) {
           var tree = carve.parse(source);
           var only = tree.children.length === 1 ? tree.children[0] : null;
-          if (!only || only.type !== 'paragraph') return null;
-          if (before) only.children.unshift(carve.text(before));
-          if (after) only.children.push(carve.text(after));
-          var written = carve.write(tree).replace(/\n$/, '');
-          if (!written.startsWith(before) || !written.endsWith(after)) return null;
-          return written.slice(before.length, written.length - after.length);
+          if (!only || only.type !== 'paragraph') return [-1, -1];
+          var bare = function (node) {
+            if (node.type !== 'strong' && node.type !== 'emphasis') return null;
+            var start = carve.stringOffsetOfByte(source, node.pos.startOffset);
+            var end = carve.stringOffsetOfByte(source, node.pos.endOffset);
+            return source[start] === '{' ? null : [start, end];
+          };
+          var first = bare(only.children[0]);
+          var last = bare(only.children[only.children.length - 1]);
+          return [first && first[0] === 0 ? first[1] : -1, last && last[1] === source.length ? last[0] : -1];
         })
     """.trimIndent()
 

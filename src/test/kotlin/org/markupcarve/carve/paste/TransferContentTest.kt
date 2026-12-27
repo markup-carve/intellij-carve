@@ -1,5 +1,6 @@
 package org.markupcarve.carve.paste
 
+import com.intellij.openapi.util.TextRange
 import org.junit.Assert.*
 import org.junit.Test
 import org.markupcarve.carve.CarveConverter
@@ -30,25 +31,33 @@ class TransferContentTest {
         assertEquals("*bold*", content.convert(parent, "images"))
     }
 
+    private fun paste(html: String, before: String, after: String): String {
+        val content = TransferContent.Html("", html)
+        val carve = requireNotNull(content.convert(parent, "images"))
+        return content.fit(carve, before + after, TextRange(before.length, before.length))
+    }
+
     @Test
     fun inlineHtmlKeepsItsFormattingInsideAWord() {
-        val content = TransferContent.Html("bold", "<strong>bold</strong> and <em>more</em>")
-        val carve = requireNotNull(content.convert(parent, "images"))
-        assertEquals("*bold* and /more/", carve)
-        assertEquals(carve, content.join(carve, ' ', null))
-        assertEquals(carve, content.join(carve, '(', '.'))
-        for ((before, after) in listOf<Pair<Char?, Char?>>('n' to 'a', 'n' to null, ' ' to 'a', '1' to '2', 'é' to 'ß')) {
-            val source = "q ${before ?: ""}${content.join(carve, before, after)}${after ?: ""}"
-            val html = CarveConverter.toHtml(source)
-            assertTrue("$source: $html", "<strong>bold</strong> and <em>more</em>" in html)
+        val html = "<strong>bold</strong> and <em>more</em>"
+        assertEquals("*bold* and /more/", paste(html, "", ""))
+        assertEquals("*bold* and /more/", paste(html, "q (", ")."))
+        assertEquals("{*bold*} and /more/", paste(html, "un", " q"))
+        assertEquals("*bold* and {/more/}", paste(html, "q ", "able"))
+        for (word in listOf("n", "1", "é", "²", "𝕒")) {
+            val source = "q $word${paste(html, "q $word", "$word q")}$word q"
+            val rendered = CarveConverter.toHtml(source)
+            assertTrue("$source: $rendered", "$word$html$word" in rendered)
+        }
+        for (word in listOf("un" to "able", "un" to "", "" to "able")) {
+            assertEquals("{*b*}", paste("<b>b</b>", word.first, word.second))
         }
     }
 
     @Test
-    fun blockHtmlIsNotJoined() {
-        val content = TransferContent.Html("a", "<pre>a</pre>")
-        val carve = requireNotNull(content.convert(parent, "images"))
-        assertEquals(carve, content.join(carve, 'n', 'a'))
+    fun joiningAWordKeepsEscapes() {
+        assertEquals("\\\\", paste("<p>\\</p>", "C:\\", "abc"))
+        assertEquals("\\@anna {*test*}", paste("<p>@anna <b>test</b></p>", "n", "s"))
     }
 
     @Test

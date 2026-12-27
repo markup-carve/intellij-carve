@@ -2,6 +2,7 @@ package org.markupcarve.carve.paste
 
 import com.intellij.codeInsight.editorActions.TextBlockTransferable
 import com.intellij.openapi.editor.CaretStateTransferableData
+import com.intellij.openapi.util.TextRange
 import org.markupcarve.carve.CarveConverter
 import org.markupcarve.carve.CarveImportFormat
 import java.awt.Image
@@ -23,24 +24,35 @@ internal sealed interface TransferContent {
         var block = false
             private set
 
+        @Volatile
+        private var edges: Pair<Int?, Int?> = null to null
+
         override fun convert(parent: Path, folder: String): String? {
             val carve = CarveConverter.importToCarve(html, CarveImportFormat.HTML).getOrNull()
                 ?.removeSuffix("\n")?.takeIf { it.isNotBlank() } ?: return null
             // The importer separates top-level blocks by a blank line; a definition alone may render nothing.
             block = "\n\n" in carve || !INLINE.matches(CarveConverter.toHtml(carve).trim())
+            if (!block) edges = CarveConverter.bareEdges(carve)
             return carve
         }
 
-        /** The converted [carve] for insertion between two characters of the document, null for its ends. */
-        fun join(carve: String, before: Char?, after: Char?): String {
-            if (block) return carve
-            val left = before?.takeIf { it.isLetterOrDigit() }
-            val right = after?.takeIf { it.isLetterOrDigit() }
-            if (left == null && right == null) return carve
-            return CarveConverter.joinInline(carve, left, right) ?: carve
+        /** The converted [carve] for [range] of [text]: bare delimiters next to a letter would be literal. */
+        fun fit(carve: String, text: CharSequence, range: TextRange): String {
+            val before = range.startOffset > 0 && joins(Character.codePointBefore(text, range.startOffset))
+            val after = range.endOffset < text.length && joins(Character.codePointAt(text, range.endOffset))
+            val head = edges.first?.takeIf { before || after && it == carve.length }
+            val tail = edges.second?.takeIf { after && head != carve.length }
+            return buildString {
+                append(carve)
+                if (tail != null) append('}').insert(tail, '{')
+                if (head != null) insert(head, '}').insert(0, '{')
+            }
         }
 
+        private fun joins(codePoint: Int) = WORD.matches(Character.toString(codePoint))
+
         private companion object {
+            val WORD = Regex("[\\p{L}\\p{M}\\p{N}\\p{Cf}]")
             val INLINE = Regex("<p>(?:(?!</?p[ >]).)*</p>", RegexOption.DOT_MATCHES_ALL)
         }
     }

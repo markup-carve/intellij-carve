@@ -81,8 +81,6 @@ private class TransferTarget(val editor: Editor, val project: Project, val paren
         val caret = editor.caretModel.primaryCaret
         val start = if (replaceSelection) caret.selectionStart else caret.offset
         val selectionEnd = if (replaceSelection) caret.selectionEnd else caret.offset
-        val before = document.charsSequence.getOrNull(start - 1)
-        val after = document.charsSequence.getOrNull(selectionEnd)
         val plain = content.plain
         if (plain.isNotEmpty()) {
             replace(start, selectionEnd, plain, "Paste Text")
@@ -95,7 +93,6 @@ private class TransferTarget(val editor: Editor, val project: Project, val paren
         app.executeOnPooledThread {
             val result = try {
                 content.convert(parent, folder)
-                    ?.let { if (content is TransferContent.Html) content.join(it, before, after) else it }
             } catch (_: IOException) {
                 null
             }
@@ -128,6 +125,7 @@ private class TransferTarget(val editor: Editor, val project: Project, val paren
         val text = when {
             content is TransferContent.Cells -> block(range, result, content.plain, 1)
             content is TransferContent.Html && content.block -> block(range, result, content.plain, 2)
+            content is TransferContent.Html -> content.fit(result, document.charsSequence, range)
             else -> result
         }
         if (text != content.plain) replace(range.startOffset, range.endOffset, text, "Convert to Carve")
