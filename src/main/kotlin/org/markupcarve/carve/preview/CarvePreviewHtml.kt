@@ -926,7 +926,10 @@ ${CarveCodeHighlight.SCRIPT}
                 try { config = JSON.parse(script.textContent || ''); } catch (e) { return; }
                 var canvas = document.createElement('canvas');
                 canvas.id = 'carve-chart-' + (chartSeq++);
-                el.replaceChildren(canvas);
+                // Chart.js sizes a chart by its parent, so text beside the canvas would make it grow without end.
+                var box = document.createElement('div');
+                box.appendChild(canvas);
+                script.replaceWith(box);
                 try { chartInstances.push(new Chart(canvas, config)); } catch (e) {}
             });
         }
