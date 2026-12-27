@@ -534,7 +534,9 @@ class CarvePreviewPanel(
             sourceLine = true,
             allowRawHtml = allowRawHtml,
         )
-        if (expanded == null) {
+        if (expanded == null ||
+            !CarvePreviewIncludes.needsBundledEngine(CarveSettings.getInstance(project).renderer, expanded)
+        ) {
             includeDependencies = emptyList()
             return CarveConverter.toHtml(content, project, sourceLine = true, allowRawHtml = allowRawHtml)
         }

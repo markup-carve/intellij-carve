@@ -39,6 +39,7 @@ object CarveConverter {
     private val flattenSource by lazy { Source.newBuilder("js", CarveIncludeExpansion.FLATTEN_JS, "carve-flatten.js").build() }
     private val htmlRenderSource by lazy { Source.newBuilder("js", RENDER_HTML_JS, "carve-render.js").build() }
     private val markdownRenderSource by lazy { Source.newBuilder("js", RENDER_MARKDOWN_JS, "carve-render.js").build() }
+    private val edgeSpansSource by lazy { Source.newBuilder("js", EDGE_SPANS_JS, "carve-edge-spans.js").build() }
     private val formatCheckSource by lazy { Source.newBuilder("js", FORMAT_CHECK_JS, "carve-format-check.js").build() }
     private val importOptionsSource by lazy {
         Source.newBuilder("js", "(function (from) { return { from: from }; })", "carve-import-options.js").build()
@@ -202,6 +203,31 @@ object CarveConverter {
         }
     }
 
+    /** An emphasis span at [start] until [end] of a source, and [braced], the form that also works inside a word. */
+    data class EdgeSpan(val start: Int, val end: Int, val braced: String)
+
+    /** The emphasis spans that open and close the one paragraph in [carve]; both may be the same span. */
+    fun edgeSpans(carve: String): List<EdgeSpan> = try {
+        val runtime = runtime
+        runtime.bundleSource?.let { bundleSource ->
+            newContext(runtime).use { context ->
+                context.eval(bundleSource)
+                val spans = context.eval(edgeSpansSource).execute(carve)
+                (0 until spans.arraySize).map { index ->
+                    val span = spans.getArrayElement(index)
+                    EdgeSpan(
+                        span.getMember("start").asInt(),
+                        span.getMember("end").asInt(),
+                        span.getMember("braced").asString(),
+                    )
+                }
+            }
+        }.orEmpty()
+    } catch (e: Exception) {
+        LOG.warn("Carve edge span lookup failed", e)
+        emptyList()
+    }
+
     /** Runs [body] with a check backed by one engine context. Fails when the engine does. */
     fun <T> withFormatCheck(body: (FormatCheck) -> T): Result<T> = try {
         val runtime = runtime
@@ -278,6 +304,26 @@ object CarveConverter {
     private val RENDER_MARKDOWN_JS = """
         (function (source) {
           return carve.exporters.toMarkdown(carve.parse(source)).output;
+        })
+    """.trimIndent()
+
+    /** `(source) -> [{ start, end, braced }]`: the writer braces a span that stands between two letters. */
+    private val EDGE_SPANS_JS = """
+        (function (source) {
+          var tree = carve.parse(source);
+          var only = tree.children.length === 1 ? tree.children[0] : null;
+          if (!only || only.type !== 'paragraph') return [];
+          var nodes = only.children;
+          return nodes.filter(function (node, index) {
+            return (index === 0 || index === nodes.length - 1) && (node.type === 'strong' || node.type === 'emphasis');
+          }).map(function (node) {
+            only.children = [carve.text('x'), node, carve.text('x')];
+            return {
+              start: carve.stringOffsetOfByte(source, node.pos.startOffset),
+              end: carve.stringOffsetOfByte(source, node.pos.endOffset),
+              braced: carve.write(tree).trimEnd().slice(1, -1)
+            };
+          });
         })
     """.trimIndent()
 
