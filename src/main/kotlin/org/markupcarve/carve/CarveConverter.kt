@@ -64,21 +64,24 @@ object CarveConverter {
         project: Project? = null,
         sourceLine: Boolean = false,
         allowRawHtml: Boolean = true,
-    ): String {
+    ): String = renderHtml(carve, project, sourceLine, allowRawHtml).getOrElse(::errorHtml)
+
+    /** [toHtml] for output that is kept: fails instead of returning an error fragment. */
+    fun renderHtml(
+        carve: String,
+        project: Project? = null,
+        sourceLine: Boolean = false,
+        allowRawHtml: Boolean = true,
+    ): Result<String> {
         if (project != null && CarveSettings.getInstance(project).renderer == CarveRenderer.CARVE_PHP) {
             val settings = CarveSettings.getInstance(project)
-            val result = CarvePhpConverter.toHtml(
+            return CarvePhpConverter.toHtml(
                 carve = carve,
                 phpPath = settings.phpPath,
                 scriptPath = settings.phpCarveScript,
                 workingDir = project.basePath,
                 safe = !allowRawHtml,
-            )
-            if (result.isSuccess) {
-                return result.getOrThrow()
-            }
-            val error = result.exceptionOrNull()?.message ?: "Unknown error"
-            return errorHtml("Carve PHP error", error)
+            ).recoverCatching { throw RenderFailure("Carve PHP error", it.message ?: "Unknown error", it) }
         }
 
         return renderWithJs(carve, htmlRenderSource, sourceLine, allowRawHtml)
@@ -92,7 +95,7 @@ object CarveConverter {
      * through the bundled JS build. A `CarveRenderer.CARVE_PHP` project still
      * exports Markdown, from the bundle, rather than failing.
      */
-    fun toMarkdown(carve: String): String = renderWithJs(carve, markdownRenderSource)
+    fun toMarkdown(carve: String): Result<String> = renderWithJs(carve, markdownRenderSource)
 
     /**
      * Render to HTML with `{{ path }}` includes expanded (spec PART 9 section 19).
@@ -236,26 +239,30 @@ object CarveConverter {
         renderSource: Source,
         sourceLine: Boolean = false,
         allowRawHtml: Boolean = true,
-    ): String {
+    ): Result<String> {
         return try {
             val runtime = runtime
             val bundleSource = runtime.bundleSource
-                ?: return errorHtml("Carve renderer unavailable", "Bundled carve.iife.js is missing from the plugin.")
+                ?: return Result.failure(
+                    RenderFailure("Carve renderer unavailable", "Bundled carve.iife.js is missing from the plugin."),
+                )
             newContext(runtime)
                 .use { context ->
                     context.eval(bundleSource)
                     context.getBindings("js").getMember("carve")
-                        ?: return errorHtml("Carve renderer error", "Global 'carve' not found in bundle.")
+                        ?: return Result.failure(
+                            RenderFailure("Carve renderer error", "Global 'carve' not found in bundle."),
+                        )
                     val optionsBuilder = context.eval(
                         optionsSource,
                     )
                     val options = optionsBuilder.execute(sourceLine, allowRawHtml)
                     val render = context.eval(renderSource)
-                    render.execute(carve, options).asString()
+                    Result.success(render.execute(carve, options).asString())
                 }
         } catch (e: Exception) {
             LOG.warn("Carve JS render failed", e)
-            errorHtml("Carve render error", e.message ?: e.toString())
+            Result.failure(RenderFailure("Carve render error", e.message ?: e.toString(), e))
         }
     }
 
@@ -404,8 +411,12 @@ object CarveConverter {
         })()
     """.trimIndent()
 
-    private fun errorHtml(title: String, message: String): String {
-        val safe = message
+    private class RenderFailure(val title: String, message: String, cause: Throwable? = null) :
+        Exception(message, cause)
+
+    private fun errorHtml(failure: Throwable): String {
+        val title = (failure as? RenderFailure)?.title ?: "Carve render error"
+        val safe = failure.message.orEmpty()
             .replace("&", "&amp;")
             .replace("<", "&lt;")
             .replace(">", "&gt;")
