@@ -175,7 +175,7 @@ Configurable via **Settings → Tools → Carve**:
   GraalJS. No dependencies required.
 - **carve-php (PHP CLI)** - renders via
   [markup-carve/carve-php](https://github.com/markup-carve/carve-php). Requires
-  PHP and `composer require markup-carve/carve-php` in your project; uses
+  PHP and `composer require markup-carve/carve-php` (0.2 or newer) in your project; uses
   `vendor/bin/carve` when present.
 
 ### Offline, and no outbound requests
@@ -205,7 +205,7 @@ as in the preview with no network. MathJax is still linked from a CDN.
 ### Raw HTML and scripts
 
 The preview treats document markup as untrusted. By default `=html` blocks and
-`{=html}` spans show as escaped source (carve-php runs in safe mode), and a
+`{=html}` spans show as escaped source, and a
 Content Security Policy lets only the plugin's own scripts run: no `<script>`,
 inline event handler, frame or plugin object from the document executes, even
 when raw HTML is shown. Links to web pages open in the system browser; the
