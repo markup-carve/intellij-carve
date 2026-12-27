@@ -129,15 +129,21 @@ ${CarveCodeHighlight.SCRIPT}
      * purpose: raw HTML spells the element in many ways, and a missed chart is invisible.
      */
     private fun chartScripts(content: String): String {
-        if ("application/json" !in content || "chart" !in content) return ""
+        if (!content.contains("application/json", ignoreCase = true) || "chart" !in content) return ""
         return """
     <script>
+/*
+${CarvePreviewAssets.readText(CHART_LICENSE)}
+*/
 ${inlineScript(CarvePreviewAssets.readText(CarvePreviewAssets.CHART_JS))}
     </script>
     <script>
 $CHART_SCRIPT
     </script>"""
     }
+
+    /** The exported file is a copy of Chart.js, and its license wants the notice in every copy. */
+    private const val CHART_LICENSE = "chart/LICENSE.md"
 
     /** Unanimated, so that a PDF print does not catch a half-drawn chart. A config that fails shows its source. */
     internal val CHART_SCRIPT = """
@@ -152,7 +158,10 @@ $CHART_SCRIPT
             box.appendChild(canvas);
             script.replaceWith(box);
             try {
-                new Chart(canvas, JSON.parse(script.textContent));
+                var config = JSON.parse(script.textContent);
+                // Chart.js takes these without an error and draws nothing.
+                if (Object(config) !== config || Array.isArray(config)) throw new TypeError('not a chart config');
+                new Chart(canvas, config);
             } catch (e) {
                 var source = document.createElement('pre');
                 source.textContent = script.textContent;

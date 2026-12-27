@@ -145,6 +145,7 @@ class CarveHtmlExportTest {
         assertEquals(6, scripts.size)
         assertTrue(scripts[4].contains(CarveHtmlExport.inlineScript(CarvePreviewAssets.readText(CarvePreviewAssets.CHART_JS))))
         assertTrue(scripts[5].contains(CarveHtmlExport.CHART_SCRIPT))
+        assertTrue(scripts[4].contains("Permission is hereby granted"))
         parses(scripts[4], "chart.js")
         parses(scripts[5], "chart-init.js")
         assertFalse(page.contains(CarveHtmlExport.CHART_SCRIPT))
@@ -162,7 +163,7 @@ class CarveHtmlExportTest {
         val charts = listOf(
             "::: chart\nText.\n\n```chart\n{}\n```\n:::\n",
             "{#sales .wide}\n```chart\n{}\n```\n",
-            "```=html\n<div class='chart'><p>x</p><script type='application/json'>{}</script></div>\n```\n",
+            "```=html\n<div class='chart'><p>x</p><script type='Application/JSON'>{}</script></div>\n```\n",
         )
         for (source in charts) {
             val html = CarveHtmlExport.page("sample", CarveConverter.toHtml(source))
