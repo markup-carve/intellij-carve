@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.markupcarve.carve.CarveConverter
 import org.markupcarve.carve.preview.CarveCodeHighlight
 import org.markupcarve.carve.preview.CarvePreviewAssets
 
@@ -131,6 +132,41 @@ class CarveHtmlExportTest {
                 "inline script $i opens `<!--` and later contains a `<script` tag opener",
                 comment >= 0 && opener.find(js, comment) != null,
             )
+        }
+    }
+
+    @Test
+    fun `a page with a chart carries Chart js and draws it`() {
+        val chart = CarveHtmlExport.page(
+            "sample",
+            CarveConverter.toHtml("```chart\n{\"type\":\"bar\",\"data\":{\"labels\":[\"A\"],\"datasets\":[{\"data\":[1]}]}}\n```\n"),
+        )
+        val scripts = inlineScripts(chart)
+        assertEquals(6, scripts.size)
+        assertTrue(scripts[4].contains(CarveHtmlExport.inlineScript(CarvePreviewAssets.readText(CarvePreviewAssets.CHART_JS))))
+        assertTrue(scripts[5].contains(CarveHtmlExport.CHART_SCRIPT))
+        parses(scripts[4], "chart.js")
+        parses(scripts[5], "chart-init.js")
+        assertFalse(page.contains(CarveHtmlExport.CHART_SCRIPT))
+        val data = CarveHtmlExport.page("sample", CarveConverter.toHtml("```=html\n<script type=\"application/json\">{}</script>\n```\n"))
+        assertTrue(data.contains("<script type=\"application/json\">{}"))
+        assertFalse(data.contains(CarveHtmlExport.CHART_SCRIPT))
+    }
+
+    /** Only the config gives way to the chart; replacing all content would drop text and other charts. */
+    @Test
+    fun `a chart container keeps its content`() {
+        assertTrue(CarveHtmlExport.CHART_SCRIPT.contains("el.querySelector(':scope > script[type=\"application/json\"]')"))
+        assertTrue(CarveHtmlExport.CHART_SCRIPT.contains("script.replaceWith(box)"))
+        assertFalse(CarveHtmlExport.CHART_SCRIPT.contains("replaceChildren"))
+        val charts = listOf(
+            "::: chart\nText.\n\n```chart\n{}\n```\n:::\n",
+            "{#sales .wide}\n```chart\n{}\n```\n",
+            "```=html\n<div class='chart'><p>x</p><script type='application/json'>{}</script></div>\n```\n",
+        )
+        for (source in charts) {
+            val html = CarveHtmlExport.page("sample", CarveConverter.toHtml(source))
+            assertTrue(html, html.contains(CarveHtmlExport.CHART_SCRIPT))
         }
     }
 

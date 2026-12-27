@@ -200,7 +200,8 @@ recorded in `preview-assets/VENDOR.md`.
 opened and shared anywhere, so it cannot point at a path on the machine that
 produced it. It inlines highlight.js, the Carve grammar and the light theme
 (about 230 KB), so code blocks, Carve fences and `{.diff}` fences look the same
-as in the preview with no network. MathJax is still linked from a CDN.
+as in the preview with no network. A document with a chart also gets Chart.js
+inlined (about 200 KB). MathJax is still linked from a CDN.
 
 ### Raw HTML and scripts
 
