@@ -19,6 +19,35 @@ class CarveMarkerScannerTest {
         assertEquals(listOf("###" to CarveColors.HEADING_MARKER), covered("### Title\n"))
     }
 
+    @Test
+    fun equalsHeadingsAndTheBlocksBelowThem() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        fun heading(run: String) = run to CarveColors.HEADING_MARKER
+        for (level in 1..6) assertEquals(listOf(heading("=".repeat(level))), covered("${"=".repeat(level)} Title\n"))
+        assertEquals(listOf(heading("=="), dash, dash), covered("== Title\n- a\n- b\n"))
+        assertEquals(listOf(heading("=="), "1." to CarveColors.LIST_MARKER), covered("== Title\n1. a\n"))
+        assertEquals(listOf(heading("="), heading("==")), covered("= A\n== B\n"))
+        assertEquals(listOf(heading("=="), dash), covered("para\n\n== Title\n- a\n"))
+        val quote = ">" to CarveColors.QUOTE_MARKER
+        assertEquals(listOf(quote, heading("==")), covered("> == A\n== B\n"))
+        assertEquals(
+            listOf(heading("=="), dash, "```" to CarveColors.FENCE_MARKER, "```" to CarveColors.FENCE_MARKER),
+            covered("== Title\n- ```\n  = x\n  ```\n"),
+        )
+    }
+
+    @Test
+    fun equalsSignsInProseAreNoHeading() {
+        for (text in listOf("==\n", "== \n", "==T\n", "=\tT\n", "======= T\n", "{= mark =}\n", "a\n= b\n- c\n")) {
+            assertEquals(text, none, covered(text))
+        }
+        val quote = ">" to CarveColors.QUOTE_MARKER
+        assertEquals(listOf(quote), covered("> a\n= b\n- c\n"))
+        assertEquals(listOf(quote, quote), covered("> a\n> = b\n- c\n"))
+        val dash = "-" to CarveColors.LIST_MARKER
+        assertEquals(listOf(dash, dash), covered("- a\n= b\n- c\n"))
+    }
+
     /** Each of these overflowed the stack of `java.util.regex`. */
     @Test
     fun longAttributeBlocksAreScanned() {

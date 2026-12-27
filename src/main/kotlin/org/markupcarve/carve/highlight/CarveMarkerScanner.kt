@@ -28,8 +28,8 @@ object CarveMarkerScanner {
     // (markup-carve/carve#513). carve-rs renders both as `<p>#</p>`. The
     // separator is a space or tab, never a newline, and never any other Unicode
     // space: `#<space><NBSP>H` IS a heading, so the guard is a line-end
-    // lookahead rather than `\S`.
-    private val HEADING = Regex("""^(#{1,6})(?=[ \t])(?![ \t]*$)""")
+    // lookahead rather than `\S`. After `=` it is a space only: `=<tab>H` is prose.
+    private val HEADING = Regex("""^(#{1,6}(?=[ \t])|={1,6}(?= ))(?![ \t]*$)""")
     // A `>` marker takes a SPACE, or stands alone on its line. Not `>+`, and not
     // `\s`: verified against carve-rs, `>no space`, `>>x`, `>> x` and `>\tx` are
     // all paragraphs - nesting is written `> > x`, a space per marker, and a tab
@@ -302,9 +302,10 @@ object CarveMarkerScanner {
                 spans += Span(TextRange(lineStart + it, lineStart + it + 1), CarveColors.CONTINUATION_MARKER)
             }
             val quoteCols = HashSet<Int>()
+            val heading = heading(body, paragraphOpen && depth <= prevDepth)
             if (depth == 0) {
                 // A heading, break, div or table row interrupts the paragraph, so it is no lazy line.
-                val interrupts = HEADING.find(line) != null || THEMATIC_BREAK.matches(line) ||
+                val interrupts = heading != null || THEMATIC_BREAK.matches(line) ||
                     DIV.find(line) != null || TABLE_ROW.containsMatchIn(line)
                 track(outer, line, paragraphOpen && !interrupts, !paragraphOpen || inList, quoteCols)
             } else {
@@ -336,12 +337,11 @@ object CarveMarkerScanner {
 
             if (depth > 0) {
                 // A quoted paragraph takes lazy lines, so a list marker below it is text too.
-                paragraphOpen = body.isNotBlank() && HEADING.find(body) == null && DIV.find(body) == null
+                paragraphOpen = body.isNotBlank() && heading == null && DIV.find(body) == null
                 inList = false
                 continue
             }
 
-            val heading = HEADING.find(line)
             val div = DIV.find(line)
             if (heading != null || div != null || THEMATIC_BREAK.matches(line) ||
                 DESCRIPTION_TERM.containsMatchIn(line) || ATTRIBUTE_LINE.matches(line)
@@ -425,6 +425,10 @@ object CarveMarkerScanner {
             return start
         }
     }
+
+    /** No heading starts inside a paragraph, and a wrapped formula can begin with `=`. `#` keeps its color there. */
+    private fun heading(body: String, inParagraph: Boolean): MatchResult? =
+        HEADING.find(body)?.takeUnless { inParagraph && body[0] == '=' }
 
     private fun pastMarker(line: String, start: Int, marker: Int): Boolean {
         var at = start
