@@ -205,7 +205,7 @@ as in the preview with no network. MathJax is still linked from a CDN.
 ### Raw HTML and scripts
 
 The preview treats document markup as untrusted. By default `=html` blocks and
-`{=html}` spans show as escaped source (carve-php runs in safe mode), and a
+`{=html}` spans show as escaped source, and a
 Content Security Policy lets only the plugin's own scripts run: no `<script>`,
 inline event handler, frame or plugin object from the document executes, even
 when raw HTML is shown. Links to web pages open in the system browser; the
