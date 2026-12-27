@@ -64,10 +64,13 @@ object CarveMarkerScanner {
     // `-{#_id} x` and `-{._c} x` keep their leading underscore, and none of them can be read
     // as an underline. Measured through the bundled engine: `-{_k} x` and `1.{_k} x` are
     // paragraphs, `-{k} x` is a list item.
+    //
+    // The loops are possessive because `java.util.regex` recurses once per pass of a plain one,
+    // and a value of a few thousand characters overflowed the stack.
     private const val ATTR_ITEM =
         """(?:[.#][A-Za-z_][\w-]*|[A-Za-z_][\w-]*""" +
-            """=(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s"'{}]+)|[A-Za-z][\w-]*)"""
-    private const val ATTR_BLOCK = """\{\s*(?:$ATTR_ITEM(?:\s+$ATTR_ITEM)*\s*)?\}"""
+            """=(?:"(?:[^"\\\n]++|\\.)*+"|'(?:[^'\\\n]++|\\.)*+'|[^\s"'{}]+)|[A-Za-z][\w-]*)"""
+    private const val ATTR_BLOCK = """\{\s*(?:$ATTR_ITEM(?:\s+$ATTR_ITEM)*+\s*)?\}"""
     // Content is still REQUIRED after the block: `1.{#x}` alone is a paragraph (#54).
     private val AFTER_MARKER = """(?:(?=[ \t])|(?=$ATTR_BLOCK[ \t]+[^ \t\n]))(?![ \t]*$)"""
 
@@ -114,7 +117,7 @@ object CarveMarkerScanner {
     // `: +`, `[^a]: +`, `- [ ] +`) is a first-block continuation marker (markup-carve/carve#3445).
     // Each `>` needs its space: `>+`, `>>+`, `> >+` and `>> +` are text (markup-carve/carve#3421).
     // An ordered item has no task marker, so `1. [ ] +` stays text.
-    private const val INITIAL_MARK = """(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)(?:\)|\.(?=  |\{(?:[^}"'\\\n]|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')*\}  ))"""
+    private const val INITIAL_MARK = """(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)(?:\)|\.(?=  |\{(?:[^}"'\\\n]++|"(?:[^"\\\n]++|\\.)*+"|'(?:[^'\\\n]++|\\.)*+')*+\}  ))"""
     private const val ORDERED_MARK = """(?:[0-9]+[.)]|$INITIAL_MARK)"""
     private val FIRST_BLOCK_PLUS = Regex(
         """^[ \t]*(?:(?:[-*][ \t]+(?:\[[ xX_/>!?-]\][ \t]+)?|$ORDERED_MARK[ \t]+|> |:[ \t]+|\[\^[^\]\n]+\]:[ \t]+))+(\+)[ \t]*$""",

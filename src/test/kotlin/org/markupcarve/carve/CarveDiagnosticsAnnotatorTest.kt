@@ -21,6 +21,11 @@ class CarveDiagnosticsAnnotatorTest {
         assertTrue(annotator.doAnnotate(CollectedCarveText("_old_\n", true)).any { it.code == "deprecated-bare-underline" })
     }
 
+    @Test fun doesNotReportTheMissingResolverOfItsOwnRun() {
+        val findings = CarveDiagnosticsAnnotator().doAnnotate(CollectedCarveText("{{ a.crv }}\n\n[missing][]\n", false))
+        assertEquals(listOf("unresolved-reference-link"), findings.map { it.code })
+    }
+
     @Test fun mapsGeneratedReferenceVariants() {
         val prefixes = listOf("", "é ", "😀 ", "> ")
         val source = buildString {

@@ -1,5 +1,6 @@
 package org.markupcarve.carve.preview
 
+import org.graalvm.polyglot.Context
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -72,6 +73,31 @@ class CarvePreviewHtmlTest {
         assertTrue(html.contains("fig.setAttribute('data-source-line', sourceLine)"))
         assertTrue(html.contains("programmaticScrollUntil = Date.now() + 350"))
         assertTrue(html.contains("setTimeout(function ()"))
+    }
+
+    /** A footnote renders at the end, so its anchor follows blocks that come later in the source. */
+    @Test
+    fun `scrolling to a line ignores the order of the anchors in the page`() {
+        val html = page()
+        val start = html.indexOf("window.carveScrollToLine")
+        val function = html.substring(start, html.indexOf("window.carveSetZoom", start))
+        Context.newBuilder("js").option("engine.WarnInterpreterOnly", "false").build().use { context ->
+            context.eval("js", """
+                var window = globalThis, reached, scrollReportTimer, programmaticScrollUntil, userScrollIntentUntil;
+                function clearTimeout() {}
+                window.scrollTo = function () { reached = 0; };
+                function root() {
+                    return { querySelectorAll: function () {
+                        return [2, 5, 7, 3].map(function (line) {
+                            return { getAttribute: function () { return String(line); }, scrollIntoView: function () { reached = line; } };
+                        });
+                    } };
+                }
+            """.trimIndent())
+            context.eval("js", function)
+            val reached = (1..8).map { context.eval("js", "carveScrollToLine($it); reached").asInt() }
+            assertEquals(listOf(0, 2, 3, 3, 5, 5, 7, 7), reached)
+        }
     }
 
     @Test
