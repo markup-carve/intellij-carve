@@ -220,7 +220,10 @@ object CarveIncludeExpansion {
             if (!node || typeof node !== 'object') return;
             if (node.type === 'include') {
               if (!node.children) {
-                result.unexpanded.push(reasons[path] || 'Include "' + node.path + '" was not expanded.');
+                var reason = reasons[path] || 'it was not expanded.';
+                if (reason.indexOf(node.path) < 0) reason = 'Include "' + node.path + '": ' + reason;
+                var from = node.pos && node.pos.file;
+                result.unexpanded.push(from ? reason + ' (in ' + from + ')' : reason);
               } else if (result.merged.indexOf(node.file) < 0) {
                 result.merged.push(node.file);
               }

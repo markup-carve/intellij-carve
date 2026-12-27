@@ -128,6 +128,21 @@ class CarveFlattenTest {
         val doc = write("main.crv", "Parent.[^fn]\n\n[^fn]: Parent note\n\n{{ child.crv }}\n")
 
         assertNotNull(CarveFlattenReport.refusal(flatten(doc)!!))
+
+        Files.writeString(doc, Files.readString(doc) + "\n{{ absent.crv }}\n")
+        val both = CarveFlattenReport.refusal(flatten(doc)!!)!!
+        assertTrue(both, both.contains("\"absent.crv\" was not expanded: the file does not exist"))
+    }
+
+    /** The engine names only the option here, and a nested path is relative to its own file. */
+    @Test
+    fun everyUnexpandedIncludeNamesItsTargetAndItsFile() {
+        val child = write("sub/child.crv", "{{ leaf.crv @lines:bad }}\n").toRealPath()
+        val doc = write("main.crv", "{{ sub/child.crv }}\n\n{{ top.crv @lines:bad }}\n")
+
+        val (nested, top) = flatten(doc)!!.unexpanded
+        assertTrue(nested, nested.contains("leaf.crv") && nested.endsWith("(in $child)"))
+        assertTrue(top, top.contains("top.crv") && !top.contains("(in "))
     }
 
     @Test

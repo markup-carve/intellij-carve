@@ -19,8 +19,14 @@ object CarveFlattenReport {
             null
         } else {
             "As one file this document would render differently, so nothing was written. Usually a " +
-                "footnote, link reference or abbreviation is defined in more than one of the files; rename one of them."
+                "footnote, link reference or abbreviation is defined in more than one of the files; rename one of them." +
+                if (flattened.unexpanded.isEmpty()) "" else "\n\nNot expanded:\n" + listed(flattened.unexpanded)
         }
+
+    private fun listed(reasons: List<String>): String {
+        val more = if (reasons.size > MAX_LISTED) listOf("... and ${reasons.size - MAX_LISTED} more") else emptyList()
+        return (reasons.take(MAX_LISTED) + more).joinToString("\n")
+    }
 
     fun summary(flattened: CarveIncludeExpansion.Flattened): String {
         val merged = flattened.merged.size
@@ -35,8 +41,7 @@ object CarveFlattenReport {
         )
         if (unexpanded.isNotEmpty()) {
             lines += "The document is not self-contained. ${unexpanded.size} include(s) left as written:"
-            lines += unexpanded.take(MAX_LISTED)
-            if (unexpanded.size > MAX_LISTED) lines += "... and ${unexpanded.size - MAX_LISTED} more"
+            lines += listed(unexpanded)
         }
         return lines.joinToString("\n")
     }

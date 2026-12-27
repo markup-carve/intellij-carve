@@ -131,7 +131,7 @@ class CarveIncludeExpansionTest {
     @Test
     fun anAbsoluteTargetIsOutsideTheRootRatherThanMissing() {
         val child = write("child.crv", "Child.\n").toRealPath()
-        val doc = write("main.crv", "{{ $child }}\n")
+        val doc = write("main.crv", "{{ \"$child\" }}\n")
 
         assertEquals(listOf("include-outside-root"), expand(doc, Files.readString(doc))!!.warnings.map { it.rule })
     }
