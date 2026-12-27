@@ -30,11 +30,11 @@ class ExportHtmlAction : AnAction() {
         val wrapper = saveDialog.save(file.parent, defaultName) ?: return
 
         ApplicationManager.getApplication().executeOnPooledThread {
-            val html = CarveConverter.toHtml(content, project)
-            val fullHtml = CarveHtmlExport.page(file.nameWithoutExtension, html)
+            val page = CarveConverter.renderHtml(content, project)
+                .map { CarveHtmlExport.page(file.nameWithoutExtension, it) }
             ApplicationManager.getApplication().invokeLater {
                 try {
-                    wrapper.file.writeText(fullHtml)
+                    wrapper.file.writeText(page.getOrThrow())
                     Messages.showInfoMessage(
                         project,
                         "Exported to ${wrapper.file.absolutePath}",
