@@ -96,6 +96,16 @@ class CarveInlineFormatTest {
     }
 
     @Test
+    fun codeNeverCutsAUrlAtItsClosingParenthesisOrFragment() {
+        unchanged("see «https://example.com/A_(b»)", InlineStyle.CODE)
+        unchanged("see «https://example.com/»#part", InlineStyle.CODE)
+        unchanged("see https://example.com/«#part»", InlineStyle.CODE)
+        check("see «https://example.com/#part».", InlineStyle.CODE, "see `https://example.com/#part`.")
+        check("(see «https://example.com/a»)", InlineStyle.CODE, "(see `https://example.com/a`)")
+        check("see https://example.com/ «#part»", InlineStyle.CODE, "see https://example.com/ `#part`")
+    }
+
+    @Test
     fun proseRightAfterACodeBlockIsStillProse() =
         check("```\na\n\nb\n```\n1\n2\n3\n4\n«five»", InlineStyle.BOLD, "```\na\n\nb\n```\n1\n2\n3\n4\n*five*")
 
