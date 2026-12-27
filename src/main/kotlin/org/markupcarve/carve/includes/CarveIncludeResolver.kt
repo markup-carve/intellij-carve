@@ -1,5 +1,7 @@
 package org.markupcarve.carve.includes
 
+import java.io.IOException
+import java.nio.charset.CharacterCodingException
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -74,12 +76,20 @@ object CarveIncludeResolver {
         }
         if (!contains(root, real)) return Answer(null, path, "outside-root")
 
+        // The two causes of C2-N-007 for a target that exists. Text is UTF-8 without NUL (C2-N-011).
+        if (!Files.isRegularFile(real)) return Answer(null, real.toString(), "non-text")
         val size = runCatching { Files.size(real) }.getOrNull()
-            ?: return Answer(null, real.toString(), "denied")
-        if (size > maxFileBytes) return Answer(null, real.toString(), "denied")
+            ?: return Answer(null, real.toString(), "unreadable")
+        if (size > maxFileBytes) return Answer(null, real.toString(), "unreadable")
 
-        val text = runCatching { Files.readString(real, StandardCharsets.UTF_8) }.getOrNull()
-            ?: return Answer(null, real.toString(), "denied")
+        val text = try {
+            Files.readString(real, StandardCharsets.UTF_8)
+        } catch (_: CharacterCodingException) {
+            return Answer(null, real.toString(), "non-text")
+        } catch (_: IOException) {
+            return Answer(null, real.toString(), "unreadable")
+        }
+        if ('\u0000' in text) return Answer(null, real.toString(), "non-text")
         return Answer(text, real.toString(), null)
     }
 

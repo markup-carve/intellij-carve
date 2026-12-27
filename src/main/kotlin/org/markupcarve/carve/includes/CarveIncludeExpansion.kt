@@ -135,8 +135,9 @@ object CarveIncludeExpansion {
             if (answer.source === null || answer.source === undefined) {
               // An unread target is named by where it would be, the host's id (I11).
               touch(answer.id || request.path, false, answer.denial || null);
-              var outside = answer.denial === 'outside-root' || answer.denial === 'absolute-denied' || answer.denial === 'remote-not-allowed';
-              return { error: outside ? 'outside-root' : 'not-found' };
+              var outside = answer.denial === 'outside-root' || answer.denial === 'denied';
+              var exists = answer.denial === 'non-text' || answer.denial === 'unreadable';
+              return { error: outside ? 'outside-root' : exists ? answer.denial : 'not-found' };
             }
             touch(answer.id, true, null);
             return { text: String(answer.source).replace(/\r(?!\n)/g, '\n'), id: answer.id };

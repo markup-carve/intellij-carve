@@ -114,6 +114,28 @@ class CarveIncludeExpansionTest {
         assertEquals(listOf("include-not-found"), result.warnings.map { it.rule })
     }
 
+    /** C2-N-007 and C2-N-011: a target that is there is not reported as missing. */
+    @Test
+    fun aTargetThatIsNotTextIsNamedAsSuch() {
+        Files.write(root().resolve("image.png"), byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47))
+        write("nul.crv", "a\u0000b\n")
+        write("folder/child.crv", "Child.\n")
+        for (target in listOf("image.png", "nul.crv", "folder")) {
+            val doc = write("main.crv", "{{ $target }}\n")
+            val result = expand(doc, Files.readString(doc))!!
+            assertEquals(target, listOf("include-non-text"), result.warnings.map { it.rule })
+            assertEquals(target, listOf("non-text"), result.dependencies.map { it.denial })
+        }
+    }
+
+    @Test
+    fun anAbsoluteTargetIsOutsideTheRootRatherThanMissing() {
+        val child = write("child.crv", "Child.\n").toRealPath()
+        val doc = write("main.crv", "{{ $child }}\n")
+
+        assertEquals(listOf("include-outside-root"), expand(doc, Files.readString(doc))!!.warnings.map { it.rule })
+    }
+
     @Test
     fun aTargetAboveTheRootIsRefused() {
         val outside = Files.createTempDirectory("carve-outside").toRealPath()

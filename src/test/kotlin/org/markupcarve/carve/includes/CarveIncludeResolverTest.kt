@@ -41,7 +41,7 @@ class CarveIncludeResolverTest {
 
         val refused = CarveIncludeResolver.resolve(root(), "big.crv", null, maxFileBytes = 4)
         assertNull("a file over the cap was read: ${refused.source}", refused.source)
-        assertEquals("denied", refused.denial)
+        assertEquals("unreadable", refused.denial)
 
         val admitted = CarveIncludeResolver.resolve(root(), "big.crv", null, maxFileBytes = 10)
         assertEquals("0123456789", admitted.source)
