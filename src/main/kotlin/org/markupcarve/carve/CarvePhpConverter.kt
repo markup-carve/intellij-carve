@@ -49,33 +49,30 @@ object CarvePhpConverter {
         workingDir: String? = null,
         safe: Boolean = false,
     ): Result<String> {
-        return try {
-            val effectivePhpPath = phpPath.ifBlank { "php" }
-            val vendorCli = workingDir?.let { File(it, "vendor/bin/carve") }
+        val effectivePhpPath = phpPath.ifBlank { "php" }
+        val vendorCli = workingDir?.let { File(it, "vendor/bin/carve") }
 
-            when {
-                scriptPath.isNotBlank() && File(scriptPath).exists() ->
-                    run(listOf(effectivePhpPath, scriptPath), carve, workingDir, safe)
-                vendorCli != null && vendorCli.exists() -> {
-                    val cli = listOf(effectivePhpPath, vendorCli.absolutePath)
-                    val flag = if (safe) "--no-raw-html" else "--raw-html"
-                    val result = run(cli + flag, carve, workingDir, safe)
-                    // The refusal of every 0.1 release.
-                    if (result.exceptionOrNull()?.message?.contains("Error: Unknown option: $flag") == true) {
-                        run(if (safe) cli + "--safe" else cli, carve, workingDir, safe)
-                    } else {
-                        result
-                    }
+        val html = when {
+            scriptPath.isNotBlank() && File(scriptPath).exists() ->
+                run(listOf(effectivePhpPath, scriptPath), carve, workingDir, safe)
+            vendorCli != null && vendorCli.exists() -> {
+                val cli = listOf(effectivePhpPath, vendorCli.absolutePath)
+                val flag = if (safe) "--no-raw-html" else "--raw-html"
+                val result = run(cli + flag, carve, workingDir, safe)
+                // The refusal of every 0.1 release.
+                if (result.exceptionOrNull()?.message?.contains("Error: Unknown option: $flag") == true) {
+                    run(if (safe) cli + "--safe" else cli, carve, workingDir, safe)
+                } else {
+                    result
                 }
-                else ->
-                    run(listOf(effectivePhpPath, "-r", inlineScript(safe)), carve, workingDir, safe)
             }
-        } catch (e: Exception) {
-            LOG.warn("carve-php exception", e)
-            Result.failure(e)
+            else ->
+                run(listOf(effectivePhpPath, "-r", inlineScript(safe)), carve, workingDir, safe)
         }
+        return html.onFailure { LOG.warn("carve-php failed", it) }
     }
 
+    /** Does not log: the refusal of a 0.1 release is expected. */
     private fun run(command: List<String>, carve: String, workingDir: String?, safe: Boolean): Result<String> {
         return try {
             val processBuilder = ProcessBuilder(command).redirectErrorStream(false)
@@ -102,7 +99,6 @@ object CarvePhpConverter {
             val exitCode = process.exitValue()
             if (exitCode != 0) {
                 val error = errors.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
-                LOG.warn("carve-php failed: $error")
                 return Result.failure(Exception("PHP exited with code $exitCode: $error"))
             }
 
@@ -110,7 +106,6 @@ object CarvePhpConverter {
             input.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
             Result.success(output.get(TIMEOUT_SECONDS, TimeUnit.SECONDS))
         } catch (e: Exception) {
-            LOG.warn("carve-php exception", e)
             Result.failure(e)
         }
     }
