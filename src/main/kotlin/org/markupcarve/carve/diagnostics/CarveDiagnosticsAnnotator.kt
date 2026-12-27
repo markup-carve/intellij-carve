@@ -45,6 +45,8 @@ class CarveDiagnosticsAnnotator : ExternalAnnotator<CollectedCarveText, List<Car
                 (0 until result.arraySize.toInt()).mapNotNull { index ->
                     val entry = result.getArrayElement(index.toLong())
                     val range = entry.getMember("range") ?: return@mapNotNull null
+                    // This lint runs without a resolver, so the finding is about the plugin, not the document.
+                    if (entry.getMember("code")?.asString() == "include-no-resolver") return@mapNotNull null
                     CarveDiagnostic(
                         entry.getMember("code")?.asString() ?: "carve",
                         entry.getMember("severity")?.asString() ?: "warning",

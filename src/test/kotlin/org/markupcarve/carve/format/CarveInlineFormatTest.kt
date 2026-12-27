@@ -169,7 +169,7 @@ class CarveInlineFormatTest {
 
     @Test
     fun keepsEveryKindOfListMarker() {
-        for (marker in listOf("- [!]", "iv.", "-{#id}", "::", "- [-]", "2)")) {
+        for (marker in listOf("- [!]", ".", "iv.", "-{#id}", "::", "- [-]", "2)")) {
             check("«$marker item»", InlineStyle.BOLD, "$marker *item*", "<strong>item</strong>")
         }
         val attached = "- a\n+\n```\nx\n```"
