@@ -35,6 +35,12 @@ object CarveIncludeExpansion {
         val warnings: List<Warning>,
         val dependencies: List<Dependency>,
         val suppressedWarnings: Int,
+        /** Whether [carve] still renders as the expanded document does. */
+        val same: Boolean = true,
+        /** The files whose content is in [carve]. */
+        val merged: List<String> = emptyList(),
+        /** Why each include that is still a directive did not expand. */
+        val unexpanded: List<String> = emptyList(),
     )
 
     /**
@@ -67,7 +73,13 @@ object CarveIncludeExpansion {
         warnings = warningsOf(value),
         dependencies = dependenciesOf(value),
         suppressedWarnings = value.getMember("suppressedWarnings").asInt(),
+        same = value.getMember("same").asBoolean(),
+        merged = stringsOf(value.getMember("merged")),
+        unexpanded = stringsOf(value.getMember("unexpanded")),
     )
+
+    private fun stringsOf(list: Value): List<String> =
+        (0 until list.arraySize).map { list.getArrayElement(it).asString() }
 
     /** Reads the object [EXPAND_JS] returns. */
     fun read(value: Value): Result = Result(
@@ -178,12 +190,13 @@ object CarveIncludeExpansion {
     """.trimIndent()
 
     /**
-     * `(source, hostResolve, sourcePath) -> { carve, warnings, dependencies, suppressedWarnings }`.
+     * `(source, hostResolve, sourcePath) -> { carve, same, merged, unexpanded, warnings, dependencies, suppressedWarnings }`.
      *
      * The `carve flatten` shape, through the engine's `flatten`: the children
      * of each expanded include are spliced in place (included frontmatter goes)
      * and the tree is written as canonical Carve, with no extension set, as the
-     * CLI does. An include that did not expand keeps its directive.
+     * CLI does. An include that did not expand has no `children`, keeps its
+     * directive and is listed in `unexpanded`.
      */
     val FLATTEN_JS = """
         (function (source, hostResolve, sourcePath) {
@@ -193,7 +206,29 @@ object CarveIncludeExpansion {
             includes: { resolver: resolver, file: sourcePath }
           });
           var result = report(parsed);
-          result.carve = carve.flatten(parsed.tree).source;
+          var flat = carve.flatten(parsed.tree);
+          result.carve = flat.source;
+          result.same = flat.same;
+          result.merged = [];
+          result.unexpanded = [];
+          var reasons = {};
+          parsed.diagnostics.forEach(function (d) {
+            if (d.code.indexOf('include') === 0) reasons[d.path] = d.message;
+          });
+          var walk = function (node, path) {
+            if (!node || typeof node !== 'object') return;
+            if (node.type === 'include') {
+              if (!node.children) {
+                result.unexpanded.push(reasons[path] || 'Include "' + node.path + '" was not expanded.');
+              } else if (result.merged.indexOf(node.file) < 0) {
+                result.merged.push(node.file);
+              }
+            }
+            Object.keys(node).forEach(function (key) {
+              if (key !== 'pos' && key !== 'attrs') walk(node[key], path + '/' + key.replace(/~/g, '~0').replace(/\//g, '~1'));
+            });
+          };
+          walk(parsed.tree, '');
           return result;
         })
     """.trimIndent()

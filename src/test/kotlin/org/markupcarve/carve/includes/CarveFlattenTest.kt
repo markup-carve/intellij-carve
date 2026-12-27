@@ -3,6 +3,7 @@ package org.markupcarve.carve.includes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -69,8 +70,10 @@ class CarveFlattenTest {
 
         val result = flatten(doc)!!
         assertEquals(listOf(false), result.dependencies.map { it.resolved })
-        val summary = CarveFlattenReport.summary(result.warnings, result.dependencies)
-        assertTrue(summary, summary.contains("Could not read 1 target(s)"))
+        val summary = CarveFlattenReport.summary(result)
+        assertTrue(summary, summary.contains("not self-contained. 1 include(s) left as written:"))
+        assertTrue(summary, summary.contains("the file does not exist"))
+        assertNull(CarveFlattenReport.refusal(result))
     }
 
     @Test
@@ -79,37 +82,68 @@ class CarveFlattenTest {
         val doc = write("chapters/ch1.crv", "{{ ../shared/glossary.crv }}\n")
 
         val result = flatten(doc)!!
-        val summary = CarveFlattenReport.summary(result.warnings, result.dependencies)
+        val summary = CarveFlattenReport.summary(result)
         assertTrue(summary, summary.contains("Merged 1 included file."))
         assertTrue(summary, summary.contains("Formatting is normalized, not preserved."))
     }
 
-    /**
-     * I5 renames a colliding explicit id, so a flattened document can carry
-     * `intro-2`. Reported rather than left to be found in a published page.
-     */
+    /** The child was read, but nothing of it is in the output. */
     @Test
-    fun aRenamedCollisionIsCounted() {
-        val renames = listOf(
-            CarveIncludeExpansion.Warning("include-heading-id-rename", "renamed", 1, 1),
-            CarveIncludeExpansion.Warning("include-footnote-rename", "renamed", 2, 1),
-            CarveIncludeExpansion.Warning("include-unresolved", "not a rename", 3, 1),
-        )
-        assertEquals(2, CarveFlattenReport.renameCount(renames))
-        assertTrue(
-            CarveFlattenReport.summary(renames, emptyList())
-                .contains("2 colliding id or footnote label renamed"),
-        )
+    fun anIncludeWhoseSectionIsMissingIsNotCountedAsMerged() {
+        write("shared/glossary.crv", "Glossary.\n")
+        val doc = write("chapters/ch1.crv", "{{ ../shared/glossary.crv #Missing }}\n")
+
+        val result = flatten(doc)!!
+        val summary = CarveFlattenReport.summary(result)
+        assertFalse(summary, summary.contains("Merged"))
+        assertTrue(summary, summary.contains("no heading or block has the id Missing"))
     }
 
     @Test
-    fun aCleanFlattenSaysNothingAboutRenamesOrUnreadTargets() {
-        val summary = CarveFlattenReport.summary(
-            emptyList(),
-            listOf(CarveIncludeExpansion.Dependency("/a.crv", true, null)),
-        )
-        assertFalse(summary, summary.contains("renamed"))
-        assertFalse(summary, summary.contains("Could not read"))
+    fun anUnexpandedIncludeInsideAMergedFileIsNamed() {
+        write("a.crv", "Text.\n\n- item\n\n  {{ absent.crv }}\n")
+        val doc = write("main.crv", "{{ a.crv }}\n\n{{ a.crv }}\n")
+
+        val result = flatten(doc)!!
+        assertEquals(1, result.merged.size)
+        assertEquals(2, result.unexpanded.size)
+        val summary = CarveFlattenReport.summary(result)
+        assertTrue(summary, summary.contains("Merged 1 included file."))
+        assertTrue(summary, summary.contains("\"absent.crv\" was not expanded: the file does not exist"))
+    }
+
+    @Test
+    fun aLongListOfUnexpandedIncludesIsCut() {
+        val doc = write("main.crv", "{{ absent.crv }}\n\n".repeat(150))
+
+        val result = flatten(doc)!!
+        assertEquals(150, result.unexpanded.size)
+        val summary = CarveFlattenReport.summary(result)
+        assertTrue(summary, summary.endsWith("... and 140 more"))
+    }
+
+    @Test
+    fun footnotesThatCollideAcrossFilesAreRefused() {
+        write("child.crv", "Child.[^fn]\n\n[^fn]: Child note\n")
+        val doc = write("main.crv", "Parent.[^fn]\n\n[^fn]: Parent note\n\n{{ child.crv }}\n")
+
+        assertNotNull(CarveFlattenReport.refusal(flatten(doc)!!))
+    }
+
+    @Test
+    fun footnotesWithDifferentLabelsAreMerged() {
+        write("child.crv", "Child.[^b]\n\n[^b]: Child note\n")
+        val doc = write("main.crv", "Parent.[^a]\n\n[^a]: Parent note\n\n{{ child.crv }}\n")
+
+        val result = flatten(doc)!!
+        assertNull(CarveFlattenReport.refusal(result))
+        assertEquals("Merged 1 included file. Formatting is normalized, not preserved.", CarveFlattenReport.summary(result))
+    }
+
+    @Test
+    fun aDocumentWithoutIncludesSaysSo() {
+        val summary = CarveFlattenReport.summary(flatten(write("main.crv", "Text.\n"))!!)
+        assertEquals("No includes to merge; the output is this document as canonical Carve.", summary)
     }
 
     /**

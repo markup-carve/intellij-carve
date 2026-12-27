@@ -3,44 +3,40 @@ package org.markupcarve.carve.includes
 /**
  * What a flatten has to tell the user afterwards.
  *
- * Two effects ambush people otherwise, and both are stated rather than left to
+ * Three effects ambush people otherwise, and all are stated rather than left to
  * be found in a published page: the output is canonical Carve, so formatting is
- * normalized rather than preserved, and colliding explicit ids and footnote
- * labels are renamed (I5), so a flattened document can carry `intro-2`.
+ * normalized rather than preserved, an include that did not expand is still a
+ * directive, and a document whose files define the same footnote or reference
+ * key cannot become one file.
  */
 object CarveFlattenReport {
 
-    /** The two rules the engine raises when it renames past a collision (I5). */
-    private val RENAME_RULES = setOf("include-heading-id-rename", "include-footnote-rename")
+    private const val MAX_LISTED = 10
 
-    fun renameCount(warnings: List<CarveIncludeExpansion.Warning>): Int =
-        warnings.count { it.rule in RENAME_RULES }
+    /** Why the document cannot be written as one file, or null when it can (C2-T-048). */
+    fun refusal(flattened: CarveIncludeExpansion.Flattened): String? =
+        if (flattened.same) {
+            null
+        } else {
+            "As one file this document would render differently, so nothing was written. Usually a " +
+                "footnote, link reference or abbreviation is defined in more than one of the files; rename one of them."
+        }
 
-    /** Targets the expansion reached but could not read. */
-    fun unreadable(dependencies: List<CarveIncludeExpansion.Dependency>): List<String> =
-        dependencies.filterNot { it.resolved }.map { it.id }
-
-    fun summary(
-        warnings: List<CarveIncludeExpansion.Warning>,
-        dependencies: List<CarveIncludeExpansion.Dependency>,
-    ): String {
-        val merged = dependencies.count { it.resolved }
+    fun summary(flattened: CarveIncludeExpansion.Flattened): String {
+        val merged = flattened.merged.size
+        val unexpanded = flattened.unexpanded
         val lines = mutableListOf(
-            when (merged) {
-                0 -> "No includes to merge; the output is this document as canonical Carve."
-                1 -> "Merged 1 included file. Formatting is normalized, not preserved."
-                else -> "Merged $merged included files. Formatting is normalized, not preserved."
+            when {
+                merged == 1 -> "Merged 1 included file. Formatting is normalized, not preserved."
+                merged > 1 -> "Merged $merged included files. Formatting is normalized, not preserved."
+                unexpanded.isEmpty() -> "No includes to merge; the output is this document as canonical Carve."
+                else -> "No include was merged. Formatting is normalized, not preserved."
             },
         )
-        val renames = renameCount(warnings)
-        if (renames > 0) {
-            lines += "$renames colliding id or footnote label renamed, so the flattened " +
-                "document renders like the expanded original."
-        }
-        val missing = unreadable(dependencies)
-        if (missing.isNotEmpty()) {
-            lines += "Could not read ${missing.size} target(s), left as written:"
-            lines += missing.joinToString("\n")
+        if (unexpanded.isNotEmpty()) {
+            lines += "The document is not self-contained. ${unexpanded.size} include(s) left as written:"
+            lines += unexpanded.take(MAX_LISTED)
+            if (unexpanded.size > MAX_LISTED) lines += "... and ${unexpanded.size - MAX_LISTED} more"
         }
         return lines.joinToString("\n")
     }
