@@ -1,6 +1,7 @@
 package org.markupcarve.carve.includes
 
 import org.markupcarve.carve.settings.CarveIncludeMode
+import org.markupcarve.carve.settings.CarveRenderer
 import java.nio.file.Path
 
 /**
@@ -35,6 +36,13 @@ object CarvePreviewIncludes {
         val document = runCatching { documentPath.toRealPath() }.getOrNull() ?: return null
         return Setup(root, document.toString())
     }
+
+    /**
+     * Whether the preview must show the expanded HTML of the bundled engine. carve-php cannot resolve the includes
+     * of unsaved text, so it renders only documents where the include pass found nothing to do.
+     */
+    fun needsBundledEngine(renderer: CarveRenderer, expanded: CarveIncludeExpansion.Result): Boolean =
+        renderer != CarveRenderer.CARVE_PHP || expanded.dependencies.isNotEmpty() || expanded.warnings.isNotEmpty()
 
     /**
      * Whether a changed file is one this render depended on.

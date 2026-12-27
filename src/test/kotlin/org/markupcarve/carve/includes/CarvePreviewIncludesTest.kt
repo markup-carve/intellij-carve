@@ -8,7 +8,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.markupcarve.carve.CarveConverter
 import org.markupcarve.carve.settings.CarveIncludeMode
+import org.markupcarve.carve.settings.CarveRenderer
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -97,6 +99,22 @@ class CarvePreviewIncludesTest {
         val dependencies = listOf(CarveIncludeExpansion.Dependency(absent.toString(), false, "not-found"))
 
         assertTrue(CarvePreviewIncludes.dependsOn(dependencies, absent))
+    }
+
+    @Test
+    fun phpRendersOnlyDocumentsWithoutIncludes() {
+        val root = tmp.root.toPath().toRealPath()
+        Files.writeString(root.resolve("part.crv"), "Part.\n")
+        val document = document().toRealPath().toString()
+        fun needsBundledEngine(source: String, renderer: CarveRenderer) = CarvePreviewIncludes.needsBundledEngine(
+            renderer,
+            requireNotNull(CarveConverter.toHtmlWithIncludes(source, root, document)),
+        )
+
+        assertFalse(needsBundledEngine("Plain, and `{{ ../part.crv }}` as code.\n", CarveRenderer.CARVE_PHP))
+        assertTrue(needsBundledEngine("{{ ../part.crv }}\n", CarveRenderer.CARVE_PHP))
+        assertTrue(needsBundledEngine("{{ absent.crv }}\n", CarveRenderer.CARVE_PHP))
+        assertTrue(needsBundledEngine("Plain.\n", CarveRenderer.CARVE_JS))
     }
 
     @Test

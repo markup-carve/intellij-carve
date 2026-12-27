@@ -39,6 +39,7 @@ object CarveConverter {
     private val flattenSource by lazy { Source.newBuilder("js", CarveIncludeExpansion.FLATTEN_JS, "carve-flatten.js").build() }
     private val htmlRenderSource by lazy { Source.newBuilder("js", RENDER_HTML_JS, "carve-render.js").build() }
     private val markdownRenderSource by lazy { Source.newBuilder("js", RENDER_MARKDOWN_JS, "carve-render.js").build() }
+    private val joinInlineSource by lazy { Source.newBuilder("js", JOIN_INLINE_JS, "carve-join-inline.js").build() }
     private val formatCheckSource by lazy { Source.newBuilder("js", FORMAT_CHECK_JS, "carve-format-check.js").build() }
     private val importOptionsSource by lazy {
         Source.newBuilder("js", "(function (from) { return { from: from }; })", "carve-import-options.js").build()
@@ -202,6 +203,24 @@ object CarveConverter {
         }
     }
 
+    /**
+     * Writes the paragraph [carve] so that it still reads the same between two neighboring characters, null for
+     * none: next to a letter a bare delimiter is literal text and needs its braced form. Null when it cannot.
+     */
+    fun joinInline(carve: String, before: Char?, after: Char?): String? = try {
+        val runtime = runtime
+        runtime.bundleSource?.let { bundleSource ->
+            newContext(runtime).use { context ->
+                context.eval(bundleSource)
+                context.eval(joinInlineSource).execute(carve, before?.toString().orEmpty(), after?.toString().orEmpty())
+                    .takeIf { it.isString }?.asString()
+            }
+        }
+    } catch (e: Exception) {
+        LOG.warn("Carve inline join failed", e)
+        null
+    }
+
     /** Runs [body] with a check backed by one engine context. Fails when the engine does. */
     fun <T> withFormatCheck(body: (FormatCheck) -> T): Result<T> = try {
         val runtime = runtime
@@ -278,6 +297,20 @@ object CarveConverter {
     private val RENDER_MARKDOWN_JS = """
         (function (source) {
           return carve.exporters.toMarkdown(carve.parse(source)).output;
+        })
+    """.trimIndent()
+
+    /** `(source, before, after) -> source or null`: the writer picks the delimiters that fit the neighbors. */
+    private val JOIN_INLINE_JS = """
+        (function (source, before, after) {
+          var tree = carve.parse(source);
+          var only = tree.children.length === 1 ? tree.children[0] : null;
+          if (!only || only.type !== 'paragraph') return null;
+          if (before) only.children.unshift(carve.text(before));
+          if (after) only.children.push(carve.text(after));
+          var written = carve.write(tree).replace(/\n$/, '');
+          if (!written.startsWith(before) || !written.endsWith(after)) return null;
+          return written.slice(before.length, written.length - after.length);
         })
     """.trimIndent()
 

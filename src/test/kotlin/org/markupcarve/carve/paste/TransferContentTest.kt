@@ -31,6 +31,27 @@ class TransferContentTest {
     }
 
     @Test
+    fun inlineHtmlKeepsItsFormattingInsideAWord() {
+        val content = TransferContent.Html("bold", "<strong>bold</strong> and <em>more</em>")
+        val carve = requireNotNull(content.convert(parent, "images"))
+        assertEquals("*bold* and /more/", carve)
+        assertEquals(carve, content.join(carve, ' ', null))
+        assertEquals(carve, content.join(carve, '(', '.'))
+        for ((before, after) in listOf<Pair<Char?, Char?>>('n' to 'a', 'n' to null, ' ' to 'a', '1' to '2', 'é' to 'ß')) {
+            val source = "q ${before ?: ""}${content.join(carve, before, after)}${after ?: ""}"
+            val html = CarveConverter.toHtml(source)
+            assertTrue("$source: $html", "<strong>bold</strong> and <em>more</em>" in html)
+        }
+    }
+
+    @Test
+    fun blockHtmlIsNotJoined() {
+        val content = TransferContent.Html("a", "<pre>a</pre>")
+        val carve = requireNotNull(content.convert(parent, "images"))
+        assertEquals(carve, content.join(carve, 'n', 'a'))
+    }
+
+    @Test
     fun rectangularCellsTakePrecedenceAndEscapeMarkup() {
         val content = requireNotNull(TransferContent.read(RichText("A\tB\r\nx|y\t\r\n")))
         assertEquals("|= A |= B |\n| x\\|y |  |", content.convert(parent, "images"))

@@ -31,6 +31,15 @@ internal sealed interface TransferContent {
             return carve
         }
 
+        /** The converted [carve] for insertion between two characters of the document, null for its ends. */
+        fun join(carve: String, before: Char?, after: Char?): String {
+            if (block) return carve
+            val left = before?.takeIf { it.isLetterOrDigit() }
+            val right = after?.takeIf { it.isLetterOrDigit() }
+            if (left == null && right == null) return carve
+            return CarveConverter.joinInline(carve, left, right) ?: carve
+        }
+
         private companion object {
             val INLINE = Regex("<p>(?:(?!</?p[ >]).)*</p>", RegexOption.DOT_MATCHES_ALL)
         }
