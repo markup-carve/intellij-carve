@@ -919,7 +919,8 @@ ${CarveCodeHighlight.SCRIPT}
                 try { inst.destroy(); } catch (e) {}
             }
             root().querySelectorAll('div.chart').forEach(function (el) {
-                var script = el.querySelector('script[type="application/json"]');
+                // A `::: chart` container has the same class and holds whole charts.
+                var script = el.querySelector(':scope > script[type="application/json"]');
                 if (!script) return;
                 var config;
                 try { config = JSON.parse(script.textContent || ''); } catch (e) { return; }
