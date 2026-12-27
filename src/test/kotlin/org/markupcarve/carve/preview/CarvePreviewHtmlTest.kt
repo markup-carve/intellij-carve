@@ -293,6 +293,14 @@ class CarvePreviewHtmlTest {
         assertTrue("CSP comes after the first script", cspAt < html.indexOf("<script"))
     }
 
+    /** Only the config gives way to the chart; replacing all content would drop text and other elements. */
+    @Test
+    fun `a chart keeps the content beside its config`() {
+        val html = CarvePreviewHtml.create("<p>doc</p>", isDark = false, assetBase = CarvePreviewAssets.baseUrl(assetRoot), nonce = "n")
+        assertTrue(html.contains("script.replaceWith(box)"))
+        assertFalse(html.contains("el.replaceChildren"))
+    }
+
     @Test
     fun `only the scaffold's scripts carry the nonce`() {
         val nonce = "testNonce123"
