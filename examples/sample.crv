@@ -156,11 +156,11 @@ const x: number = 1;
 A tab set:
 
 :::: tabs
-::: tab [First]
+::: tab "First"
 First panel body.
 :::
 
-::: tab [Second]
+::: tab "Second"
 Second panel body.
 :::
 ::::
