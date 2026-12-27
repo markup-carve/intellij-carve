@@ -138,11 +138,11 @@ class CarveFlattenTest {
     @Test
     fun everyUnexpandedIncludeNamesItsTargetAndItsFile() {
         val child = write("sub/child.crv", "{{ leaf.crv @lines:bad }}\n").toRealPath()
-        val doc = write("main.crv", "{{ sub/child.crv }}\n\n{{ top.crv @lines:bad }}\n")
+        val doc = write("main.crv", "{{ sub/child.crv }}\n\n{{ bad @lines:bad }}\n")
 
         val (nested, top) = flatten(doc)!!.unexpanded
         assertTrue(nested, nested.contains("leaf.crv") && nested.endsWith("(in $child)"))
-        assertTrue(top, top.contains("top.crv") && !top.contains("(in "))
+        assertTrue(top, top.startsWith("Include \"bad\": ") && !top.contains("(in "))
     }
 
     @Test

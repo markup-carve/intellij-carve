@@ -221,7 +221,8 @@ object CarveIncludeExpansion {
             if (node.type === 'include') {
               if (!node.children) {
                 var reason = reasons[path] || 'it was not expanded.';
-                if (reason.indexOf(node.path) < 0) reason = 'Include "' + node.path + '": ' + reason;
+                var target = 'Include "' + node.path + '"';
+                if (reason.indexOf(target) !== 0) reason = target + ': ' + reason;
                 var from = node.pos && node.pos.file;
                 result.unexpanded.push(from ? reason + ' (in ' + from + ')' : reason);
               } else if (result.merged.indexOf(node.file) < 0) {
