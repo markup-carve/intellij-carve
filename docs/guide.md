@@ -175,7 +175,7 @@ Configurable via **Settings → Tools → Carve**:
   GraalJS. No dependencies required.
 - **carve-php (PHP CLI)** - renders via
   [markup-carve/carve-php](https://github.com/markup-carve/carve-php). Requires
-  PHP and `composer require markup-carve/carve-php` (0.2.1 or newer) in your project; uses
+  PHP and `composer require markup-carve/carve-php` in your project; uses
   `vendor/bin/carve` when present.
 
 ### Offline, and no outbound requests

@@ -63,6 +63,19 @@ class CarvePhpProcessTest {
         assertEquals("[--raw-html]", flags(safe = false))
     }
 
+    /** Every 0.1 release refuses the 0.2 flags with this message and renders raw HTML without `--safe`. */
+    @Test
+    fun aCliOfVersion01IsCalledItsOwnWay() {
+        write(
+            "vendor/bin/carve",
+            "case \"$1\" in *raw-html) echo \"Error: Unknown option: $1\" >&2; exit 2;; esac\ncat >/dev/null\necho \"[$*]\"\n",
+        )
+        fun flags(safe: Boolean) =
+            CarvePhpConverter.toHtml("a", phpPath = "/bin/sh", workingDir = tmp.root.path, safe = safe).getOrThrow().trim()
+        assertEquals("[--safe]", flags(safe = true))
+        assertEquals("[]", flags(safe = false))
+    }
+
     @Test
     fun theFallbackCallsTheCurrentApi() {
         assumeTrue("PHP not available", runCatching { ProcessBuilder("php", "-v").start().waitFor() }.getOrNull() == 0)
@@ -83,6 +96,6 @@ class CarvePhpProcessTest {
         assertEquals("a|false", render(safe = true).getOrThrow())
         assertEquals("a|true", render(safe = false).getOrThrow())
         write("vendor/autoload.php", "<?php\n")
-        assertTrue(render(safe = true).exceptionOrNull()!!.message!!.contains("carve-php 0.2.1 or newer"))
+        assertTrue(render(safe = true).exceptionOrNull()!!.message!!.contains("needs carve-php"))
     }
 }

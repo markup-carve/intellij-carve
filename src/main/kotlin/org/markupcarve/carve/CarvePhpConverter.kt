@@ -14,8 +14,8 @@ import kotlin.concurrent.thread
  *   2. the project's `vendor/bin/carve` CLI if installed;
  *   3. an inline one-liner using `Carve::render()` against the project autoloader.
  *
- * The CLI is always told which raw HTML setting applies: carve-php 0.1 refuses the flag, where
- * a call without one would render raw HTML in the protected preview. The one-liner sets the
+ * The CLI is always told which raw HTML setting applies. carve-php 0.1 refuses that flag and
+ * is then called its own way, so it never renders raw HTML unasked. The one-liner sets the
  * `rawHtml` option. A custom script takes no flags and gets `CARVE_SAFE=1` in its environment
  * instead; whether it honors that is up to the script, and the preview's CSP still blocks
  * script execution.
@@ -28,9 +28,15 @@ object CarvePhpConverter {
         require_once 'vendor/autoload.php';
         ${'$'}input = file_get_contents('php://stdin');
         try {
+            if (class_exists('\\MarkupCarve\\Carve\\CarveConverter')) {
+                ${'$'}converter = new \MarkupCarve\Carve\CarveConverter();
+                ${'$'}converter->setSafeMode($safe);
+                echo ${'$'}converter->convert(${'$'}input);
+                exit(0);
+            }
             ${'$'}options = new \MarkupCarve\Carve\Options(rawHtml: ${!safe});
         } catch (\Error ${'$'}e) {
-            fwrite(STDERR, 'This project needs carve-php 0.2.1 or newer: ' . ${'$'}e->getMessage());
+            fwrite(STDERR, 'This project needs carve-php 0.1 or 0.2.1 and newer: ' . ${'$'}e->getMessage());
             exit(3);
         }
         echo \MarkupCarve\Carve\Carve::render(${'$'}input, ${'$'}options);
@@ -47,15 +53,31 @@ object CarvePhpConverter {
             val effectivePhpPath = phpPath.ifBlank { "php" }
             val vendorCli = workingDir?.let { File(it, "vendor/bin/carve") }
 
-            val command = when {
+            when {
                 scriptPath.isNotBlank() && File(scriptPath).exists() ->
-                    listOf(effectivePhpPath, scriptPath)
-                vendorCli != null && vendorCli.exists() ->
-                    listOf(effectivePhpPath, vendorCli.absolutePath, if (safe) "--no-raw-html" else "--raw-html")
+                    run(listOf(effectivePhpPath, scriptPath), carve, workingDir, safe)
+                vendorCli != null && vendorCli.exists() -> {
+                    val cli = listOf(effectivePhpPath, vendorCli.absolutePath)
+                    val flag = if (safe) "--no-raw-html" else "--raw-html"
+                    val result = run(cli + flag, carve, workingDir, safe)
+                    // The refusal of every 0.1 release.
+                    if (result.exceptionOrNull()?.message?.contains("Error: Unknown option: $flag") == true) {
+                        run(if (safe) cli + "--safe" else cli, carve, workingDir, safe)
+                    } else {
+                        result
+                    }
+                }
                 else ->
-                    listOf(effectivePhpPath, "-r", inlineScript(safe))
+                    run(listOf(effectivePhpPath, "-r", inlineScript(safe)), carve, workingDir, safe)
             }
+        } catch (e: Exception) {
+            LOG.warn("carve-php exception", e)
+            Result.failure(e)
+        }
+    }
 
+    private fun run(command: List<String>, carve: String, workingDir: String?, safe: Boolean): Result<String> {
+        return try {
             val processBuilder = ProcessBuilder(command).redirectErrorStream(false)
             if (safe) processBuilder.environment()["CARVE_SAFE"] = "1"
             if (workingDir != null) {
