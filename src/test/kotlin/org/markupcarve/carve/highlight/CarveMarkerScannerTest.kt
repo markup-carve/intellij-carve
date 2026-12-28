@@ -831,4 +831,44 @@ class CarveMarkerScannerTest {
         )
         assertEquals(List(3) { "|" to CarveColors.TABLE_PIPE }, covered("| a | b |{.x}\n"))
     }
+
+    @Test
+    fun rowPipesSkipEscapesAndCode() {
+        val pipe = CarveColors.TABLE_PIPE
+        assertEquals(
+            listOf(Triple(0, 1, pipe), Triple(6, 7, pipe), Triple(12, 13, pipe), Triple(15, 16, pipe)),
+            scan("|a\\|b |`c|d`|e |\n").filter { it.third == pipe },
+        )
+    }
+
+    /** A leading form feed is an indent for a div and text for a list. */
+    @Test
+    fun markersAfterUnusualIndents() {
+        assertEquals(listOf(":::" to CarveColors.DIV_MARKER), covered("\u000C::: note\n"))
+        assertEquals(emptyList<Any>(), covered("\u000C- a\n"))
+        assertEquals(listOf("iv." to CarveColors.LIST_MARKER), covered("\tiv.  a\n"))
+        assertEquals(listOf("." to CarveColors.LIST_MARKER), covered(". a\n"))
+    }
+
+    /** A plain regex loop over the markers of such a line overflows the stack. */
+    @Test
+    fun thousandsOfMarkersOnOneLine() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        assertEquals(List(50_000) { dash }, covered("- ".repeat(50_000) + "x\n"))
+        assertEquals("+" to CarveColors.CONTINUATION_MARKER, covered("- ".repeat(50_000) + "+\n").first())
+        assertEquals(listOf(dash), covered("- -\n"))
+        assertEquals(listOf(dash, dash), covered("- - -x\n"))
+        assertEquals(listOf(dash, dash), covered("- -{.a} x\n"))
+    }
+
+    /** One pass per row and a lookup by column: these took minutes when each marker rescanned its line or stack. */
+    @Test
+    fun longRowsAndDeepItemsScanInLinearTime() {
+        val row = "|a".repeat(100_000) + "|\n"
+        val deep = "- ".repeat(8_000) + "x\n" + "+\n".repeat(8_000)
+        val started = System.nanoTime()
+        assertEquals(100_001, scan(row).size)
+        assertTrue(scan(deep).size >= 8_000)
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 10_000)
+    }
 }

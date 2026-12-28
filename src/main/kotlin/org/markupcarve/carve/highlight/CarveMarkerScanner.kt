@@ -15,7 +15,7 @@ object CarveMarkerScanner {
 
     data class Span(val range: TextRange, val key: TextAttributesKey)
 
-    private val FENCE = Regex("""^(\s*)(`{3,}|~{3,})""")
+    private val FENCE = LinePattern("""^(\s*)(`{3,}|~{3,})""", "`~")
     // A valid opener: fence run, then an optional lang token, optional "title", optional [attrs].
     // Anything else (e.g. ```js title="x") is not a fence line, so it must not toggle fence state.
     // The token class is the spec's `language_info`: letters, digits and `- _ + # . /`, so
@@ -23,20 +23,20 @@ object CarveMarkerScanner {
     // A backtick opener takes any info without a backtick (C2-B-118, C2-B-122, C2-B-254).
     private val FENCE_OPEN_INFO = Regex("""^\s*(?:`{3,}[^`\n]*|~{3,}\s*=?[A-Za-z0-9_+#./-]*\s*("[^"\n]*")?\s*(\[[^\]\n]*\])?\s*)$""")
     // A closer is a bare fence run on its own line.
-    private val FENCE_CLOSE = Regex("""^\s*(`{3,}|~{3,})\s*$""")
+    private val FENCE_CLOSE = LinePattern("""^\s*(`{3,}|~{3,})\s*$""", "`~")
     // MARKER REQUIRES CONTENT: `#` and `#<space>` are prose, not headings
     // (markup-carve/carve#513). carve-rs renders both as `<p>#</p>`. The
     // separator is a space or tab, never a newline, and never any other Unicode
     // space: `#<space><NBSP>H` IS a heading, so the guard is a line-end
     // lookahead rather than `\S`. After `=` it is a space only: `=<tab>H` is prose.
-    private val HEADING = Regex("""^[ \t]*(#{1,6}(?=[ \t])|={1,6}(?= ))(?![ \t]*$)""")
+    private val HEADING = LinePattern("""^[ \t]*(#{1,6}(?=[ \t])|={1,6}(?= ))(?![ \t]*$)""", "#=")
     // A `>` marker takes a SPACE, or stands alone on its line. Not `>+`, and not
     // `\s`: verified against carve-rs, `>no space`, `>>x`, `>> x` and `>\tx` are
     // all paragraphs - nesting is written `> > x`, a space per marker, and a tab
     // does not separate (markup-carve/carve#525). Matching a run colored the
     // marker in `>>= operator` and `>=3 items`, which the language calls prose.
-    private val QUOTE = Regex("""^[ \t]*(>)(?= |$)""")
-    private val DIV = Regex("""^\s*(:{3,})""")
+    private val QUOTE = LinePattern("""^[ \t]*(>)(?= |$)""", ">")
+    private val DIV = LinePattern("""^\s*(:{3,})""", ":")
     // A marker may be GLUED to an attribute block, and then the required space comes
     // after the block, not after the marker (`1.{#x} item`, `-{#x} [x] done`). Both
     // patterns below demanded the space immediately, so the annotator left the marker
@@ -75,8 +75,9 @@ object CarveMarkerScanner {
     private val AFTER_MARKER = """(?:(?=[ \t])|(?=$ATTR_BLOCK[ \t]+[^ \t\n]))(?![ \t]*$)"""
 
     // Bullet chain, including marker-line nested bullets (`- - item`): each `-`/`*` is a marker.
-    private val BULLET = Regex("""^([ \t]*)([-*](?:[ \t]+[-*])*)$AFTER_MARKER""")
-    private val TASK_BOX = Regex("""^(?:$ATTR_BLOCK)?[ \t]+\[([ xX_/>!?-])\][ \t]+(?=\S)""")
+    // Each step checks what follows it, so the possessive loop has nothing to give back.
+    private val BULLET = LinePattern("""^([ \t]*)([-*](?:[ \t]+[-*]$AFTER_MARKER)*+)$AFTER_MARKER""", "-*")
+    private val TASK_BOX = LinePattern("""^(?:$ATTR_BLOCK)?[ \t]+\[([ xX_/>!?-])\][ \t]+(?=\S)""", "[{")
     // Ordered markers: a digit run, a single letter or a roman run, then `.` or `)` -
     // `1.`, `10.`, `1)`, `a.`, `b)`, `iv.`, `XI)` - plus the BARE DOT, which continues an
     // ordered sequence and is the only marker allowed to drop its value
@@ -94,57 +95,60 @@ object CarveMarkerScanner {
     //
     // A letter or roman marker with `.` needs two spaces after it, so initials such as
     // `J. R. R. Tolkien` stay prose (markup-carve/carve#4811).
-    private val ORDERED = Regex(
+    private val ORDERED = LinePattern(
         """^([ \t]*)([0-9]+[.)]|$INITIAL_MARK|\.)$AFTER_MARKER""",
+        ORDERED_LEAD,
     )
     // Continuation is a LONE `+` line, or a `+ ... |` table-continuation row - NOT `+ prose`.
-    private val CONTINUATION = Regex("""^(\s*)(\+)(?=\s*$|.*\|)""")
+    private val CONTINUATION = LinePattern("""^(\s*)(\+)(?=\s*$|.*\|)""", "+")
     // A line that starts a block of its own and so cannot be a lazy paragraph line.
     private val LAZY_BREAKER = Regex("""^(?:[-*+>#:|]|[0-9]+[.)]|`{3,}|~{3,}|\{)""")
-    private val LONE_PLUS = Regex("""^[ \t]*(\+)[ \t]*$""")
+    private val LONE_PLUS = LinePattern("""^[ \t]*(\+)[ \t]*$""", "+")
     // A lone `+` after one or more openers on its own line (`- +`, `1. - +`, `- > +`, `> > +`,
     // `: +`, `[^a]: +`, `- [ ] +`) is a first-block continuation marker (markup-carve/carve#3445).
     // Each `>` needs its space: `>+`, `>>+`, `> >+` and `>> +` are text (markup-carve/carve#3421).
     // An ordered item has no task marker, so `1. [ ] +` stays text.
     private const val INITIAL_MARK = """(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)(?:\)|\.(?=  |\{(?:[^}"'\\\n]++|"(?:[^"\\\n]++|\\.)*+"|'(?:[^'\\\n]++|\\.)*+')*+\}  ))"""
     private const val ORDERED_MARK = """(?:[0-9]+[.)]|$INITIAL_MARK)"""
-    private val FIRST_BLOCK_PLUS = Regex(
-        """^[ \t]*(?:(?:[-*][ \t]+(?:\[[ xX_/>!?-]\][ \t]+)?|$ORDERED_MARK[ \t]+|> |:[ \t]+|\[\^[^\]\n]+\]:[ \t]+))+(\+)[ \t]*$""",
+    private val FIRST_BLOCK_PLUS = LinePattern(
+        """^[ \t]*(?:(?:[-*][ \t]+(?:\[[ xX_/>!?-]\][ \t]+)?|$ORDERED_MARK[ \t]+|> |:[ \t]+|\[\^[^\]\n]+\]:[ \t]+))++(\+)[ \t]*$""",
+        { line, at -> line.indexOf('+', at) >= 0 },
     )
     private val OPENER_STEP = Regex("""(?:([-*])[ \t]+(?:\[[ xX_/>!?-]\][ \t]+)?|($ORDERED_MARK)[ \t]+|(>)(?: |$)|(:|\[\^[^\]\n]+\]:)[ \t]+)""")
     // Keep the legacy plus recognizer separate. A fence owner also accepts a bare dot
     // and validated glued attributes. C2-B-033 requires a literal space before padding.
-    private val OWNER_STEP = Regex(
+    private val OWNER_STEP = StepPattern(
         """(?:([-*])(?:$ATTR_BLOCK)? [ \t]*(?:\[([ xX_/>!?-])\] [ \t]*)?|""" +
             """($ORDERED_MARK|\.)(?:$ATTR_BLOCK)? [ \t]*|(>)(?: |$)|(:|\[\^[^\]\n]+\]:)[ \t]+)""",
+        { line, at -> line[at] in "-*>:[" || ORDERED_LEAD.accepts(line, at) },
     )
-    private val CONTINUATION_ROW = Regex("""^\s*\+.*(?<!\\)\|""")
-    private val PIPE = Regex("""(?<!\\)\|""")
+    private val CONTINUATION_ROW = LinePattern("""^\s*\+.*(?<!\\)\|""", "+")
     // A table row opens AND closes with a pipe; trailing attributes may follow the closer.
     // `| a | b` and `a | b |` are paragraphs in carve-js, and so is prose like `choose a | b`.
-    private val TABLE_ROW = Regex("""^\s*\|.*(?<!\\)\|[ \t]*(?:\{[^{}\n]*\})?[ \t]*$""")
+    private val TABLE_ROW = LinePattern("""^\s*\|.*(?<!\\)\|[ \t]*(?:\{[^{}\n]*\})?[ \t]*$""", "|")
 
     // A `>` marker per level, each followed by a space or the line end (`> > x`).
-    private val QUOTE_PREFIX = Regex("""^[ \t]*>(?: |$)(?:[ \t]*+>(?: |$))*+""")
-    private val COMMENT_FENCE = Regex("""^[ \t]*(%{3,})""")
-    private val COMMENT_LINE = Regex("""^[ \t]*%%""")
+    private val QUOTE_PREFIX = LinePattern("""^[ \t]*>(?: |$)(?:[ \t]*+>(?: |$))*+""", ">")
+    private val COMMENT_FENCE = LinePattern("""^[ \t]*(%{3,})""", "%")
+    private val COMMENT_LINE = LinePattern("""^[ \t]*%%""", "%")
     // Front matter: a bare or typed `---` opener on the first line, closed by a bare `---`.
     private val FRONT_MATTER_OPEN = Regex("""^---(?: ?[A-Za-z0-9]+)?[ \t]*$""")
     private val FRONT_MATTER_CLOSE = Regex("""^---[ \t]*$""")
     // `---` and `___` are text (C2-B-159).
-    private val THEMATIC_BREAK = Regex("""^[ \t]*\*{3,}[ \t]*$""")
+    private val THEMATIC_BREAK = LinePattern("""^[ \t]*\*{3,}[ \t]*$""", "*")
     // List items without text in 0.2; their marks take no color (markup-carve/carve#4814).
-    private val SPACED_BREAK = Regex("""^[ \t]*(?:-(?: -){2,}|\*(?: \*){2,})[ \t]*$""")
-    private val DESCRIPTION_TERM = Regex("""^[ \t]*::[ \t]+\S""")
-    private val DESCRIPTION = Regex("""^[ \t]*:[ \t]""")
+    private val SPACED_BREAK = LinePattern("""^[ \t]*(?:-(?: -){2,}|\*(?: \*){2,})[ \t]*$""", "-*")
+    private val DESCRIPTION_TERM = LinePattern("""^[ \t]*::[ \t]+\S""", ":")
+    private val DESCRIPTION = LinePattern("""^[ \t]*:[ \t]""", ":")
     // Descriptions and footnotes, whose text is a paragraph.
-    private val DEFINITION = Regex("""^[ \t]*(?::[ \t]|\[\^[^\]\n]+\]:)""")
+    private val DEFINITION = LinePattern("""^[ \t]*(?::[ \t]|\[\^[^\]\n]+\]:)""", ":[")
     // A link reference or an abbreviation is no paragraph, except in a div.
-    private val REFERENCE = Regex(
+    private val REFERENCE = LinePattern(
         """^(?:\[(?!\^)(?! *\])[^\]\n]+\]: +\S+(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?(?:[ \t]+$ATTR_BLOCK)?[ \t]*$|\*\[[^\]\n]+\]: [ \t]*\S)""",
+        "[*",
     )
-    private val ITEM_TASK = Regex("""\[[ xX_/>!?-]\][ \t]+""")
-    private val ATTRIBUTE_LINE = Regex("""^[ \t]*$ATTR_BLOCK[ \t]*$""")
+    private val ITEM_TASK = StepPattern("""\[[ xX_/>!?-]\][ \t]+""") { line, at -> line[at] == '[' }
+    private val ATTRIBUTE_LINE = LinePattern("""^[ \t]*$ATTR_BLOCK[ \t]*$""", "{")
 
     fun scan(text: String): List<Span> = scan(text, null)
 
@@ -196,7 +200,7 @@ object CarveMarkerScanner {
         val divs = OpenDivs()
         // Column of the `::` term whose descriptions may follow, -1 when none.
         var termColumn = -1
-        // Open containers by marker column: one stack for unquoted lines, one for the body of
+        // Open containers by strictly increasing marker column: one stack for unquoted lines, one for the body of
         // the current quote depth. A separate-line `+` is a marker only at one of these columns
         // (markup-carve/carve#3445, CARVE-P9-031).
         val outer = ArrayList<Box>()
@@ -344,7 +348,9 @@ object CarveMarkerScanner {
             if (lonePlus != null && (depth == 0 || depth <= prevDepth)) {
                 val at = lonePlus.groups[1]!!.range.first
                 val col = column(body, at)
-                val owner = (if (depth == 0) outer else quoted).lastOrNull { it.marker == col }
+                val stack = if (depth == 0) outer else quoted
+                val ownerAt = stack.binarySearchBy(col) { it.marker }
+                val owner = stack.getOrNull(ownerAt)
                     // At column 0 it also attaches to an indented list.
                     ?: outer.lastOrNull()?.takeIf { depth == 0 && col == 0 && it.list }
                 val open = if (depth == 0) owner != null || col in prevQuoteCols
@@ -355,7 +361,7 @@ object CarveMarkerScanner {
                 // so the line is text. It keeps its color there.
                 val attaches = depth > 0 || (owner == null && !(paragraphOpen && proseOpen)) ||
                     (owner?.list == true && !attachedProse && index != cutLine && lines[index - 1].first.isNotBlank() &&
-                        !divs.openIn(outer, outer.indexOf(owner)))
+                        !divs.openIn(outer, if (ownerAt >= 0) ownerAt else outer.lastIndex))
                 plusAttaches = attaches && owner != null
                 if (marker && !attaches) {
                     spans += Span(TextRange(lineStart + at, lineStart + at + 1), CarveColors.CONTINUATION_MARKER)
@@ -420,10 +426,9 @@ object CarveMarkerScanner {
                 (TABLE_ROW.containsMatchIn(body) || (lastWasTable && CONTINUATION_ROW.containsMatchIn(body)))
             if (tableRow) {
                 // Never a `|` inside an inline `code` span - that pipe is cell content.
-                if (caret == null) for (m in PIPE.findAll(body)) {
-                    if (insideInlineCode(body, m.range.first)) continue
-                    val at = lineStart + bodyStart + m.range.first
-                    spans += Span(TextRange(at, at + 1), CarveColors.TABLE_PIPE)
+                if (caret == null) for (at in cellPipes(body)) {
+                    val start = lineStart + bodyStart + at
+                    spans += Span(TextRange(start, start + 1), CarveColors.TABLE_PIPE)
                 }
                 if (depth == 0) {
                     CONTINUATION.find(line)?.let { spans += Span(range(lineStart, it.groups[2]!!.range), CarveColors.CONTINUATION_MARKER) }
@@ -768,11 +773,13 @@ object CarveMarkerScanner {
     private fun range(lineStart: Int, r: IntRange): TextRange =
         TextRange(lineStart + r.first, lineStart + r.last + 1)
 
-    /** True when [index] on [line] falls inside a backtick inline-code span. */
-    private fun insideInlineCode(line: String, index: Int): Boolean {
+    /** Offsets of the pipes of a row that are neither escaped nor inside a backtick inline-code span. */
+    private fun cellPipes(row: String): List<Int> {
         var inCode = false
-        for (i in 0 until index) if (line[i] == '`') inCode = !inCode
-        return inCode
+        return row.indices.filter {
+            if (row[it] == '`') inCode = !inCode
+            row[it] == '|' && !inCode && row.getOrNull(it - 1) != '\\'
+        }
     }
 
     /** Splits into (lineText, absoluteStartOffset) pairs; newline handling is `\n`-based. */
