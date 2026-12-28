@@ -324,6 +324,29 @@ class CarveMarkerScannerTest {
         assertEquals(listOf(dash), covered("- a\n  b) b\n"))
     }
 
+    /** A break, a comment or attributes leave an item without a paragraph. */
+    @Test
+    fun anItemWithoutTextEndsAtAFlushLeftLine() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        for (text in listOf("***", "%% c", "{.k}")) assertEquals(text, listOf(dash), covered("- $text\nfoo\n- b\n"))
+    }
+
+    @Test
+    fun fencesInQuotesAndDefinitions() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        val quote = ">" to CarveColors.QUOTE_MARKER
+        val fence = "```" to CarveColors.FENCE_MARKER
+        assertEquals(
+            listOf(quote, quote, dash, fence, quote, quote, fence),
+            covered("> - a\nlazy\n> - ```\n>   x\n>   ```\n"),
+        )
+        assertEquals(listOf(quote, quote, quote, fence, dash), covered("> foo\n> > ```\nfoo\n> ```\n- b\n"))
+        assertEquals(1, covered("> # H\n>   ```\n").count { it == fence })
+        assertEquals(listOf(quote, quote, quote, fence), covered("> > x\n> q\n> > ```\n"))
+        assertEquals(listOf(fence, fence, dash), covered("[^f]: ```\n  - c\n  ```\n- a\n"))
+        assertEquals(listOf(fence, fence, dash), covered(":: t\n: ```\n  - c\n  ```\n- a\n"))
+    }
+
     /** A term goes on over indented lines, as a heading does. */
     @Test
     fun indentedLinesBelowATermAreItsText() {
@@ -355,6 +378,13 @@ class CarveMarkerScannerTest {
         assertEquals(listOf(dash, plus, div, div), covered("- a\n+\n::: note\n[r]: url\n- b\n:::\n"))
         // The attached paragraph takes no second one (C2-B-242).
         assertEquals(listOf(dash, plus, plus, dash), covered("- a\n+\nfoo\n+\n= h\n- b\n"))
+        assertEquals(listOf(dash, plus, dash), covered("  - a\n+\nfoo\n  - b\n"))
+        val quote = ">" to CarveColors.QUOTE_MARKER
+        assertEquals(listOf(dash, plus, quote, dash), covered("- a\n+\n> q\n- b\n"))
+        val pipe = "|" to CarveColors.TABLE_PIPE
+        assertEquals(listOf(dash, pipe, pipe, plus, dash), covered("- a\n  | a |\n+\n---\n- b\n"))
+        assertEquals(listOf(dash, dash, dash), covered("- | a |\n+\n- b\n- c\n"))
+        assertEquals(listOf(dash, dash, dash, dash), covered("- b\n+\n:: t\n  - x\n  - y\n- c\n").filter { it != plus })
         // The `+` is text here, with its color, and the lines below go on with it.
         assertEquals(listOf(dash, plus), covered("- a\n\n+\nfoo\n- b\n"))
         assertEquals(listOf(dash, plus), covered("- ::: n\n+\n[a]: x\n- b\n"))

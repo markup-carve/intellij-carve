@@ -62,3 +62,23 @@ internal fun column(text: String, index: Int, from: Int = 0, initial: Int = 0): 
     for (i in from until index) col = if (text[i] == '\t') (col / 4 + 1) * 4 else col + 1
     return col
 }
+
+internal fun pastMarker(line: String, start: Int, marker: Int): Boolean {
+    var at = start
+    while (at < line.length && (line[at] == ' ' || line[at] == '\t')) at++
+    return at == line.length || column(line, at, start) > marker
+}
+
+/** Offset just past the first [levels] `>` markers of a quoted line. */
+internal fun quotePrefixEnd(line: String, levels: Int): Int {
+    var i = 0
+    repeat(levels) { i = afterQuote(line, i) }
+    return i
+}
+
+internal fun afterQuote(line: String, start: Int): Int {
+    var i = start
+    while (i < line.length && (line[i] == ' ' || line[i] == '\t')) i++
+    if (line.getOrNull(i) != '>') return start
+    return i + if (line.getOrNull(i + 1) == ' ') 2 else 1
+}
