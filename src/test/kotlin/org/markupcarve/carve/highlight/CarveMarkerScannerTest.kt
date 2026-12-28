@@ -295,6 +295,36 @@ class CarveMarkerScannerTest {
         assertEquals(listOf(dash, ":::" to CarveColors.DIV_MARKER), covered("- :: t\nbar\n  :::\n[a]: x\n- b\n"))
     }
 
+    /** Only six constructs end an open paragraph (C2-B-014 to C2-B-019, C2-B-200). */
+    @Test
+    fun attributesTermsRulesAndQuotesInAParagraphAreText() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        for (text in listOf("---", "___", "{.k}", ":: t")) {
+            assertEquals(text, none, covered("foo\n$text\n- b\n"))
+            assertEquals(text, listOf(dash, dash), covered("- a\n$text\n  foo\n- b\n"))
+        }
+        assertEquals(none, covered("foo\n\n---\n- b\n"))
+        val quote = ">" to CarveColors.QUOTE_MARKER
+        assertEquals(listOf(dash, quote, dash), covered("- b\n> :::\n---\n- b\n"))
+        assertEquals(listOf(quote, quote, dash), covered("> q\n> :::\n- b\n"))
+        // A definition line at column 0 ends a footnote (C2-B-016).
+        assertEquals(none, covered("[^f]: n\n*[A]: b\n  - c\n"))
+        assertEquals(listOf(dash), covered("[^f]: n\n[a]: x\n- b\n"))
+        assertEquals(listOf(dash, "1." to CarveColors.LIST_MARKER), covered("- :::\n[^f]: n\n[a]: x\n1. ::: n\n"))
+    }
+
+    @Test
+    fun aPlusKeepsTheItemOpenOnlyWhereItAttaches() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        val plus = "+" to CarveColors.CONTINUATION_MARKER
+        assertEquals(listOf(dash, plus, dash), covered("- a\n+\nfoo\n- b\n"))
+        assertEquals(listOf(dash, plus, dash), covered("- a\n+\n---\n- b\n"))
+        assertEquals(listOf(dash), covered("- a\n\n+\nfoo\n- b\n"))
+        assertEquals(listOf(dash), covered("- ::: n\n+\n[a]: x\n- b\n"))
+        assertEquals(none, covered("[^f]: n\n+\nfoo\n"))
+        assertEquals(listOf(">" to CarveColors.QUOTE_MARKER, plus), covered("  > q\n+\nfoo\n"))
+    }
+
     /** Each of these overflowed the stack of `java.util.regex`. */
     @Test
     fun longAttributeBlocksAreScanned() {
@@ -694,7 +724,9 @@ class CarveMarkerScannerTest {
         // An erased `%%` line ends nothing (carve#5012); a `%%%` block does.
         assertEquals(none, covered("para\n%% c\n- x\n"))
         assertEquals(listOf(dash), covered("para\n%%%\nc\n%%%\n- x\n"))
-        assertEquals(listOf(dash), covered("para\n{.c}\n- x\n"))
+        // An attribute line is text there (C2-B-014 to C2-B-019).
+        assertEquals(none, covered("para\n{.c}\n- x\n"))
+        assertEquals(listOf(dash), covered("para\n***\n- x\n"))
         assertEquals(listOf("#" to CarveColors.HEADING_MARKER, dash), covered("# H\n- x\n"))
         assertEquals(listOf(dash), covered("para\n\n- x\n"))
     }

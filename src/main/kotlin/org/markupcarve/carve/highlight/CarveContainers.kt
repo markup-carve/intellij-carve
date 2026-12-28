@@ -1,0 +1,64 @@
+package org.markupcarve.carve.highlight
+
+/** An open container: the column of its marker and the column its content starts at. */
+internal data class Box(val marker: Int, val content: Int, val list: Boolean = true, val footnote: Boolean = false)
+
+/** The open divs of a document, innermost last. A div ends with the container it opened in. */
+internal class OpenDivs {
+    /** A colon count, and the container the div opened in with that one's index, -1 for none. */
+    private class Div(val run: Int, val at: Int, val owner: Box?)
+
+    private val open = ArrayList<Div>()
+
+    val isEmpty get() = open.isEmpty()
+    val openAtRoot get() = open.isNotEmpty() && open[0].owner == null
+    val innermostOwner get() = open.lastOrNull()?.owner
+
+    /** Drops the divs whose container has ended. An equal sibling item is another container. True when one went. */
+    fun dropEnded(boxes: List<Box>): Boolean {
+        val before = open.size
+        while (open.isNotEmpty() && open.last().let { it.owner != null && boxes.getOrNull(it.at) !== it.owner }) {
+            open.removeAt(open.lastIndex)
+        }
+        return open.size < before
+    }
+
+    /** Whether a div is open in the container at [index] of [boxes] or in one inside it. */
+    fun openIn(boxes: List<Box>, index: Int): Boolean {
+        dropEnded(boxes)
+        return open.isNotEmpty() && open.last().at >= index
+    }
+
+    /**
+     * A bare run closes the innermost div when it is at least as long and that div opened in the
+     * same container; any other div line opens one.
+     */
+    fun track(boxes: List<Box>, line: String, run: Int) {
+        dropEnded(boxes)
+        val owner = boxes.lastOrNull()
+        val last = open.lastOrNull()
+        if (last != null && last.owner === owner && run >= last.run && line.trim().all { it == ':' }) {
+            open.removeAt(open.lastIndex)
+        } else {
+            open += Div(run, boxes.lastIndex, owner)
+        }
+    }
+}
+
+/** Closes the containers whose marker is not left of the text of [line]. */
+internal fun prune(stack: ArrayList<Box>, line: String) {
+    val at = line.indexOfFirst { it != ' ' && it != '\t' }
+    if (at < 0) return
+    val indent = column(line, at)
+    while (stack.isNotEmpty() && stack.last().marker >= indent) stack.removeAt(stack.lastIndex)
+}
+
+internal fun indent(text: String): Int =
+    column(text, text.indexOfFirst { it != ' ' && it != '\t' }.coerceAtLeast(0))
+
+/** Column of [index] in [text], tabs expanded to the next multiple of four (PART 7). */
+internal fun column(text: String, index: Int, from: Int = 0, initial: Int = 0): Int {
+    var col = initial
+    for (i in from until index) col = if (text[i] == '\t') (col / 4 + 1) * 4 else col + 1
+    return col
+}
