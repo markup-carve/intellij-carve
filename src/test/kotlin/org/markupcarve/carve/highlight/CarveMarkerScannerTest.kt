@@ -206,11 +206,18 @@ class CarveMarkerScannerTest {
             assertEquals(line, emptyList<Any>(), covered("a\n$line\n- d\n"))
         }
         assertEquals(emptyList<Any>(), covered("[^a]: u\n- d\n"))
-        assertEquals(emptyList<Any>(), covered("[r]: u v\n- d\n"))
+        for (text in listOf("[r]: u v", "[Note]: see \"quoted\" text", "[r]: /u \"T", "[r]:\t/u", "[ ]: /u")) {
+            assertEquals(text, emptyList<Any>(), covered("$text\n- d\n"))
+        }
+        for (line in listOf("[r]: /u \"T\"", "[r]: /u 'a \"b\" c'", "[r]: /u {.x}", "[r]: /u \"T\" {.x}")) {
+            assertEquals(line, listOf(dash), covered("$line\n- d\n"))
+        }
         assertEquals(listOf(dash), covered("*[A]: b\n  - c\n- d\n"))
         val div = ":::" to CarveColors.DIV_MARKER
         assertEquals(listOf(div), covered("::: x\n[r]: u\n- d\n"))
         assertEquals(listOf(div, div, dash), covered("::: x\n:::\n[r]: u\n- d\n"))
+        assertEquals(listOf("::::" to CarveColors.DIV_MARKER, div), covered(":::: x\n:::\n[r]: u\n- a\n"))
+        assertEquals(listOf(div, dash, div), covered("::: x\n- ::: y\n  a\n  :::\n\n[r]: u\n- b\n"))
     }
 
     /** Each of these overflowed the stack of `java.util.regex`. */

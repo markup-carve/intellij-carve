@@ -149,7 +149,7 @@ object CarveMarkerScanner {
     private val DEFINITION = Regex("""^[ \t]*(?::[ \t]|\[\^[^\]\n]+\]:)""")
     // A link reference or an abbreviation is no paragraph, except in a div.
     private val REFERENCE = Regex(
-        """^(?:\[(?!\^)[^\]\n]+\]:[ \t]+\S+(?:[ \t]+["'].*)?[ \t]*$|\*\[[^\]\n]+\]:[ \t]+\S)""",
+        """^(?:\[(?!\^)(?! *\])[^\]\n]+\]: +\S+(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?(?:[ \t]+$ATTR_BLOCK)?[ \t]*$|\*\[[^\]\n]+\]: [ \t]*\S)""",
     )
     private val ITEM_TASK = Regex("""\[[ xX_/>!?-]\][ \t]+""")
     private val ATTRIBUTE_LINE = Regex("""^[ \t]*$ATTR_BLOCK[ \t]*$""")
@@ -193,7 +193,8 @@ object CarveMarkerScanner {
         var headingColumn = -1
         var inList = false
         var lastWasTable = false
-        var openDivs = 0
+        // Colon counts of the open divs.
+        val divs = ArrayList<Int>()
         // Open containers by marker column: one stack for unquoted lines, one for the body of
         // the current quote depth. A separate-line `+` is a marker only at one of these columns
         // (markup-carve/carve#3445, CARVE-P9-031).
@@ -397,7 +398,7 @@ object CarveMarkerScanner {
             ) {
                 heading?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.HEADING_MARKER) }
                 div?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.DIV_MARKER) }
-                if (div != null) openDivs += if (openDivs > 0 && line.trim().all { it == ':' }) -1 else 1
+                if (div != null) trackDiv(divs, line, div.groupValues[1].length)
                 paragraphOpen = false
                 headingColumn = if (heading != null) indent(line) else -1
                 if (!line[0].isWhitespace()) inList = false
@@ -428,6 +429,7 @@ object CarveMarkerScanner {
                 inList = true
                 val textAt = itemTextStart(line)
                 val itemText = line.substring(textAt)
+                DIV.find(itemText)?.let { trackDiv(divs, itemText, it.groupValues[1].length) }
                 paragraphOpen = !HEADING.containsMatchIn(itemText)
                 if (!paragraphOpen) headingColumn = column(line, textAt)
                 proseOpen = false
@@ -435,7 +437,7 @@ object CarveMarkerScanner {
             }
             hashText?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.HEADING_MARKER) }
             // Paragraph text. A flush-left line after a blank one ends the list.
-            if (!paragraphOpen && openDivs == 0 && REFERENCE.containsMatchIn(line)) {
+            if (!paragraphOpen && divs.isEmpty() && REFERENCE.containsMatchIn(line)) {
                 inList = false
                 // Indented lines go on with an abbreviation as they do with a heading.
                 if (line[0] == '*') headingColumn = 0
@@ -547,6 +549,12 @@ object CarveMarkerScanner {
 
     /** An open container: the column of its marker and the column its content starts at. */
     private data class Box(val marker: Int, val content: Int, val list: Boolean = true)
+
+    /** A bare run closes the innermost div when it is at least as long; any other div line opens one. */
+    private fun trackDiv(open: ArrayList<Int>, line: String, run: Int) {
+        if (open.isNotEmpty() && run >= open.last() && line.trim().all { it == ':' }) open.removeAt(open.lastIndex)
+        else open += run
+    }
 
     /** Offset of an item's text on its marker line, past every list marker and task box. */
     private fun itemTextStart(line: String): Int {
