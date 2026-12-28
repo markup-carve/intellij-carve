@@ -176,7 +176,9 @@ Configurable via **Settings → Tools → Carve**:
 - **carve-php (PHP CLI)** - renders via
   [markup-carve/carve-php](https://github.com/markup-carve/carve-php). Requires
   PHP and `composer require markup-carve/carve-php` in your project; uses
-  `vendor/bin/carve` when present. When the preview resolves includes, a
+  `vendor/bin/carve` when present. Without that command it calls the library
+  directly, which works with carve-php 0.1 and with 0.2.1 or newer, but not
+  with 0.2.0. When the preview resolves includes, a
   document that has any is still drawn by carve-js, because carve-php cannot
   resolve the includes of unsaved text.
 

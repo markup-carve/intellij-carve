@@ -421,17 +421,30 @@ object CarveConverter {
           function utf8(text) { return unescape(encodeURIComponent(text)); }
           /**
            * Whether the range takes in only part of a bare URL. The links from decorateLinks have no position, so this
-           * repeats its rules (tools/carve-bundle-entry.js) on the source.
+           * applies its rules (tools/carve-bundle-entry.js) to the source.
            */
           function cutsUrl(node, bytes, start, end) {
             if (NO_URLS.indexOf(node.type) >= 0) return false;
-            if (node.type !== "text" || !node.pos) {
-              return (node.children || []).some(function (child) { return cutsUrl(child, bytes, start, end); });
-            }
-            var raw = decodeURIComponent(escape(bytes.slice(node.pos.startOffset, node.pos.endOffset)));
+            var children = (node.children || []).map(function (child) {
+              if (child.type !== "text" || !child.pos) return child;
+              var raw = decodeURIComponent(escape(bytes.slice(child.pos.startOffset, child.pos.endOffset)));
+              return Object.assign({}, child, { value: raw });
+            });
+            return carve.joinFragments(children).some(function (child) {
+              return child.type === "text" && child.pos ? cutsUrlInText(child, start, end) : cutsUrl(child, bytes, start, end);
+            });
+          }
+          /** The address in the source, where a backslash can stand before the punctuation that is no part of it. */
+          function trimSource(address) {
+            var url = carve.trimAddress(address);
+            while (url !== address && /(?:^|[^\\])(?:\\\\)*\\$/.test(url)) url = carve.trimAddress(url.slice(0, -1));
+            return url;
+          }
+          function cutsUrlInText(node, start, end) {
+            var raw = node.value;
             var pattern = /(?:https?:\/\/|[Mm][Aa][Ii][Ll][Tt][Oo]:)[^\s<>]+/g, match, at = 0, to = node.pos.startOffset;
             while ((match = pattern.exec(raw))) {
-              var url = match[0].replace(/[.,;:!?'")\]]+$/, "");
+              var url = trimSource(match[0]);
               if (!/^(?:https?:\/\/|mailto:)./i.test(url)) continue;
               var from = to + utf8(raw.slice(at, match.index)).length;
               at = match.index + url.length;

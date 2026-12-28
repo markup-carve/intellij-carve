@@ -28,8 +28,8 @@ object CarveMarkerScanner {
     // (markup-carve/carve#513). carve-rs renders both as `<p>#</p>`. The
     // separator is a space or tab, never a newline, and never any other Unicode
     // space: `#<space><NBSP>H` IS a heading, so the guard is a line-end
-    // lookahead rather than `\S`.
-    private val HEADING = Regex("""^(#{1,6})(?=[ \t])(?![ \t]*$)""")
+    // lookahead rather than `\S`. After `=` it is a space only: `=<tab>H` is prose.
+    private val HEADING = Regex("""^[ \t]*(#{1,6}(?=[ \t])|={1,6}(?= ))(?![ \t]*$)""")
     // A `>` marker takes a SPACE, or stands alone on its line. Not `>+`, and not
     // `\s`: verified against carve-rs, `>no space`, `>>x`, `>> x` and `>\tx` are
     // all paragraphs - nesting is written `> > x`, a space per marker, and a tab
@@ -145,6 +145,13 @@ object CarveMarkerScanner {
     // A `-` or `*` run may be spaced by single spaces (markup-carve/carve#4814).
     private val THEMATIC_BREAK = Regex("""^[ \t]*(?:-{3,}|\*{3,}|_{3,}|-(?: -){2,}|\*(?: \*){2,})[ \t]*$""")
     private val DESCRIPTION_TERM = Regex("""^[ \t]*::[ \t]+\S""")
+    // Descriptions and footnotes, whose text is a paragraph.
+    private val DEFINITION = Regex("""^[ \t]*(?::[ \t]|\[\^[^\]\n]+\]:)""")
+    // A link reference or an abbreviation is no paragraph, except in a div.
+    private val REFERENCE = Regex(
+        """^(?:\[(?!\^)(?! *\])[^\]\n]+\]: +\S+(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?(?:[ \t]+$ATTR_BLOCK)?[ \t]*$|\*\[[^\]\n]+\]: [ \t]*\S)""",
+    )
+    private val ITEM_TASK = Regex("""\[[ xX_/>!?-]\][ \t]+""")
     private val ATTRIBUTE_LINE = Regex("""^[ \t]*$ATTR_BLOCK[ \t]*$""")
 
     fun scan(text: String): List<Span> = scan(text, null)
@@ -177,8 +184,17 @@ object CarveMarkerScanner {
         // Block context, so a marker that cannot interrupt a paragraph stays prose:
         // `para` then `- not a list` is one paragraph in carve-js.
         var paragraphOpen = false
+        // The open paragraph is unquoted prose outside a list, so a `>` line is its text.
+        var proseOpen = false
+        // Marker column of the item that holds the quote above, -1 when none.
+        var quotedItem = -1
+        // Column of the heading above, -1 when none. Lines indented deeper go on with it
+        // (C2-B-154), and their markers are text.
+        var headingColumn = -1
         var inList = false
         var lastWasTable = false
+        // Colon counts of the open divs.
+        val divs = ArrayList<Int>()
         // Open containers by marker column: one stack for unquoted lines, one for the body of
         // the current quote depth. A separate-line `+` is a marker only at one of these columns
         // (markup-carve/carve#3445, CARVE-P9-031).
@@ -230,6 +246,18 @@ object CarveMarkerScanner {
             val body = if (prefix != null) line.substring(prefix.range.last + 1) else line
             val bodyStart = line.length - body.length
 
+            val openHeading = headingColumn
+            headingColumn = -1
+            // In a list item a marker opens a nested item instead.
+            val inHeading = openHeading >= 0 && depth == prevDepth && body.isNotBlank() && indent(body) > openHeading &&
+                !(depth == 0 && inList && (BULLET.containsMatchIn(line) || ORDERED.containsMatchIn(line)))
+            if (inHeading) paragraphOpen = true
+            // A quote mark on such a line is text as well, with all that follows it.
+            if (openHeading >= 0 && prevDepth == 0 && depth > 0 && indent(line) > openHeading) {
+                headingColumn = openHeading
+                continue
+            }
+
             val commentOpen = if (depth == 0) COMMENT_FENCE.find(line) else null
             if (commentOpen != null) {
                 val len = commentOpen.groupValues[1].length
@@ -241,6 +269,14 @@ object CarveMarkerScanner {
                     skipUntil = close
                     verbatim(lineStart..lines[close].second + lines[close].first.length)
                 }
+            }
+
+            // Past a quote inside an item, a marker at the item's column or left of it starts a sibling.
+            if (!paragraphOpen) quotedItem = -1
+            if (depth == 0 && quotedItem >= 0 && indent(line) <= quotedItem &&
+                (BULLET.containsMatchIn(line) || ORDERED.containsMatchIn(line))
+            ) {
+                inList = true
             }
 
             if (body.contains("```") || body.contains("~~~")) {
@@ -271,7 +307,11 @@ object CarveMarkerScanner {
                 paragraphOpen = false; lastWasTable = false
                 continue
             }
-            if (COMMENT_LINE.containsMatchIn(line)) continue
+            if (COMMENT_LINE.containsMatchIn(line)) {
+                headingColumn = openHeading
+                if (openHeading >= 0) paragraphOpen = false
+                continue
+            }
 
             if (line.isBlank()) {
                 paragraphOpen = false; lastWasTable = false
@@ -301,10 +341,16 @@ object CarveMarkerScanner {
                 ?.takeIf { firstBlockFollower(lines, index + 1, line, minOf(depth, prevDepth), it) }?.let {
                 spans += Span(TextRange(lineStart + it, lineStart + it + 1), CarveColors.CONTINUATION_MARKER)
             }
+            if (!paragraphOpen || inHeading) proseOpen = false
+            val quoteIsText = proseOpen && depth > 0
             val quoteCols = HashSet<Int>()
+            // No heading starts inside a paragraph. `#` keeps its color there; a wrapped formula can begin with `=`.
+            val headingLine = HEADING.find(body)
+            val heading = headingLine.takeUnless { paragraphOpen }
+            val hashText = headingLine?.takeIf { paragraphOpen && body[0] == '#' }
             if (depth == 0) {
                 // A heading, break, div or table row interrupts the paragraph, so it is no lazy line.
-                val interrupts = HEADING.find(line) != null || THEMATIC_BREAK.matches(line) ||
+                val interrupts = heading != null || hashText != null || THEMATIC_BREAK.matches(line) ||
                     DIV.find(line) != null || TABLE_ROW.containsMatchIn(line)
                 track(outer, line, paragraphOpen && !interrupts, !paragraphOpen || inList, quoteCols)
             } else {
@@ -318,7 +364,8 @@ object CarveMarkerScanner {
             prevDepth = depth; prevQuoteCols = quoteCols
 
             QUOTE.find(line)?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.QUOTE_MARKER) }
-            val tableRow = TABLE_ROW.containsMatchIn(body) || (lastWasTable && CONTINUATION_ROW.containsMatchIn(body))
+            val tableRow = !quoteIsText &&
+                (TABLE_ROW.containsMatchIn(body) || (lastWasTable && CONTINUATION_ROW.containsMatchIn(body)))
             if (tableRow) {
                 // Never a `|` inside an inline `code` span - that pipe is cell content.
                 if (caret == null) for (m in PIPE.findAll(body)) {
@@ -335,20 +382,25 @@ object CarveMarkerScanner {
             lastWasTable = false
 
             if (depth > 0) {
+                // A `>` below an open item is the item's text, so the list goes on.
+                inList = inList && paragraphOpen
+                quotedItem = outer.lastOrNull()?.takeIf { it.list }?.marker ?: -1
                 // A quoted paragraph takes lazy lines, so a list marker below it is text too.
-                paragraphOpen = body.isNotBlank() && HEADING.find(body) == null && DIV.find(body) == null
-                inList = false
+                paragraphOpen = quoteIsText || (body.isNotBlank() && heading == null && DIV.find(body) == null)
+                headingColumn = if (heading != null) indent(body) else if (inHeading && paragraphOpen) openHeading else -1
+                if (headingColumn >= 0) paragraphOpen = false
                 continue
             }
 
-            val heading = HEADING.find(line)
             val div = DIV.find(line)
             if (heading != null || div != null || THEMATIC_BREAK.matches(line) ||
                 DESCRIPTION_TERM.containsMatchIn(line) || ATTRIBUTE_LINE.matches(line)
             ) {
                 heading?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.HEADING_MARKER) }
                 div?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.DIV_MARKER) }
+                if (div != null) trackDiv(divs, line, div.groupValues[1].length)
                 paragraphOpen = false
+                headingColumn = if (heading != null) indent(line) else -1
                 if (!line[0].isWhitespace()) inList = false
                 continue
             }
@@ -375,12 +427,29 @@ object CarveMarkerScanner {
                 }
                 ordered?.let { spans += Span(range(lineStart, it.groups[2]!!.range), CarveColors.LIST_MARKER) }
                 inList = true
-                paragraphOpen = true
+                val textAt = itemTextStart(line)
+                val itemText = line.substring(textAt)
+                DIV.find(itemText)?.let { trackDiv(divs, itemText, it.groupValues[1].length) }
+                paragraphOpen = !HEADING.containsMatchIn(itemText)
+                if (!paragraphOpen) headingColumn = column(line, textAt)
+                proseOpen = false
                 continue
             }
+            hashText?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.HEADING_MARKER) }
             // Paragraph text. A flush-left line after a blank one ends the list.
-            if (!paragraphOpen && !line[0].isWhitespace()) inList = false
-            paragraphOpen = true
+            if (!paragraphOpen && divs.isEmpty() && REFERENCE.containsMatchIn(line)) {
+                inList = false
+                // Indented lines go on with an abbreviation as they do with a heading.
+                if (line[0] == '*') headingColumn = 0
+                continue
+            }
+            // A `+` right below an item's heading still belongs to the item.
+            val plusInItem = lonePlus != null && openHeading >= 0 &&
+                followerAttaches(lines, index + 1, 0, indent(line), listOk = true)
+            if (!paragraphOpen && !line[0].isWhitespace() && !plusInItem) inList = false
+            proseOpen = proseOpen || (!paragraphOpen && !inList && !DEFINITION.containsMatchIn(line))
+            headingColumn = if (inHeading) openHeading else -1
+            paragraphOpen = !inHeading
         }
         return spans
     }
@@ -480,6 +549,26 @@ object CarveMarkerScanner {
 
     /** An open container: the column of its marker and the column its content starts at. */
     private data class Box(val marker: Int, val content: Int, val list: Boolean = true)
+
+    /** A bare run closes the innermost div when it is at least as long; any other div line opens one. */
+    private fun trackDiv(open: ArrayList<Int>, line: String, run: Int) {
+        if (open.isNotEmpty() && run >= open.last() && line.trim().all { it == ':' }) open.removeAt(open.lastIndex)
+        else open += run
+    }
+
+    /** Offset of an item's text on its marker line, past every list marker and task box. */
+    private fun itemTextStart(line: String): Int {
+        var at = line.indexOfFirst { it != ' ' && it != '\t' }
+        while (at in line.indices) {
+            val step = OWNER_STEP.matchAt(line, at)?.takeIf { it.groups[1] != null || it.groups[3] != null } ?: break
+            at = step.range.last + 1
+        }
+        // [OWNER_STEP] leaves the task box of an ordered item.
+        return ITEM_TASK.matchAt(line, at.coerceAtLeast(0))?.let { it.range.last + 1 } ?: at
+    }
+
+    private fun indent(text: String): Int =
+        column(text, text.indexOfFirst { it != ' ' && it != '\t' }.coerceAtLeast(0))
 
     /** Column of [index] in [text], tabs expanded to the next multiple of four (PART 7). */
     private fun column(text: String, index: Int, from: Int = 0, initial: Int = 0): Int {

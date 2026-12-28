@@ -113,3 +113,25 @@ test('fence fixes respect stacked attributes and bare-dot list indentation', () 
   assert.equal(fix('. ```js showLineNumbers\n  a\n  ```\n').output,
     '. {.line-numbers}\n  ```js\n  a\n  ```\n')
 })
+
+test('a bare address keeps its closing parenthesis and its fragment', () => {
+  const preview = vm.runInContext('(source) => carve.renderPreview(carve.decorateLinks(carve.parse(source)), {})', context)
+  const link = url => `<a href="${url}" rel="noopener noreferrer" target="_blank">${url}</a>`
+  const site = 'https://example.org/'
+  const cases = [
+    [`${site}Function_(mathematics)`, link(`${site}Function_(mathematics)`)],
+    [`(see ${site}a)`, `(see ${link(`${site}a`)})`],
+    [`(see ${site}a_(b)).`, `(see ${link(`${site}a_(b)`)}).`],
+    [`${site}a).b).`, `${link(`${site}a).b`)}).`],
+    [`${site}#section`, link(`${site}#section`)],
+    [`(${site}#section), then`, `(${link(`${site}#section`)}), then`],
+    [`${site}a_(b)/#c%20d.`, `${link(`${site}a_(b)/#c%20d`)}.`],
+    [`${site}D.C.#History`, link(`${site}D.C.#History`)],
+    [`${site}#a/#b/#c`, link(`${site}#a/#b/#c`)],
+    [`${site}#a x ${site}#b`, `${link(`${site}#a`)} x ${link(`${site}#b`)}`],
+  ]
+  for (const [source, html] of cases) assert.equal(String(preview(source)).trim(), `<p>${html}</p>`, source)
+
+  const tags = [`${site} #tag`, `${site}\n#tag`, `(${site}a)#tag`, `(${site}#a)#tag`, 'http://#tag', '#tag/#other']
+  for (const source of tags) assert.match(String(preview(source)), /<strong>#(tag|other)<\/strong>/, source)
+})
