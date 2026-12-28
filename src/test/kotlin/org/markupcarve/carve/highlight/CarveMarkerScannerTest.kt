@@ -267,6 +267,34 @@ class CarveMarkerScannerTest {
         assertEquals(listOf(quote, quote), covered("> q\n> - :::\n- b\n"))
     }
 
+    @Test
+    fun itemsGoOnBelowQuotesTermsAndAttributes() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        val quote = ">" to CarveColors.QUOTE_MARKER
+        val fence = "```" to CarveColors.FENCE_MARKER
+        assertEquals(
+            listOf(dash, quote, dash, dash, dash, fence, fence),
+            covered("- ::: note\n  > q\n\n  text\n- b\n- c\n- ```\n  x\n  ```\n"),
+        )
+        assertEquals(listOf(dash, quote, dash), covered("- a\n\n  > q\n\n  text\n- b\n"))
+        assertEquals(listOf(dash, dash, dash), covered("  - c\n  {.k}\n  foo\n  - d\n  - e\n"))
+        assertEquals(List(3) { quote }, covered("> text\n> - a\n> - ::: note\n- b\n"))
+        assertEquals(listOf(dash, quote, quote, dash), covered("- a\n> - q\n> - ::: d\nfoo\n- b\n"))
+        assertEquals(listOf(dash, dash, quote, dash), covered("- - ::: n\n  > q\n  - p\n"))
+        assertEquals(listOf(dash, dash), covered("- ::: n\n[^f]: note\n  - c\n"))
+        assertEquals(listOf(dash), covered(":: t\n: d\n  - c\n"))
+        assertEquals(none, covered("[^f]: ::: n\n  foo\n  - c\n"))
+        assertEquals(listOf(dash, dash), covered("- :::\n[^f]: - x\n- b\n"))
+        assertEquals(listOf(quote, quote), covered("> > r\n> - ::: d\n- p\n"))
+        assertEquals(listOf(dash, dash), covered("- :: t\n  : d\n- b\n"))
+        assertEquals(none, covered("[^f]: - x\n\n  foo\n- b\n"))
+        assertEquals(listOf(dash, quote, dash), covered("- ::: n\n  > - ::: n\n\n    foo\n- b\n"))
+        assertEquals(none, covered("foo\n:: t\n: ::: d\n- a\n"))
+        assertEquals(listOf(quote), covered(":: t\n> q\n: ::: d\n- a\n"))
+        assertEquals(listOf(dash, quote, dash, dash), covered("- :::\n> :: t\n- a\n- b\n"))
+        assertEquals(listOf(dash, ":::" to CarveColors.DIV_MARKER), covered("- :: t\nbar\n  :::\n[a]: x\n- b\n"))
+    }
+
     /** Each of these overflowed the stack of `java.util.regex`. */
     @Test
     fun longAttributeBlocksAreScanned() {
