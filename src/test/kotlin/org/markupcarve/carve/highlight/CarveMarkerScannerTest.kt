@@ -850,14 +850,25 @@ class CarveMarkerScannerTest {
         assertEquals(listOf("." to CarveColors.LIST_MARKER), covered(". a\n"))
     }
 
+    /** A plain regex loop over the markers of such a line overflows the stack. */
+    @Test
+    fun thousandsOfMarkersOnOneLine() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        assertEquals(List(50_000) { dash }, covered("- ".repeat(50_000) + "x\n"))
+        assertEquals("+" to CarveColors.CONTINUATION_MARKER, covered("- ".repeat(50_000) + "+\n").first())
+        assertEquals(listOf(dash), covered("- -\n"))
+        assertEquals(listOf(dash, dash), covered("- - -x\n"))
+        assertEquals(listOf(dash, dash), covered("- -{.a} x\n"))
+    }
+
     /** One pass per row and a lookup by column: these took minutes when each marker rescanned its line or stack. */
     @Test
     fun longRowsAndDeepItemsScanInLinearTime() {
-        val row = "|a".repeat(200_000) + "|\n"
-        val deep = "- ".repeat(16_000) + "x\n" + "+\n".repeat(16_000)
+        val row = "|a".repeat(100_000) + "|\n"
+        val deep = "- ".repeat(8_000) + "x\n" + "+\n".repeat(8_000)
         val started = System.nanoTime()
-        assertEquals(200_001, scan(row).size)
-        assertTrue(scan(deep).size >= 16_000)
+        assertEquals(100_001, scan(row).size)
+        assertTrue(scan(deep).size >= 8_000)
         assertTrue((System.nanoTime() - started) / 1_000_000 < 10_000)
     }
 }

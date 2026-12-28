@@ -75,7 +75,8 @@ object CarveMarkerScanner {
     private val AFTER_MARKER = """(?:(?=[ \t])|(?=$ATTR_BLOCK[ \t]+[^ \t\n]))(?![ \t]*$)"""
 
     // Bullet chain, including marker-line nested bullets (`- - item`): each `-`/`*` is a marker.
-    private val BULLET = LinePattern("""^([ \t]*)([-*](?:[ \t]+[-*])*)$AFTER_MARKER""", "-*")
+    // Each step checks what follows it, so the possessive loop has nothing to give back.
+    private val BULLET = LinePattern("""^([ \t]*)([-*](?:[ \t]+[-*]$AFTER_MARKER)*+)$AFTER_MARKER""", "-*")
     private val TASK_BOX = LinePattern("""^(?:$ATTR_BLOCK)?[ \t]+\[([ xX_/>!?-])\][ \t]+(?=\S)""", "[{")
     // Ordered markers: a digit run, a single letter or a roman run, then `.` or `)` -
     // `1.`, `10.`, `1)`, `a.`, `b)`, `iv.`, `XI)` - plus the BARE DOT, which continues an
@@ -110,7 +111,7 @@ object CarveMarkerScanner {
     private const val INITIAL_MARK = """(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)(?:\)|\.(?=  |\{(?:[^}"'\\\n]++|"(?:[^"\\\n]++|\\.)*+"|'(?:[^'\\\n]++|\\.)*+')*+\}  ))"""
     private const val ORDERED_MARK = """(?:[0-9]+[.)]|$INITIAL_MARK)"""
     private val FIRST_BLOCK_PLUS = LinePattern(
-        """^[ \t]*(?:(?:[-*][ \t]+(?:\[[ xX_/>!?-]\][ \t]+)?|$ORDERED_MARK[ \t]+|> |:[ \t]+|\[\^[^\]\n]+\]:[ \t]+))+(\+)[ \t]*$""",
+        """^[ \t]*(?:(?:[-*][ \t]+(?:\[[ xX_/>!?-]\][ \t]+)?|$ORDERED_MARK[ \t]+|> |:[ \t]+|\[\^[^\]\n]+\]:[ \t]+))++(\+)[ \t]*$""",
         { line, at -> line.indexOf('+', at) >= 0 },
     )
     private val OPENER_STEP = Regex("""(?:([-*])[ \t]+(?:\[[ xX_/>!?-]\][ \t]+)?|($ORDERED_MARK)[ \t]+|(>)(?: |$)|(:|\[\^[^\]\n]+\]:)[ \t]+)""")
