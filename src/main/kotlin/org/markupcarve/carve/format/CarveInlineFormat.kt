@@ -151,7 +151,7 @@ class CarveInlineFormat(private val check: FormatCheck) {
         return TextRange(from, to)
     }
 
-    /** One group per line of a selection: the trimmed text, then the text without its block markers, one guess per bare dot. */
+    /** One group per line of a selection: the trimmed text, then the text without its block markers. */
     private fun targets(text: String, ranges: List<TextRange>): List<List<TextRange>> {
         verbatim = CarveMarkerScanner.verbatimRanges(text)
         return ranges.flatMap { if (it.isEmpty) listOf(listOf(word(text, it.startOffset))) else lines(text, it) }
@@ -177,22 +177,27 @@ class CarveInlineFormat(private val check: FormatCheck) {
         while (lineStart < range.endOffset) {
             val lineEnd = text.indexOf('\n', lineStart).let { if (it < 0) text.length else it }
             val line = text.substring(lineStart, lineEnd)
-            val group = (listOf(0) + contentStarts(line))
+            val starts = contentStarts(line)
                 .mapNotNull { trim(text, maxOf(range.startOffset, lineStart + it), minOf(range.endOffset, lineEnd)) }
                 .distinct()
+            // The first start without a marker behind it is the text; a later one would cut into it.
+            val content = if (starts.size > 1) starts.firstOrNull { ask(text, it, check::isInline) } else starts.firstOrNull()
+            val group = (listOfNotNull(trim(text, maxOf(range.startOffset, lineStart), minOf(range.endOffset, lineEnd))) +
+                (content?.let { listOf(it) } ?: starts)).distinct()
             if (group.isNotEmpty()) result += group
             lineStart = lineEnd + 1
         }
         return result
     }
 
-    /** A bare dot after another marker can be a marker or text, so each one adds a start behind it. */
+    /** A bare dot after another marker can be a marker or text, and so can what follows it, so each one adds a start. */
     private fun contentStarts(line: String): List<Int> {
         val starts = arrayListOf(blockPrefix(line, 0))
         while (line.getOrNull(starts.last()) == '.' && starts.size < MAX_CONTENT_STARTS) {
+            val dot = BARE_DOT.find(line.substring(starts.last())) ?: break
+            starts += starts.last() + dot.value.length
             val next = blockPrefix(line, starts.last())
-            if (next == starts.last()) break
-            starts += next
+            if (next != starts.last() && line.getOrNull(starts.last()) != '.') starts += next
         }
         return starts
     }
@@ -280,7 +285,8 @@ class CarveInlineFormat(private val check: FormatCheck) {
     private companion object {
         const val CONTEXT_LINES = 120
         const val MIN_CONTEXT_LINES = 3
-        const val MAX_CONTENT_STARTS = 4
+        const val MAX_CONTENT_STARTS = 6
+        val BARE_DOT = Regex("""^\.(?:\{[^}\n]*})?[ \t]+""")
         val BACKTICKS = Regex("`+")
         val URL = Regex("""(?:https?://|mailto:)[^\s<>]+""")
         val BLOCK_PREFIX = Regex(

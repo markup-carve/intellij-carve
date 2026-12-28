@@ -36,6 +36,25 @@ class CarveMarkerScannerTest {
         )
     }
 
+    /** C2-B-154: a heading goes on over indented lines, and a marker there is text. */
+    @Test
+    fun indentedLinesBelowAHeadingAreItsText() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        for (run in listOf("=", "#")) {
+            val heading = run to CarveColors.HEADING_MARKER
+            assertEquals(listOf(heading, dash), covered("$run T\n  - p\n- o\n"))
+            assertEquals(listOf(heading, dash), covered("$run T\n  a\n  - p\n- o\n"))
+            assertEquals(listOf(heading, dash), covered("$run T\n%% c\n  - p\n- o\n"))
+            assertEquals(listOf(heading, dash), covered("$run T\n  - ```\n- o\n"))
+            assertEquals(listOf(heading, dash), covered("$run T\n\n  - p\n"))
+            val fence = "```" to CarveColors.FENCE_MARKER
+            assertEquals(listOf(heading, fence, fence, dash), covered("$run T\n  ```\n  x\n  ```\n- o\n"))
+        }
+        val quote = ">" to CarveColors.QUOTE_MARKER
+        assertEquals(listOf(quote, "=" to CarveColors.HEADING_MARKER, quote, quote, "==" to CarveColors.HEADING_MARKER),
+            covered("> = T\n>   a\n> == U\n"))
+    }
+
     @Test
     fun equalsSignsInProseAreNoHeading() {
         for (text in listOf("==\n", "== \n", "==T\n", "=\tT\n", "======= T\n", "{= mark =}\n", "a\n= b\n- c\n")) {
@@ -44,6 +63,7 @@ class CarveMarkerScannerTest {
         val quote = ">" to CarveColors.QUOTE_MARKER
         assertEquals(listOf(quote), covered("> a\n= b\n- c\n"))
         assertEquals(listOf(quote, quote), covered("> a\n> = b\n- c\n"))
+        assertEquals(listOf(quote), covered("a\n> == b\n- c\n"))
         val dash = "-" to CarveColors.LIST_MARKER
         assertEquals(listOf(dash, dash), covered("- a\n= b\n- c\n"))
     }

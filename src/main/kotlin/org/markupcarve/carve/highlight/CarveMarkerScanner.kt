@@ -177,6 +177,8 @@ object CarveMarkerScanner {
         // Block context, so a marker that cannot interrupt a paragraph stays prose:
         // `para` then `- not a list` is one paragraph in carve-js.
         var paragraphOpen = false
+        // Indented lines go on with the heading above them (C2-B-154), and their markers are text.
+        var headingOpen = false
         var inList = false
         var lastWasTable = false
         // Open containers by marker column: one stack for unquoted lines, one for the body of
@@ -230,6 +232,11 @@ object CarveMarkerScanner {
             val body = if (prefix != null) line.substring(prefix.range.last + 1) else line
             val bodyStart = line.length - body.length
 
+            val inHeading = headingOpen && depth == prevDepth && body.isNotBlank() && body[0].isWhitespace()
+            val openHeading = headingOpen
+            headingOpen = false
+            if (inHeading) paragraphOpen = true
+
             val commentOpen = if (depth == 0) COMMENT_FENCE.find(line) else null
             if (commentOpen != null) {
                 val len = commentOpen.groupValues[1].length
@@ -271,7 +278,11 @@ object CarveMarkerScanner {
                 paragraphOpen = false; lastWasTable = false
                 continue
             }
-            if (COMMENT_LINE.containsMatchIn(line)) continue
+            if (COMMENT_LINE.containsMatchIn(line)) {
+                headingOpen = openHeading
+                if (openHeading) paragraphOpen = false
+                continue
+            }
 
             if (line.isBlank()) {
                 paragraphOpen = false; lastWasTable = false
@@ -302,7 +313,7 @@ object CarveMarkerScanner {
                 spans += Span(TextRange(lineStart + it, lineStart + it + 1), CarveColors.CONTINUATION_MARKER)
             }
             val quoteCols = HashSet<Int>()
-            val heading = heading(body, paragraphOpen && depth <= prevDepth)
+            val heading = heading(body, paragraphOpen)
             if (depth == 0) {
                 // A heading, break, div or table row interrupts the paragraph, so it is no lazy line.
                 val interrupts = heading != null || THEMATIC_BREAK.matches(line) ||
@@ -338,6 +349,8 @@ object CarveMarkerScanner {
             if (depth > 0) {
                 // A quoted paragraph takes lazy lines, so a list marker below it is text too.
                 paragraphOpen = body.isNotBlank() && heading == null && DIV.find(body) == null
+                headingOpen = heading != null || (inHeading && paragraphOpen)
+                if (headingOpen) paragraphOpen = false
                 inList = false
                 continue
             }
@@ -349,6 +362,7 @@ object CarveMarkerScanner {
                 heading?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.HEADING_MARKER) }
                 div?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.DIV_MARKER) }
                 paragraphOpen = false
+                headingOpen = heading != null
                 if (!line[0].isWhitespace()) inList = false
                 continue
             }
@@ -380,7 +394,8 @@ object CarveMarkerScanner {
             }
             // Paragraph text. A flush-left line after a blank one ends the list.
             if (!paragraphOpen && !line[0].isWhitespace()) inList = false
-            paragraphOpen = true
+            headingOpen = inHeading
+            paragraphOpen = !inHeading
         }
         return spans
     }

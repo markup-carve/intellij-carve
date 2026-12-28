@@ -434,11 +434,17 @@ object CarveConverter {
               return child.type === "text" && child.pos ? cutsUrlInText(child, start, end) : cutsUrl(child, bytes, start, end);
             });
           }
+          /** The address in the source, where a backslash can stand before the punctuation that is no part of it. */
+          function trimSource(address) {
+            var url = carve.trimAddress(address);
+            while (url !== address && /(?:^|[^\\])(?:\\\\)*\\$/.test(url)) url = carve.trimAddress(url.slice(0, -1));
+            return url;
+          }
           function cutsUrlInText(node, start, end) {
             var raw = node.value;
             var pattern = /(?:https?:\/\/|[Mm][Aa][Ii][Ll][Tt][Oo]:)[^\s<>]+/g, match, at = 0, to = node.pos.startOffset;
             while ((match = pattern.exec(raw))) {
-              var url = carve.trimAddress(match[0]);
+              var url = trimSource(match[0]);
               if (!/^(?:https?:\/\/|mailto:)./i.test(url)) continue;
               var from = to + utf8(raw.slice(at, match.index)).length;
               at = match.index + url.length;

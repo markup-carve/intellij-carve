@@ -103,6 +103,9 @@ class CarveInlineFormatTest {
         check("see «https://example.com/#part».", InlineStyle.CODE, "see `https://example.com/#part`.")
         check("(see «https://example.com/a»)", InlineStyle.CODE, "(see `https://example.com/a`)")
         check("see https://example.com/ «#part»", InlineStyle.CODE, "see https://example.com/ `#part`")
+        check("see «https://example.com/#part»\\!", InlineStyle.CODE, "see `https://example.com/#part`\\!")
+        check("see «https://example.com/a»\\!.", InlineStyle.CODE, "see `https://example.com/a`\\!.")
+        unchanged("see «https://example.com/#pa»rt\\!", InlineStyle.CODE)
     }
 
     @Test
@@ -192,6 +195,10 @@ class CarveInlineFormatTest {
         check("«# . item»", InlineStyle.BOLD, "# *. item*")
         check("«> # . item»", InlineStyle.BOLD, "> # *. item*")
         check("«> . . item»", InlineStyle.BOLD, "> *. . item*")
+        check("«# . *item*»", InlineStyle.BOLD, "# *. item*")
+        check("«> . . *item*»", InlineStyle.BOLD, "> *. . item*")
+        check("«> . A. Smith»", InlineStyle.BOLD, "> . *A. Smith*")
+        check("«> . *A. Smith*»", InlineStyle.BOLD, "> . A. Smith")
     }
 
     @Test
