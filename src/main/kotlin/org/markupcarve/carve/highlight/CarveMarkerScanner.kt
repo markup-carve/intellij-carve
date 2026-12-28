@@ -179,6 +179,8 @@ object CarveMarkerScanner {
         var paragraphOpen = false
         // Indented lines go on with the heading above them (C2-B-154), and their markers are text.
         var headingOpen = false
+        // The line above is a `#` line inside a paragraph, which goes on below it.
+        var hashInParagraph = false
         var inList = false
         var lastWasTable = false
         // Open containers by marker column: one stack for unquoted lines, one for the body of
@@ -235,6 +237,7 @@ object CarveMarkerScanner {
             val inHeading = headingOpen && depth == prevDepth && body.isNotBlank() && body[0].isWhitespace()
             val openHeading = headingOpen
             headingOpen = false
+            val inParagraph = paragraphOpen || inHeading || (hashInParagraph && depth == prevDepth)
             if (inHeading) paragraphOpen = true
             // A quote mark on such a line is text as well, with all that follows it.
             if (openHeading && prevDepth == 0 && depth > 0 && line[0].isWhitespace()) {
@@ -290,7 +293,7 @@ object CarveMarkerScanner {
             }
 
             if (line.isBlank()) {
-                paragraphOpen = false; lastWasTable = false
+                paragraphOpen = false; lastWasTable = false; hashInParagraph = false
                 prevDepth = 0; prevQuoteCols = emptySet()
                 continue
             }
@@ -318,7 +321,8 @@ object CarveMarkerScanner {
                 spans += Span(TextRange(lineStart + it, lineStart + it + 1), CarveColors.CONTINUATION_MARKER)
             }
             val quoteCols = HashSet<Int>()
-            val heading = heading(body, paragraphOpen)
+            val heading = heading(body, inParagraph)
+            hashInParagraph = heading != null && inParagraph
             if (depth == 0) {
                 // A heading, break, div or table row interrupts the paragraph, so it is no lazy line.
                 val interrupts = heading != null || THEMATIC_BREAK.matches(line) ||
@@ -354,7 +358,7 @@ object CarveMarkerScanner {
             if (depth > 0) {
                 // A quoted paragraph takes lazy lines, so a list marker below it is text too.
                 paragraphOpen = body.isNotBlank() && heading == null && DIV.find(body) == null
-                headingOpen = heading != null || (inHeading && paragraphOpen)
+                headingOpen = (heading != null && !inParagraph) || (inHeading && paragraphOpen)
                 if (headingOpen) paragraphOpen = false
                 inList = false
                 continue
@@ -367,7 +371,7 @@ object CarveMarkerScanner {
                 heading?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.HEADING_MARKER) }
                 div?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.DIV_MARKER) }
                 paragraphOpen = false
-                headingOpen = heading != null
+                headingOpen = heading != null && !inParagraph
                 if (!line[0].isWhitespace()) inList = false
                 continue
             }
@@ -396,9 +400,6 @@ object CarveMarkerScanner {
                 inList = true
                 paragraphOpen = true
                 continue
-            }
-            if (line[0] == '#') HEADING.find(line)?.let {
-                spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.HEADING_MARKER)
             }
             // Paragraph text. A flush-left line after a blank one ends the list.
             if (!paragraphOpen && !line[0].isWhitespace()) inList = false
@@ -449,8 +450,9 @@ object CarveMarkerScanner {
         }
     }
 
-    /** No heading starts inside a paragraph. `#` keeps its color there; a wrapped formula can begin with `=`. */
-    private fun heading(body: String, inParagraph: Boolean): MatchResult? = if (inParagraph) null else HEADING.find(body)
+    /** No heading starts inside a paragraph, and a wrapped formula can begin with `=`. `#` keeps its color there. */
+    private fun heading(body: String, inParagraph: Boolean): MatchResult? =
+        HEADING.find(body)?.takeUnless { inParagraph && body[0] == '=' }
 
     private fun pastMarker(line: String, start: Int, marker: Int): Boolean {
         var at = start
