@@ -150,6 +150,10 @@ class CarveMarkerScannerTest {
         assertEquals(listOf(dash, quote, dash), covered("- a\n\n  > b\n- c\n"))
         assertEquals(listOf(dash, quote, quote, dash), covered("- a\n\n  > b\n  > # c\n- d\n"))
         assertEquals(listOf(dash, quote, dash), covered("- a\n\n  > b\nx\n- d\n"))
+        // Deeper lines are the quote's text, a fence included.
+        assertEquals(listOf(dash, quote), covered("- a\n\n  > q\n  2. b\n"))
+        assertEquals(listOf(dash, quote), covered("- a\n\n  > q\n  2. ```\n     c\n\n  tail\n"))
+        assertEquals(listOf(dash, quote, dash) + List(2) { "```" to CarveColors.FENCE_MARKER }, covered("- a\n\n  > q\n- ```\n  c\n  ```\n"))
     }
 
     @Test
@@ -157,7 +161,7 @@ class CarveMarkerScannerTest {
         val dash = "-" to CarveColors.LIST_MARKER
         val quote = ">" to CarveColors.QUOTE_MARKER
         val hash = "#" to CarveColors.HEADING_MARKER
-        for (item in listOf("- # a", "- = a", "- [ ] # a")) {
+        for (item in listOf("- # a", "- = a", "- [ ] # a", "1. [ ] # a")) {
             val markers = covered("$item\n")
             assertEquals(item, markers + quote, covered("$item\n> b\n- c\n"))
             assertEquals(item, markers, covered("$item\ntext\n- c\n"))
@@ -183,6 +187,12 @@ class CarveMarkerScannerTest {
         assertEquals(listOf(quote, quote, dash), covered("> a\n>\n- d\n"))
         assertEquals(listOf(dash, quote, dash), covered("- a\n>\n- c\n"))
         assertEquals(listOf(dash, quote, quote, dash), covered("- > a\n  >\n  > # b\n- c\n"))
+        // Below these a quote is a real one, with its table.
+        val pipes = List(2) { "|" to CarveColors.TABLE_PIPE }
+        for (above in listOf("[r]: /u\n", "*[AB]: x\n", ":: t\n: > q\n  ", "[^a]: > q\n  ", "- {.x}\n  ", "- | a |\n  ", "- > q\n  ")) {
+            assertEquals(above, listOf(quote) + pipes, covered("$above> | x |\n").takeLast(3))
+        }
+        assertEquals(listOf(quote, dash), covered("[r]: /u\n>\n- b\n"))
     }
 
     /** Each of these overflowed the stack of `java.util.regex`. */
