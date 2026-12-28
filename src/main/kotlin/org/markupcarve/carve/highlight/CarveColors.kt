@@ -63,4 +63,16 @@ object CarveColors {
 
     /** Highlight (`=...=` and `{=...=}`) content. */
     val HIGHLIGHT = key("CARVE_HIGHLIGHT", DefaultLanguageHighlighterColors.IDENTIFIER)
+
+    /** The color of a task box by its [state] character. */
+    fun task(state: Char) = when (state) {
+        ' ', '_' -> TASK_OPEN
+        '/' -> TASK_PROGRESS
+        '!' -> TASK_BLOCKED
+        'x', 'X' -> TASK_DONE
+        '-' -> TASK_DROPPED
+        '>' -> TASK_DEFERRED
+        '?' -> TASK_UNCERTAIN
+        else -> error("not a task state: $state")
+    }
 }

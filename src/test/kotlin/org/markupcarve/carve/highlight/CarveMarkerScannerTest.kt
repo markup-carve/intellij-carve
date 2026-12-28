@@ -313,16 +313,51 @@ class CarveMarkerScannerTest {
         assertEquals(listOf(dash, "1." to CarveColors.LIST_MARKER), covered("- :::\n[^f]: n\n[a]: x\n1. ::: n\n"))
     }
 
+    /** Without a blank line, a nested list starts with a bullet or the value 1 (C2-B-015). */
+    @Test
+    fun aLaterNumberStartsNoNestedList() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        assertEquals(none, covered(":: t\n: d\n  2024. text\n- c\n"))
+        assertEquals(listOf("1." to CarveColors.LIST_MARKER), covered(":: t\n: d\n  1. text\n"))
+        assertEquals(listOf(dash), covered("- a\n  2. b\n"))
+        assertEquals(listOf(dash, "a)" to CarveColors.LIST_MARKER), covered("- a\n  a) b\n"))
+        assertEquals(listOf(dash), covered("- a\n  b) b\n"))
+    }
+
+    /** A term goes on over indented lines, as a heading does. */
+    @Test
+    fun indentedLinesBelowATermAreItsText() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        assertEquals(listOf(dash), covered(":: t\n  - c\n- b\n"))
+        assertEquals(listOf(dash), covered(":: t\n  foo\n{.k}\n- b\n"))
+    }
+
+    @Test
+    fun aQuoteInAnItemKeepsItsTextAndEndsWithTheItem() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        val quote = ">" to CarveColors.QUOTE_MARKER
+        val lazyFence = "- a\n  ::: note\n  > q\n  - ```\n    | x |\n  :::\n"
+        assertEquals(emptyList<IntRange>(), CarveMarkerScanner.verbatimRanges(lazyFence))
+        assertEquals(emptyList<IntRange>(), CarveMarkerScanner.verbatimRanges("- a\n> ```\n> x\n"))
+        assertTrue(CarveMarkerScanner.verbatimRanges("[^f]: n\n  - ```\n").isNotEmpty())
+        assertEquals(listOf(dash, quote), covered("  - a\n\n    > q\n\n  foo\n  - b\n"))
+        assertEquals(listOf(dash, quote, quote), covered("- {.x}\n> q\n> - b\n- c\n"))
+    }
+
     @Test
     fun aPlusKeepsTheItemOpenOnlyWhereItAttaches() {
         val dash = "-" to CarveColors.LIST_MARKER
         val plus = "+" to CarveColors.CONTINUATION_MARKER
         assertEquals(listOf(dash, plus, dash), covered("- a\n+\nfoo\n- b\n"))
         assertEquals(listOf(dash, plus, dash), covered("- a\n+\n---\n- b\n"))
-        assertEquals(listOf(dash), covered("- a\n\n+\nfoo\n- b\n"))
-        assertEquals(listOf(dash), covered("- ::: n\n+\n[a]: x\n- b\n"))
-        assertEquals(none, covered("[^f]: n\n+\nfoo\n"))
-        assertEquals(listOf(">" to CarveColors.QUOTE_MARKER, plus), covered("  > q\n+\nfoo\n"))
+        val div = ":::" to CarveColors.DIV_MARKER
+        // A div it attaches holds its flush-left body.
+        assertEquals(listOf(dash, plus, div, div), covered("- a\n+\n::: note\n[r]: url\n- b\n:::\n"))
+        // The attached paragraph takes no second one (C2-B-242).
+        assertEquals(listOf(dash, plus, plus, dash), covered("- a\n+\nfoo\n+\n= h\n- b\n"))
+        // The `+` is text here, with its color, and the lines below go on with it.
+        assertEquals(listOf(dash, plus), covered("- a\n\n+\nfoo\n- b\n"))
+        assertEquals(listOf(dash, plus), covered("- ::: n\n+\n[a]: x\n- b\n"))
     }
 
     /** Each of these overflowed the stack of `java.util.regex`. */
