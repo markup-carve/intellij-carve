@@ -195,6 +195,24 @@ class CarveMarkerScannerTest {
         assertEquals(listOf(quote, dash), covered("[r]: /u\n>\n- b\n"))
     }
 
+    @Test
+    fun referenceLinesOpenNoParagraph() {
+        val hash = "#" to CarveColors.HEADING_MARKER
+        val dash = "-" to CarveColors.LIST_MARKER
+        for (line in listOf("[r]: u", "*[A]: b")) {
+            assertEquals(line, listOf(dash), covered("$line\n- d\n"))
+            assertEquals(line, listOf(hash, dash), covered("$line\n# b\n- d\n"))
+            assertEquals(line, covered("1. [x] # x\n") + dash, covered("1. [x] # x\n$line\n- a\n"))
+            assertEquals(line, emptyList<Any>(), covered("a\n$line\n- d\n"))
+        }
+        assertEquals(emptyList<Any>(), covered("[^a]: u\n- d\n"))
+        assertEquals(emptyList<Any>(), covered("[r]: u v\n- d\n"))
+        assertEquals(listOf(dash), covered("*[A]: b\n  - c\n- d\n"))
+        val div = ":::" to CarveColors.DIV_MARKER
+        assertEquals(listOf(div), covered("::: x\n[r]: u\n- d\n"))
+        assertEquals(listOf(div, div, dash), covered("::: x\n:::\n[r]: u\n- d\n"))
+    }
+
     /** Each of these overflowed the stack of `java.util.regex`. */
     @Test
     fun longAttributeBlocksAreScanned() {

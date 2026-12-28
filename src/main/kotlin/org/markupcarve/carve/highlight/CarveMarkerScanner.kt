@@ -145,8 +145,12 @@ object CarveMarkerScanner {
     // A `-` or `*` run may be spaced by single spaces (markup-carve/carve#4814).
     private val THEMATIC_BREAK = Regex("""^[ \t]*(?:-{3,}|\*{3,}|_{3,}|-(?: -){2,}|\*(?: \*){2,})[ \t]*$""")
     private val DESCRIPTION_TERM = Regex("""^[ \t]*::[ \t]+\S""")
-    // Descriptions, footnotes, link references and abbreviations.
-    private val DEFINITION = Regex("""^[ \t]*(?::[ \t]|\*?\[[^\]\n]+\]:)""")
+    // Descriptions and footnotes, whose text is a paragraph.
+    private val DEFINITION = Regex("""^[ \t]*(?::[ \t]|\[\^[^\]\n]+\]:)""")
+    // A link reference or an abbreviation is no paragraph, except in a div.
+    private val REFERENCE = Regex(
+        """^(?:\[(?!\^)[^\]\n]+\]:[ \t]+\S+(?:[ \t]+["'].*)?[ \t]*$|\*\[[^\]\n]+\]:[ \t]+\S)""",
+    )
     private val ITEM_TASK = Regex("""\[[ xX_/>!?-]\][ \t]+""")
     private val ATTRIBUTE_LINE = Regex("""^[ \t]*$ATTR_BLOCK[ \t]*$""")
 
@@ -189,6 +193,7 @@ object CarveMarkerScanner {
         var headingColumn = -1
         var inList = false
         var lastWasTable = false
+        var openDivs = 0
         // Open containers by marker column: one stack for unquoted lines, one for the body of
         // the current quote depth. A separate-line `+` is a marker only at one of these columns
         // (markup-carve/carve#3445, CARVE-P9-031).
@@ -392,6 +397,7 @@ object CarveMarkerScanner {
             ) {
                 heading?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.HEADING_MARKER) }
                 div?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.DIV_MARKER) }
+                if (div != null) openDivs += if (openDivs > 0 && line.trim().all { it == ':' }) -1 else 1
                 paragraphOpen = false
                 headingColumn = if (heading != null) indent(line) else -1
                 if (!line[0].isWhitespace()) inList = false
@@ -429,6 +435,12 @@ object CarveMarkerScanner {
             }
             hashText?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.HEADING_MARKER) }
             // Paragraph text. A flush-left line after a blank one ends the list.
+            if (!paragraphOpen && openDivs == 0 && REFERENCE.containsMatchIn(line)) {
+                inList = false
+                // Indented lines go on with an abbreviation as they do with a heading.
+                if (line[0] == '*') headingColumn = 0
+                continue
+            }
             // A `+` right below an item's heading still belongs to the item.
             val plusInItem = lonePlus != null && openHeading >= 0 &&
                 followerAttaches(lines, index + 1, 0, indent(line), listOk = true)
