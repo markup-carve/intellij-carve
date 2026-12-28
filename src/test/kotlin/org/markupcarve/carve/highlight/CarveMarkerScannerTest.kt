@@ -117,6 +117,29 @@ class CarveMarkerScannerTest {
         )
     }
 
+    @Test
+    fun indentedHeadingEndsAtItsOwnColumn() {
+        val hash = "#" to CarveColors.HEADING_MARKER
+        val equals = "=" to CarveColors.HEADING_MARKER
+        val dash = "-" to CarveColors.LIST_MARKER
+        val quote = ">" to CarveColors.QUOTE_MARKER
+        for (below in listOf("- c", "  - c", " - c", "# b\n- c")) {
+            val markers = if (below.startsWith("#")) listOf(hash, dash) else listOf(dash)
+            assertEquals(below, listOf(hash) + markers, covered("  # k\n$below\n"))
+        }
+        assertEquals(listOf(equals, equals), covered("  = k\n= c\n"))
+        assertEquals(listOf(hash), covered("  # k\n   - c\n"))
+        assertEquals(listOf(hash), covered("  # k\n%% x\n   = c\n"))
+        assertEquals(listOf(hash, dash), covered("  # k\n   > g\n- c\n"))
+        assertEquals(listOf(hash, quote), covered("  # k\n > g\n- c\n"))
+        assertEquals(listOf(quote, quote, dash), covered(">   # k\n>    x\n- c\n"))
+        assertEquals(emptyList<Any>(), covered("\t# k\n- c\n"))
+        for (below in listOf("  - c", "   - c", "- c")) {
+            assertEquals(below, listOf(dash, hash, dash), covered("- a\n\n  # k\n$below\n"))
+        }
+        assertEquals(listOf(dash), covered("- a\n  = k\n"))
+    }
+
     /** Each of these overflowed the stack of `java.util.regex`. */
     @Test
     fun longAttributeBlocksAreScanned() {
