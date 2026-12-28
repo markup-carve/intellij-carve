@@ -236,6 +236,11 @@ object CarveMarkerScanner {
             val openHeading = headingOpen
             headingOpen = false
             if (inHeading) paragraphOpen = true
+            // A quote mark on such a line is text as well, with all that follows it.
+            if (openHeading && prevDepth == 0 && depth > 0 && line[0].isWhitespace()) {
+                headingOpen = true
+                continue
+            }
 
             val commentOpen = if (depth == 0) COMMENT_FENCE.find(line) else null
             if (commentOpen != null) {
@@ -392,6 +397,9 @@ object CarveMarkerScanner {
                 paragraphOpen = true
                 continue
             }
+            if (line[0] == '#') HEADING.find(line)?.let {
+                spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.HEADING_MARKER)
+            }
             // Paragraph text. A flush-left line after a blank one ends the list.
             if (!paragraphOpen && !line[0].isWhitespace()) inList = false
             headingOpen = inHeading
@@ -441,9 +449,8 @@ object CarveMarkerScanner {
         }
     }
 
-    /** No heading starts inside a paragraph, and a wrapped formula can begin with `=`. `#` keeps its color there. */
-    private fun heading(body: String, inParagraph: Boolean): MatchResult? =
-        HEADING.find(body)?.takeUnless { inParagraph && body[0] == '=' }
+    /** No heading starts inside a paragraph. `#` keeps its color there; a wrapped formula can begin with `=`. */
+    private fun heading(body: String, inParagraph: Boolean): MatchResult? = if (inParagraph) null else HEADING.find(body)
 
     private fun pastMarker(line: String, start: Int, marker: Int): Boolean {
         var at = start

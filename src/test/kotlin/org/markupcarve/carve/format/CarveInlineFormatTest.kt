@@ -133,6 +133,20 @@ class CarveInlineFormatTest {
     }
 
     @Test
+    fun manyBareDotsInAQuoteCostAboutAsMuchAsBullets() {
+        fun nanos(marker: String): Long {
+            val lines = List(40) { "> $marker item $it" }.joinToString("\n")
+            val started = System.nanoTime()
+            assertEquals(80, format { toggle(lines, listOf(TextRange(0, lines.length)), InlineStyle.BOLD) }.size)
+            return System.nanoTime() - started
+        }
+        nanos("-")
+        val bullets = nanos("-")
+        val dots = nanos(".")
+        assertTrue("$dots ns against $bullets ns", dots < 4 * bullets)
+    }
+
+    @Test
     fun absorbsSpansOfTheSameStyle() {
         check("«*a* and *b*»", InlineStyle.BOLD, "*a and b*", "<strong>a and b</strong>")
         check("«foo *a* and {*b*}»", InlineStyle.BOLD, "*foo a and b*", "<strong>foo a and b</strong>")

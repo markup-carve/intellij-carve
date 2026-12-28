@@ -52,9 +52,10 @@ class CarveInlineFormat(private val check: FormatCheck) {
 
     /** Edits in document order; empty when the style cannot apply to any range. An empty range means a caret. */
     fun toggle(text: String, ranges: List<TextRange>, style: InlineStyle): List<Edit> {
+        context = contextFor(ranges.sumOf { range -> 1 + range.substring(text).count { it == '\n' } })
         val targets = targets(text, ranges)
         if (targets.isEmpty()) return emptyList()
-        context = (CONTEXT_LINES / targets.size).coerceAtLeast(MIN_CONTEXT_LINES)
+        context = contextFor(targets.size)
         val removals = targets.map { choose(text, removals(text, it, style), style.node) }
         val additions = targets.filterIndexed { index, _ -> removals[index] == null }
             .mapNotNull { choose(text, additions(text, it, style), style.node) }
@@ -134,6 +135,8 @@ class CarveInlineFormat(private val check: FormatCheck) {
     /** Lines of the paragraph that a trial sees on each side; fewer when many lines each need trials. */
     private var context = CONTEXT_LINES
 
+    private fun contextFor(lines: Int) = (CONTEXT_LINES / lines).coerceAtLeast(MIN_CONTEXT_LINES)
+
     /** The paragraph around the edit, cut to [context] lines on each side and at code blocks. */
     private fun block(text: String, start: Int, end: Int): TextRange {
         var from = text.lastIndexOf('\n', start - 1) + 1
@@ -177,17 +180,21 @@ class CarveInlineFormat(private val check: FormatCheck) {
         while (lineStart < range.endOffset) {
             val lineEnd = text.indexOf('\n', lineStart).let { if (it < 0) text.length else it }
             val line = text.substring(lineStart, lineEnd)
-            val starts = contentStarts(line)
+            val starts = (listOf(0) + contentStarts(line))
                 .mapNotNull { trim(text, maxOf(range.startOffset, lineStart + it), minOf(range.endOffset, lineEnd)) }
                 .distinct()
-            // The first start without a marker behind it is the text; a later one would cut into it.
-            val content = if (starts.size > 1) starts.firstOrNull { ask(text, it, check::isInline) } else starts.firstOrNull()
-            val group = (listOfNotNull(trim(text, maxOf(range.startOffset, lineStart), minOf(range.endOffset, lineEnd))) +
-                (content?.let { listOf(it) } ?: starts)).distinct()
+            // With more than one guess, the first start without a marker behind it is the text; a later one cuts into it.
+            val content = if (starts.size > 2) starts.firstOrNull { isText(text, it) } else null
+            val group = content?.let { listOf(it) } ?: starts
             if (group.isNotEmpty()) result += group
             lineStart = lineEnd + 1
         }
         return result
+    }
+
+    private fun isText(text: String, range: TextRange): Boolean {
+        ProgressManager.checkCanceled()
+        return ask(text, range, check::isInline)
     }
 
     /** A bare dot after another marker can be a marker or text, and so can what follows it, so each one adds a start. */

@@ -51,8 +51,9 @@ class CarveMarkerScannerTest {
             assertEquals(listOf(heading, fence, fence, dash), covered("$run T\n  ```\n  x\n  ```\n- o\n"))
         }
         val quote = ">" to CarveColors.QUOTE_MARKER
-        assertEquals(listOf(quote, "=" to CarveColors.HEADING_MARKER, quote, quote, "==" to CarveColors.HEADING_MARKER),
-            covered("> = T\n>   a\n> == U\n"))
+        assertEquals(listOf(quote, quote, quote, dash), covered("> = T\n>   a\n> == U\n- c\n"))
+        assertEquals(listOf("#" to CarveColors.HEADING_MARKER, dash), covered("# T\n  > = T\n  - p\n- o\n"))
+        assertEquals(listOf(dash, "#" to CarveColors.HEADING_MARKER, dash), covered("- o\n# T\n  - p\n"))
     }
 
     @Test
@@ -64,6 +65,7 @@ class CarveMarkerScannerTest {
         assertEquals(listOf(quote), covered("> a\n= b\n- c\n"))
         assertEquals(listOf(quote, quote), covered("> a\n> = b\n- c\n"))
         assertEquals(listOf(quote), covered("a\n> == b\n- c\n"))
+        assertEquals(listOf("#" to CarveColors.HEADING_MARKER), covered("a\n# b\n= c\n- d\n"))
         val dash = "-" to CarveColors.LIST_MARKER
         assertEquals(listOf(dash, dash), covered("- a\n= b\n- c\n"))
     }
