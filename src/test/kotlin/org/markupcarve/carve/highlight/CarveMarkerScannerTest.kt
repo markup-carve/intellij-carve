@@ -133,11 +133,56 @@ class CarveMarkerScannerTest {
         assertEquals(listOf(hash, dash), covered("  # k\n   > g\n- c\n"))
         assertEquals(listOf(hash, quote), covered("  # k\n > g\n- c\n"))
         assertEquals(listOf(quote, quote, dash), covered(">   # k\n>    x\n- c\n"))
-        assertEquals(emptyList<Any>(), covered("\t# k\n- c\n"))
+        assertEquals(listOf(hash, dash), covered("\t# k\n- c\n"))
+        assertEquals(listOf(hash), covered(" \t# k\n\t - c\n"))
+        // A no-break space is text, not indentation.
+        assertEquals(listOf(hash), covered(" # k\n \u00a0text\n- c\n"))
         for (below in listOf("  - c", "   - c", "- c")) {
             assertEquals(below, listOf(dash, hash, dash), covered("- a\n\n  # k\n$below\n"))
         }
         assertEquals(listOf(dash), covered("- a\n  = k\n"))
+    }
+
+    @Test
+    fun quoteInsideAnItemKeepsTheList() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        val quote = ">" to CarveColors.QUOTE_MARKER
+        assertEquals(listOf(dash, quote, dash), covered("- a\n\n  > b\n- c\n"))
+        assertEquals(listOf(dash, quote, quote, dash), covered("- a\n\n  > b\n  > # c\n- d\n"))
+        assertEquals(listOf(dash, quote, dash), covered("- a\n\n  > b\nx\n- d\n"))
+    }
+
+    @Test
+    fun headingAsItemTextLeavesNoParagraphOpen() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        val quote = ">" to CarveColors.QUOTE_MARKER
+        val hash = "#" to CarveColors.HEADING_MARKER
+        for (item in listOf("- # a", "- = a", "- [ ] # a")) {
+            val markers = covered("$item\n")
+            assertEquals(item, markers + quote, covered("$item\n> b\n- c\n"))
+            assertEquals(item, markers, covered("$item\ntext\n- c\n"))
+            assertEquals(item, markers + ("=" to CarveColors.HEADING_MARKER), covered("$item\n= b\n"))
+            assertEquals(item, markers + dash, covered("$item\n  - c\n"))
+        }
+        assertEquals(listOf(dash, dash), covered("- # a\n   # b\n- c\n"))
+        assertEquals(listOf(dash, hash, dash), covered("- # a\n  # b\n- c\n"))
+        for (heading in listOf("- # a", "- a\n\n  # b")) {
+            assertEquals(heading, covered("$heading\n") + dash, covered("$heading\n+\n- c\n"))
+            assertEquals(heading, covered("$heading\n"), covered("$heading\n+\n  - c\n"))
+        }
+    }
+
+    @Test
+    fun quoteMarkBelowAParagraphIsItsText() {
+        val quote = ">" to CarveColors.QUOTE_MARKER
+        val dash = "-" to CarveColors.LIST_MARKER
+        for (line in listOf(">", ">\n>", "> :::", "> | x |")) {
+            val marks = List(line.count { it == '>' }) { quote }
+            assertEquals(line, marks, covered("a\n$line\n  = c\n- d\n"))
+        }
+        assertEquals(listOf(quote, quote, dash), covered("> a\n>\n- d\n"))
+        assertEquals(listOf(dash, quote, dash), covered("- a\n>\n- c\n"))
+        assertEquals(listOf(dash, quote, quote, dash), covered("- > a\n  >\n  > # b\n- c\n"))
     }
 
     /** Each of these overflowed the stack of `java.util.regex`. */

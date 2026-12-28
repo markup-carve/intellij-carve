@@ -29,7 +29,7 @@ object CarveMarkerScanner {
     // separator is a space or tab, never a newline, and never any other Unicode
     // space: `#<space><NBSP>H` IS a heading, so the guard is a line-end
     // lookahead rather than `\S`. After `=` it is a space only: `=<tab>H` is prose.
-    private val HEADING = Regex("""^ *(#{1,6}(?=[ \t])|={1,6}(?= ))(?![ \t]*$)""")
+    private val HEADING = Regex("""^[ \t]*(#{1,6}(?=[ \t])|={1,6}(?= ))(?![ \t]*$)""")
     // A `>` marker takes a SPACE, or stands alone on its line. Not `>+`, and not
     // `\s`: verified against carve-rs, `>no space`, `>>x`, `>> x` and `>\tx` are
     // all paragraphs - nesting is written `> > x`, a space per marker, and a tab
@@ -177,6 +177,8 @@ object CarveMarkerScanner {
         // Block context, so a marker that cannot interrupt a paragraph stays prose:
         // `para` then `- not a list` is one paragraph in carve-js.
         var paragraphOpen = false
+        // Quote depth the open paragraph began at; a deeper `>` line is its text.
+        var paragraphDepth = 0
         // Column of the heading above, -1 when none. Lines indented deeper go on with it
         // (C2-B-154), and their markers are text.
         var headingColumn = -1
@@ -320,6 +322,8 @@ object CarveMarkerScanner {
                 ?.takeIf { firstBlockFollower(lines, index + 1, line, minOf(depth, prevDepth), it) }?.let {
                 spans += Span(TextRange(lineStart + it, lineStart + it + 1), CarveColors.CONTINUATION_MARKER)
             }
+            if (!paragraphOpen) paragraphDepth = depth
+            val quoteIsText = paragraphOpen && depth > paragraphDepth
             val quoteCols = HashSet<Int>()
             // No heading starts inside a paragraph. `#` keeps its color there; a wrapped formula can begin with `=`.
             val headingLine = HEADING.find(body)
@@ -341,7 +345,8 @@ object CarveMarkerScanner {
             prevDepth = depth; prevQuoteCols = quoteCols
 
             QUOTE.find(line)?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.QUOTE_MARKER) }
-            val tableRow = TABLE_ROW.containsMatchIn(body) || (lastWasTable && CONTINUATION_ROW.containsMatchIn(body))
+            val tableRow = !quoteIsText &&
+                (TABLE_ROW.containsMatchIn(body) || (lastWasTable && CONTINUATION_ROW.containsMatchIn(body)))
             if (tableRow) {
                 // Never a `|` inside an inline `code` span - that pipe is cell content.
                 if (caret == null) for (m in PIPE.findAll(body)) {
@@ -358,10 +363,10 @@ object CarveMarkerScanner {
             lastWasTable = false
 
             if (depth > 0) {
-                // A `>` below an open item is the item's text, so the list goes on.
-                inList = inList && paragraphOpen
+                // The list goes on when the `>` is the item's text or a quote inside the item.
+                inList = (inList && paragraphOpen) || outer.lastOrNull()?.list == true
                 // A quoted paragraph takes lazy lines, so a list marker below it is text too.
-                paragraphOpen = body.isNotBlank() && heading == null && DIV.find(body) == null
+                paragraphOpen = quoteIsText || (body.isNotBlank() && heading == null && DIV.find(body) == null)
                 headingColumn = if (heading != null) indent(body) else if (inHeading && paragraphOpen) openHeading else -1
                 if (headingColumn >= 0) paragraphOpen = false
                 continue
@@ -401,12 +406,19 @@ object CarveMarkerScanner {
                 }
                 ordered?.let { spans += Span(range(lineStart, it.groups[2]!!.range), CarveColors.LIST_MARKER) }
                 inList = true
-                paragraphOpen = true
+                val textAt = itemTextStart(line)
+                val itemText = line.substring(textAt)
+                paragraphOpen = !HEADING.containsMatchIn(itemText)
+                if (!paragraphOpen) headingColumn = column(line, textAt)
+                paragraphDepth = QUOTE_PREFIX.find(itemText)?.value?.count { it == '>' } ?: 0
                 continue
             }
             hashText?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.HEADING_MARKER) }
             // Paragraph text. A flush-left line after a blank one ends the list.
-            if (!paragraphOpen && !line[0].isWhitespace()) inList = false
+            // A `+` right below an item's heading still belongs to the item.
+            val plusInItem = lonePlus != null && openHeading >= 0 &&
+                followerAttaches(lines, index + 1, 0, indent(line), listOk = true)
+            if (!paragraphOpen && !line[0].isWhitespace() && !plusInItem) inList = false
             headingColumn = if (inHeading) openHeading else -1
             paragraphOpen = !inHeading
         }
@@ -509,9 +521,20 @@ object CarveMarkerScanner {
     /** An open container: the column of its marker and the column its content starts at. */
     private data class Box(val marker: Int, val content: Int, val list: Boolean = true)
 
-    /** Column of [index] in [text], tabs expanded to the next multiple of four (PART 7). */
-    private fun indent(text: String): Int = column(text, text.indexOfFirst { !it.isWhitespace() }.coerceAtLeast(0))
+    /** Offset of an item's text on its marker line, past every list marker and task box. */
+    private fun itemTextStart(line: String): Int {
+        var at = line.indexOfFirst { it != ' ' && it != '\t' }
+        while (at in line.indices) {
+            val step = OWNER_STEP.matchAt(line, at)?.takeIf { it.groups[1] != null || it.groups[3] != null } ?: break
+            at = step.range.last + 1
+        }
+        return at
+    }
 
+    private fun indent(text: String): Int =
+        column(text, text.indexOfFirst { it != ' ' && it != '\t' }.coerceAtLeast(0))
+
+    /** Column of [index] in [text], tabs expanded to the next multiple of four (PART 7). */
     private fun column(text: String, index: Int, from: Int = 0, initial: Int = 0): Int {
         var col = initial
         for (i in from until index) col = if (text[i] == '\t') (col / 4 + 1) * 4 else col + 1
