@@ -3,6 +3,8 @@ package org.markupcarve.carve.highlight
 /** An open container: the column of its marker, the column its content starts at, and the marker style of a list item. */
 internal data class Box(
     val marker: Int, val content: Int, val list: Boolean = true, val footnote: Boolean = false, val style: String? = null,
+    /** Column of the innermost item outside the quote that this one stands in; its own one outside a quote. */
+    val holder: Int = marker,
 )
 
 /** The open divs of a document, innermost last. A div ends with the container it opened in. */
@@ -70,6 +72,23 @@ internal class PlusRegion {
     /** The number of open divs from which on a `+` is text, because it stands in a div that a `+` attached. */
     var divs = Int.MAX_VALUE
 
+    /** The item that the `+` attached to, while the block it attached goes on. */
+    var host: Box? = null
+    /** The `+` attached the block to a quote. */
+    var inQuote = false
+    /** The block is attached to an item in a quote that an item holds, and so takes a nested list. */
+    var nests = false
+    /** Marker column of the item that a list is attached to, -1 when none. */
+    var listColumn = -1
+
+    fun inAttachedDiv(openDivs: Int) = openDivs >= divs
+
+    /** Ends the attached block, and leaves the quote above. An attached div goes on while it is among the [openDivs]. */
+    fun close(openDivs: Int = 0) {
+        if (!inAttachedDiv(openDivs)) host = null
+        open = false; item = -1; inQuote = false; nests = false; listColumn = -1
+    }
+
     /**
      * Whether a marker at [column], not right of [item], opens an item. Below an open paragraph it goes on with the
      * list of that item, or it starts a [nested] one, which a description list does not take there.
@@ -78,8 +97,8 @@ internal class PlusRegion {
         !inParagraph || (markerStyle == style && column > parent) || (!term && nested)
 
     /** Forgets all but the divs, which end on their own. */
-    fun clear() {
-        open = false; item = -1; parent = -1; style = null; term = false
+    fun clear(openDivs: Int = 0) {
+        close(openDivs); parent = -1; style = null; term = false
         quoteHost = false; quotedTerm = false; quotedStyle = null
     }
 }

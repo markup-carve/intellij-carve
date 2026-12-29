@@ -457,10 +457,38 @@ class CarveMarkerScannerTest {
             // The attached div holds the second `+` as text.
             "- a\n+\n::: n\n> q\n+\n- b\n:::\n- c\n" to 2,
             "::: n\n> q\n+\n- b\n- c\n:::\n" to 2,
+            // The sibling and the lists below it stand outside the attached block.
+            "1. x\n+\n2. > x\n   >\n   > y\n3. z\n4. t\n" to 4,
+            "- x\n+\n- y\n- z\n- > q\n  >\n  > r\n- w\n- v\n" to 6,
+            "- a\n+\n{.k}\n1. b\n2. c\n3. d\n- e\n" to 5,
+            "- a\n+\n%% c\na) b\nb) c\n- e\n" to 4,
+            "- x\n  - y\n  +\n  :: T\n  : D\n  - z\n  - zz\n- w\n" to 5,
+            "- - a\n\n  | t |\n  +\n  para\n  - b\n" to 3,
+            // A paragraph attached to an item in the quote of an item.
+            "- > - a\n+\npara\n- b\n" to 2,
+            "- > x\n+\n# H\n+\npara\n- b\n" to 1,
+            // A second `+` below an attached block.
+            "- a\n+\n```\nx\n```\n+\npara\n- b\n" to 2,
+            "- a\n+\n# H\n+\npara\n- b\n" to 2,
+            "- a\n+\n***\n+\npara\n- b\n" to 2,
+            "- a\n+\n::: n\nx\n\ny\n:::\n+\npara\n- b\n" to 2,
         )) assertEquals(text, items, covered(text).count { it.second == CarveColors.LIST_MARKER })
         // The fence ends at the dedent, so the heading below is one.
         val fenced = covered("- > q\n+\npara\n\n  ```\n  x\n\npara\n- b\n# H\n\n# I\n")
         assertEquals("#" to CarveColors.HEADING_MARKER, fenced.last())
+    }
+
+    /** A fence in a quote is code, also below an earlier `+` or a list in that quote. */
+    @Test
+    fun quotedFencesInItemsStayCode() {
+        for (text in listOf(
+            "- a\n+\n> q\n- b\n+\n> ```\n> - x\n> ```\n- c\n",
+            "- a\n+\npara\n- b\n+\n> ```\n> - x\n> ```\n- c\n",
+            "- > - a\n  >\n  > ```\n  > # c\n  > ```\n",
+        )) {
+            assertEquals(text, 2, covered(text).count { it.second == CarveColors.FENCE_MARKER })
+            assertEquals(text, 3, CarveMarkerScanner.verbatimRanges(text).size)
+        }
     }
 
     @Test
