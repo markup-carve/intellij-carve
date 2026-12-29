@@ -508,6 +508,41 @@ class CarveMarkerScannerTest {
         assertEquals("#" to CarveColors.HEADING_MARKER, fenced.last())
     }
 
+    /** The lines of the list markers and of the fence markers, as the engine reads them. */
+    @Test
+    fun attachedBlocksOpenItemsAndFencesOnTheLinesOfTheEngine() {
+        fun linesOf(text: String, key: TextAttributesKey) = CarveMarkerScanner.scan(text).filter { it.key == key }
+            .map { span -> text.take(span.range.startOffset).count { it == '\n' } }
+        for ((text, items, fences) in listOf(
+            // A marker of another style is text, and so is a fence on its line.
+            Triple("> q\n+\n- a\n1. ```\n   code\n   ```\n- b\n", listOf(2), listOf(5)),
+            Triple("> q\n+\n- a\n1. b\n> ```\n> - x\n> ```\n", listOf(2), listOf(4, 6)),
+            // An attached heading takes no list that starts at another number.
+            Triple("- a\n+\n# H\n  2. b\n", listOf(0), listOf()),
+            Triple("- a\n  3. b\n+\n# H\n  4. c\n", listOf(0), listOf()),
+            Triple("- a\n+\n# H\n  1. b\n", listOf(0, 3), listOf()),
+            // The attached description stands at column 0.
+            Triple("- a\n  - y\n+\n:: T\n: d\n  1. b\n", listOf(0, 1, 5), listOf()),
+            // Letters and Roman numerals are two styles, and a lone Roman digit fits both.
+            Triple("> q\n+\na) x\nii) y\n", listOf(2), listOf()),
+            Triple("> q\n+\ni) x\nj) y\n", listOf(2), listOf()),
+            Triple("> q\n+\na) x\ni) y\n", listOf(2, 3), listOf()),
+            Triple("> q\n+\ni) x\nv) y\nvi) z\n", listOf(2, 3, 4), listOf()),
+            Triple("i) x\nv) y\n+\npara\nvi) z\n", listOf(0, 1, 4), listOf()),
+            // A footnote label attached to a quote is text.
+            Triple("- > q\n+\n[^f]: foo\n\n  more\n- b\n", listOf(0, 5), listOf()),
+            // The second `+` is the attached paragraph.
+            Triple("- > q\n+\n{.k}\n+\npara\n- b\n", listOf(0), listOf()),
+            Triple("- > q\n+\n+\npara\n- b\n", listOf(0), listOf()),
+            // A quote mark left of the item's text starts no quote, and so no fence.
+            Triple("- > q\n  +\n  more\n> ```\n> - x\n> ```\n", listOf(0), listOf()),
+            Triple("- > q\n> ```\n> - x\n> ```\n- c\n", listOf(0, 4), listOf()),
+        )) {
+            assertEquals(text, items, linesOf(text, CarveColors.LIST_MARKER))
+            assertEquals(text, fences, linesOf(text, CarveColors.FENCE_MARKER))
+        }
+    }
+
     /** A fence in a quote is code, also below an earlier `+` or a list in that quote. */
     @Test
     fun quotedFencesInItemsStayCode() {

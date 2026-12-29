@@ -268,7 +268,7 @@ object CarveMarkerScanner {
             headingColumn = -1
             // In a list item a marker opens a nested item instead.
             val inHeading = openHeading >= 0 && depth == prevDepth && body.isNotBlank() && indent(body) > openHeading &&
-                !(depth == 0 && (inList || region.item >= 0) && isItem(line))
+                !(depth == 0 && isItem(line) && (inList || (region.item >= 0 && startsNestedList(line))))
             if (inHeading) paragraphOpen = true
             // A quote mark on such a line is text as well, with all that follows it.
             if (openHeading >= 0 && prevDepth == 0 && depth > 0 && indent(line) > openHeading) {
@@ -298,7 +298,7 @@ object CarveMarkerScanner {
             var regionSibling = false
             // A sibling of the item that a list is attached to ends that list.
             if (depth == 0 && index != attachedList && indent(line) <= region.listColumn && isItem(line) &&
-                (region.listStyle == null || markerStyle(line) != region.listStyle)
+                (region.listStyle == null || markerStyle(line)?.continues(region.listStyle) != true)
             ) region.close()
             val atRegionItem = depth == 0 && indent(line) <= region.item && isItem(line) && region.allows(indent(line), markerStyle(line), paragraphOpen, startsNestedList(line))
             if (depth == 0 && region.item >= 0 && !inDivText && (atRegionItem || (region.term && indent(line) > region.item && startsNestedList(line)))) {
@@ -316,9 +316,16 @@ object CarveMarkerScanner {
                 inList = true
             }
 
+            val otherStyle = depth == 0 && paragraphOpen && isItem(line) && (
+                (region.quotedStyle != null && !line[0].isWhitespace() && markerStyle(line)?.continues(region.quotedStyle) != true) ||
+                    (indent(line) <= region.item && !region.allows(indent(line), markerStyle(line), true, startsNestedList(line)))
+                )
+            // Left of the item's text a quote mark is that text, also below a quote in the item.
+            val leftOfItemText = paragraphOpen && depth > 0 && region.item < 0 && !region.open && !inHeading &&
+                outer.isNotEmpty() && column(line, line.indexOf('>')) <= outer.last().holder
             // No quote starts inside a paragraph, so neither does a fence in one.
-            val textQuote = depth > 0 && paragraphOpen && !inHeading && (proseOpen || depth > proseDepth)
-            if (!textQuote && (body.contains("```") || body.contains("~~~"))) {
+            val textQuote = depth > 0 && paragraphOpen && !inHeading && (proseOpen || leftOfItemText || depth > proseDepth)
+            if (!textQuote && !otherStyle && (body.contains("```") || body.contains("~~~"))) {
                 val opens = !paragraphOpen || depth > prevDepth ||
                     (if (depth == 0) (inList || inDefinition) && !inDivText else depth == prevDepth && quoted.lastOrNull()?.list == true)
                 val inDefinitionLine = depth == 0 && !paragraphOpen &&
@@ -420,7 +427,7 @@ object CarveMarkerScanner {
                 // After a blank line, below an open fence or div and in a footnote or description it attaches nothing,
                 // so the line is text. It keeps its color there.
                 val attaches = depth > 0 || toQuote ||
-                    (owner?.list == true && col == 0 && !attachedProse && !(region.open && paragraphOpen) &&
+                    (owner?.list == true && col == 0 && index != quotedLine && !attachedProse && !(region.open && paragraphOpen) &&
                         !plusBelowTerm && index != cutLine && !emptyAbove(lines[index - 1].first) &&
                         !divs.openIn(outer, if (ownerAt >= 0) ownerAt else outer.lastIndex))
                 plusAttaches = attaches && owner != null
@@ -461,10 +468,7 @@ object CarveMarkerScanner {
             if ((inList || outer.isNotEmpty()) && paragraphOpen && !inHeading && depth > 0 && prevDepth == 0 && proseDepth == 0) {
                 proseOpen = true
             }
-            // Left of the item's text a quote mark is that text, also below a quote in the item.
-            if (paragraphOpen && depth > 0 && region.item < 0 && !region.open && !inHeading &&
-                outer.isNotEmpty() && column(line, line.indexOf('>')) <= outer.last().holder
-            ) proseOpen = true
+            if (leftOfItemText) proseOpen = true
             val quoteIsText = proseOpen && depth > 0
             // The body goes on with the paragraph above, so an item marker in it is text.
             val lazyBody = paragraphOpen && body.isNotBlank() &&
@@ -480,17 +484,17 @@ object CarveMarkerScanner {
             val definition = DEFINITION.find(line)
             val proseDefinition = definition != null && (
                 if (description) indent(line) != termColumn
-                else paragraphOpen || line[0].isWhitespace() || divs.openAtRoot || index == attachedLine
+                else paragraphOpen || line[0].isWhitespace() || divs.openAtRoot || index == attachedLine || index == quotedLine
             )
             val nestedText = !regionSibling && paragraphOpen && outer.isNotEmpty() && outer.last().let {
                 (indent(line) > it.marker && !startsNestedList(line)) || (!it.list && indent(line) == it.marker)
             }
-            val otherStyle = depth == 0 && paragraphOpen && (
-                (region.quotedStyle != null && !line[0].isWhitespace() && isItem(line) && markerStyle(line) != region.quotedStyle) ||
-                    (indent(line) <= region.item && isItem(line) && !region.allows(indent(line), markerStyle(line), true, startsNestedList(line)))
-                )
             // That marker goes on with the paragraph outside the list, and so do the lines below it.
-            if (otherStyle && region.item < 0) { inList = false; region.quotedStyle = null }
+            if (otherStyle && region.item < 0) {
+                outer.clear(); inList = false; region.quotedStyle = null
+                // The paragraph stands in the quote, so a quote mark below it is no text.
+                proseDepth = Int.MAX_VALUE
+            }
             val markersAllowed = !paragraphOpen || ((inList || inDefinition) && !inDivText && !nestedText && !otherStyle)
             val div = if (depth == 0) DIV.find(line) else null
             // A heading, break, div or table row interrupts the paragraph, so it is no lazy line.
@@ -516,7 +520,7 @@ object CarveMarkerScanner {
             }
             if (index == attachedList) {
                 region.item = -1; region.open = true; region.listColumn = 0
-                region.listStyle = markerStyle(line).takeIf { it != outer.lastOrNull()?.style }
+                region.listStyle = markerStyle(line)?.takeIf { !it.continues(outer.lastOrNull()?.style) }
                 region.aroundStyle = if (region.listStyle != null) outer.lastOrNull()?.style else null
             } else if (index == attachedLine) {
                 val host = outer.lastOrNull().takeIf { div == null }
@@ -642,7 +646,7 @@ object CarveMarkerScanner {
                 ordered?.let { spans += Span(range(lineStart, it.groups[2]!!.range), CarveColors.LIST_MARKER) }
                 inList = true
                 heldItem = -1
-                if (indent(line) == 0 && markerStyle(line) == region.aroundStyle) region.aroundStyle = null
+                if (indent(line) == 0 && markerStyle(line)?.continues(region.aroundStyle) == true) region.aroundStyle = null
                 // Items nested in the attached block, or in a quote's list, go on as any other.
                 if (region.item >= 0) region.close(divs.size)
                 if (!quotedList) region.inQuote = false
@@ -781,15 +785,8 @@ object CarveMarkerScanner {
     private fun isItem(line: String): Boolean = BULLET.containsMatchIn(line) || ORDERED.containsMatchIn(line)
 
     /** The part of a list marker that the items of one list share, or null when [line] has none. */
-    private fun markerStyle(line: String): String? =
-        (BULLET.find(line) ?: ORDERED.find(line))?.let { styleOf(it.groupValues[2]) }
-
-    private fun styleOf(marker: String): String = when (marker[0]) {
-        '-', '*' -> marker.take(1)
-        in 'a'..'z' -> "a" + marker.last()
-        in 'A'..'Z' -> "A" + marker.last()
-        else -> "1" + marker.last()
-    }
+    private fun markerStyle(line: String): MarkerStyle? =
+        (BULLET.find(line) ?: ORDERED.find(line))?.let { MarkerStyle.of(it.groupValues[2]) }
 
     /** Offset of an item's text on its marker line, past every list marker and task box. */
     private fun itemTextStart(line: String): Int {
@@ -845,9 +842,14 @@ object CarveMarkerScanner {
                 quotes += at
                 if (holder == null) holder = stack.lastOrNull()?.marker ?: -1
             } else {
-                if (first) while (stack.isNotEmpty() && stack.last().marker >= at) stack.removeAt(stack.size - 1)
+                var style = (m.groups[1] ?: m.groups[3])?.let { MarkerStyle.of(it.value) }
+                // A list keeps the style of its first item.
+                if (first) while (stack.isNotEmpty() && stack.last().marker >= at) {
+                    val ended = stack.removeAt(stack.size - 1)
+                    if (ended.marker == at && style?.continues(ended.style) == true) style = ended.style
+                }
                 stack += Box(at, content, m.groups[5] == null, m.groups[5]?.value?.startsWith("[^") == true,
-                    (m.groups[1] ?: m.groups[3])?.let { styleOf(it.value) }, holder ?: at)
+                    style, holder ?: at)
             }
             first = false
             i = next

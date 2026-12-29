@@ -1,8 +1,30 @@
 package org.markupcarve.carve.highlight
 
+/**
+ * What the items of one list share: the [kind] of their markers (`-`, `*`, `1`, or `a` and `i` for letters and
+ * Roman numerals, in the case of the marker) and the [delimiter] after them.
+ */
+internal data class MarkerStyle(val kind: Char, val delimiter: Char, private val either: Boolean = false) {
+    /** Whether a marker of this style goes on with a list of the style [list]. A lone Roman digit fits both letter kinds. */
+    fun continues(list: MarkerStyle?): Boolean = list != null && delimiter == list.delimiter &&
+        (kind == list.kind || (either && list.kind.isLetter() && kind.isLowerCase() == list.kind.isLowerCase()))
+
+    companion object {
+        fun of(marker: String): MarkerStyle {
+            val first = marker[0]
+            if (first == '-' || first == '*') return MarkerStyle(first, first)
+            if (!first.isLetter()) return MarkerStyle('1', marker.last())
+            val value = marker.dropLast(1).lowercase()
+            val kind = if (value.length > 1 || value == "i") 'i' else 'a'
+            val either = value.length == 1 && value[0] in "ivxlcdm"
+            return MarkerStyle(if (first.isLowerCase()) kind else kind.uppercaseChar(), marker.last(), either)
+        }
+    }
+}
+
 /** An open container: the column of its marker, the column its content starts at, and the marker style of a list item. */
 internal data class Box(
-    val marker: Int, val content: Int, val list: Boolean = true, val footnote: Boolean = false, val style: String? = null,
+    val marker: Int, val content: Int, val list: Boolean = true, val footnote: Boolean = false, val style: MarkerStyle? = null,
     /** Column of the innermost item outside the quote that this one stands in; its own one outside a quote. */
     val holder: Int = marker,
 )
@@ -59,7 +81,7 @@ internal class PlusRegion {
     /** Marker column of the item around that one, -1 when none. */
     var parent = -1
     /** The marker style of that item. */
-    var style: String? = null
+    var style: MarkerStyle? = null
     /** It attached a description list, and the text and quotes below that still belong to the item. */
     var term = false
     /** The innermost open container is a quote or an item in one, so a `+` attaches to it, a list included. */
@@ -67,7 +89,7 @@ internal class PlusRegion {
     /** That quote has a term, whose descriptions may follow. */
     var quotedTerm = false
     /** The marker style of a list that a `+` attached to a quote outside every item. */
-    var quotedStyle: String? = null
+    var quotedStyle: MarkerStyle? = null
 
     /** The number of open divs from which on a `+` is text, because it stands in a div that a `+` attached. */
     var divs = Int.MAX_VALUE
@@ -83,9 +105,9 @@ internal class PlusRegion {
     /** Marker column of the item that a list is attached to, -1 when none. */
     var listColumn = -1
     /** The marker style of that list where the item's own differs, so that its items are no siblings of that item. */
-    var listStyle: String? = null
+    var listStyle: MarkerStyle? = null
     /** The marker style of that item, which takes siblings again below the list. */
-    var aroundStyle: String? = null
+    var aroundStyle: MarkerStyle? = null
 
     fun inAttachedDiv(openDivs: Int) = openDivs >= divs
 
@@ -97,10 +119,11 @@ internal class PlusRegion {
 
     /**
      * Whether a marker at [column], not right of [item], opens an item. Below an open paragraph it goes on with the
-     * list of that item, or it starts a [nested] one, which a description list does not take there.
+     * list of that item, or it starts a [nested] one, which a description list takes only right of its own column 0.
      */
-    fun allows(column: Int, markerStyle: String?, inParagraph: Boolean, nested: Boolean): Boolean =
-        !inParagraph || (markerStyle != null && (markerStyle == style || markerStyle == aroundStyle) && column > parent) || (!term && nested)
+    fun allows(column: Int, marker: MarkerStyle?, inParagraph: Boolean, nested: Boolean): Boolean =
+        !inParagraph || (marker != null && (marker.continues(style) || marker.continues(aroundStyle)) && column > parent) ||
+            (nested && (!term || column > 0))
 
     /** Forgets all but the divs, which end on their own. */
     fun clear(openDivs: Int = 0) {
