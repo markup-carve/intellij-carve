@@ -390,6 +390,189 @@ class CarveMarkerScannerTest {
         assertEquals(listOf(dash, plus), covered("- ::: n\n+\n[a]: x\n- b\n"))
     }
 
+    /** A `+` attaches what follows to the innermost quote, a list included (markup-carve/intellij-carve#412). */
+    @Test
+    fun aPlusAttachesAListToAQuote() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        val plus = "+" to CarveColors.CONTINUATION_MARKER
+        val quote = ">" to CarveColors.QUOTE_MARKER
+        assertEquals(listOf(quote, plus, dash), covered("> # h\n+\n- d\n"))
+        assertEquals(listOf(quote, plus, dash, dash), covered("> q\n+\n- a\n- b\n"))
+        assertEquals(listOf(quote, plus, "2." to CarveColors.LIST_MARKER), covered("> q\n+\n2. a\n"))
+        assertEquals(listOf(quote, plus, dash), covered("  > q\n+\n- a\n"))
+        assertEquals(listOf(quote, plus, dash), covered("> q\npara\n+\n- a\n"))
+        assertEquals(listOf(quote, plus, dash), covered("> q\n+\n{.k}\n- a\n"))
+        assertEquals(listOf(quote, quote, dash), covered("> q\n> ***\n- a\n"))
+        // Only its own list goes on there.
+        assertEquals(listOf(quote, plus, dash), covered("> q\n+\n- a\n1. b\n- c\n"))
+        assertEquals(listOf(dash, plus, dash, "1." to CarveColors.LIST_MARKER), covered("- > q\n+\n- a\n1. b\n"))
+        // It attaches nothing below an empty quote line or a term, and the line below it is text.
+        assertEquals(listOf(quote), covered(">\n+\n- a\n"))
+        assertEquals(listOf(quote), covered("> :: t\n+\n- a\n"))
+        // An attached paragraph takes a second `+` and the list below it.
+        for (text in listOf("> q\n+\n+\n- a\n", "> q\n+\npara\n- a\n")) assertEquals(text, 0, covered(text).count { it == dash })
+        assertEquals(1, covered("- > q\n+\npara\n- b\n").count { it == dash })
+    }
+
+    @Test
+    fun siblingsGoOnBelowWhatAPlusAttached() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        for (text in listOf(
+            "- a\n+\npara\n- b\n",
+            "- a\n+\n> q\n>\n> r\n- b\n",
+            "- a\n+\n:: T\n: D\n- b\n",
+            "- a\n+\n:: T\n: D\n: E\n:: U\n- b\n",
+            "- a\n+\n:: T\n+\n- b\n",
+            "- a\n+\n{.k}\n> q\n>\n> r\n- b\n",
+            "- a\n+\n:: T\n: D\n  - b\n",
+            "- a\n+\n> q\n>\n> r\n  - b\n",
+        )) assertEquals(text, 2, covered(text).count { it == dash })
+        // A block outside the item ends it.
+        assertEquals(1, covered("- a\n+\n> q\n***\n> r\n- b\n").count { it == dash })
+        assertEquals(1, covered("- :: t\n+\n- a\n").count { it == dash })
+        assertEquals(1, covered("- a\n+\n>\n+\n- b\n").count { it == dash })
+        // A number other than 1 starts no list in a paragraph.
+        assertEquals(none, covered("- a\n+\npara\n2. b\n").filter { it.first == "2." })
+    }
+
+    /** The number of list markers that the engine reads below blocks attached in and around other containers. */
+    @Test
+    fun attachedBlocksKeepTheContainersAroundThem() {
+        for ((text, items) in listOf(
+            // The item around the quote goes on.
+            "- > q\n+\npara\n\n  more\n- b\n- c\n" to 3,
+            "- > q\n+\n| a |\n\n  more\n- b\n" to 2,
+            "- a\n\n  > q\n+\npara\n\n  more\n- b\n" to 2,
+            "- > q\n+\n> r\n- b\n" to 1,
+            // A description list takes only siblings of the item that it is attached to.
+            "* a\n+\n:: T\n: D\n- b\n" to 1,
+            "1. a\n+\n:: T\n: D\n- b\n- c\n" to 1,
+            "- a\n  - b\n+\n:: T\n: D\n- c\n- d\n" to 2,
+            // An indented `+` attaches nothing, and neither does one in attached text.
+            "1. a\n   - x\n   +\n   para\n2. b\n" to 3,
+            "- a\n+\n- b\n+\n+\n2. t\n" to 3,
+            // The term ends with its div or at a fence.
+            "- a\n  ::: n\n  :: T\n  : D\n  :::\n+\npara\n- b\n- c\n" to 3,
+            "- :: T\n  ```\n  ```\n+\n- b\n" to 2,
+            // The attached div holds the second `+` as text.
+            "- a\n+\n::: n\n> q\n+\n- b\n:::\n- c\n" to 2,
+            "::: n\n> q\n+\n- b\n- c\n:::\n" to 2,
+            // The sibling and the lists below it stand outside the attached block.
+            "1. x\n+\n2. > x\n   >\n   > y\n3. z\n4. t\n" to 4,
+            "- x\n+\n- y\n- z\n- > q\n  >\n  > r\n- w\n- v\n" to 6,
+            "- a\n+\n{.k}\n1. b\n2. c\n3. d\n- e\n" to 5,
+            "- a\n+\n%% c\na) b\nb) c\n- e\n" to 4,
+            "- x\n  - y\n  +\n  :: T\n  : D\n  - z\n  - zz\n- w\n" to 5,
+            "- - a\n\n  | t |\n  +\n  para\n  - b\n" to 3,
+            // A paragraph attached to an item in the quote of an item.
+            "- > - a\n+\npara\n- b\n" to 2,
+            "- > x\n+\n# H\n+\npara\n- b\n" to 1,
+            // A second `+` below an attached block.
+            "- a\n+\n```\nx\n```\n+\npara\n- b\n" to 2,
+            "- a\n+\n# H\n+\npara\n- b\n" to 2,
+            "- a\n+\n# H\n+\n- sub\n- sib\n" to 3,
+            "- a\n+\n| a |\n| b |\n+\n- b\n" to 2,
+            "- a\n+\n::: n\nx\n:::\n+\n- b\n" to 2,
+            "- a\n  - b\n+\n```\nx\n```\n+\n:: T\n: D\n- c\n" to 2,
+            // A list attached to a quote ends at a blank line.
+            "> q\n+\n- a\n\n  more\n- b\n" to 1,
+            "> q\n+\n- a\n\n- b\n- c\n" to 3,
+            // Items nested below the attached block go on as any other.
+            "- a\n+\npara\n  - c\n2. y\n3. z\n" to 4,
+            "- > a\n+\n- > b\n  >\n  > c\n- d\n" to 3,
+            "- > a\n+\n> - # h\n- c\n- d\n" to 3,
+            // The items of an attached list take no `+` of their own.
+            "1. a\n+\n- x\n- y\n+\npara\n2. b\n" to 4,
+            "1. a\n+\n- x\n\n  more\n+\npara\n2. b\n" to 3,
+            "1. a\n+\n- b\n\n  # H\n+\npara\n2. c\n" to 3,
+            "> q\n+\n- a\n***\n1. x\n2. y\n3. z\n" to 4,
+            // The marker at 4 stands in a quote.
+            "- > - q\n  >\n  >   more\n+\npara\n- b\n- c\n" to 3,
+            "> :: T\n>\n> : D\n+\n- a\n" to 0,
+            // Nested below an attached heading.
+            "- a\n+\n# H\n  - n\n- b\n" to 3,
+            "> q\n+\n| a |\n| b |\n+\n- x\n" to 1,
+            // Neither a term in a quote nor one attached to it takes a list.
+            "> :: T\n> : one\n>\n>   text\n+\n- a\n" to 0,
+            "- > q\n+\n:: T\n+\n- b\n" to 1,
+            // A footnote starts only at column 0, and a comment leaves no paragraph open.
+            "- [^1]: x\n  - y\n" to 2,
+            "- > a\n+\n> %% c\n- g\n" to 2,
+            // The attached div ends with the item.
+            "- > q\n+\n::: n\nx\n:::\n- c\n\n> q\n+\n- a\n" to 3,
+            "- a\n+\n***\n+\npara\n- b\n" to 2,
+            "- a\n+\n::: n\nx\n\ny\n:::\n+\npara\n- b\n" to 2,
+        )) assertEquals(text, items, covered(text).count { it.second == CarveColors.LIST_MARKER })
+        // The fence ends at the dedent, so the heading below is one.
+        val fenced = covered("- > q\n+\npara\n\n  ```\n  x\n\npara\n- b\n# H\n\n# I\n")
+        assertEquals("#" to CarveColors.HEADING_MARKER, fenced.last())
+    }
+
+    /** The lines of the list markers and of the fence markers, as the engine reads them. */
+    @Test
+    fun attachedBlocksOpenItemsAndFencesOnTheLinesOfTheEngine() {
+        fun linesOf(text: String, key: TextAttributesKey) = CarveMarkerScanner.scan(text).filter { it.key == key }
+            .map { span -> text.take(span.range.startOffset).count { it == '\n' } }
+        for ((text, items, fences) in listOf(
+            // A marker of another style is text, and so is a fence on its line.
+            Triple("> q\n+\n- a\n1. ```\n   code\n   ```\n- b\n", listOf(2), listOf(5)),
+            Triple("> q\n+\n- a\n1. b\n> ```\n> - x\n> ```\n", listOf(2), listOf(4, 6)),
+            // A deeper quote mark is text, and so is one below a further `+`.
+            Triple("> q\n+\n- a\n1. b\n> > ```\n> > - z\n> > ```\n- b\n", listOf(2), listOf()),
+            Triple("> > q\n+\n- a\n1. b\n> > ```\n> > ```\n", listOf(2), listOf(4, 5)),
+            Triple("> q\n+\n- a\n1. b\n+\npara\n> ```\n", listOf(2), listOf()),
+            // An attached heading takes no list that starts at another number.
+            Triple("- a\n+\n# H\n  2. b\n", listOf(0), listOf()),
+            Triple("- a\n  3. b\n+\n# H\n  4. c\n", listOf(0), listOf()),
+            Triple("- a\n+\n# H\n  1. b\n", listOf(0, 3), listOf()),
+            // The attached description stands at column 0.
+            Triple("- a\n  - y\n+\n:: T\n: d\n  1. b\n", listOf(0, 1, 5), listOf()),
+            // Letters and Roman numerals are two styles, and a lone Roman digit fits both.
+            Triple("> q\n+\na) x\nii) y\n", listOf(2), listOf()),
+            Triple("> q\n+\ni) x\nj) y\n", listOf(2), listOf()),
+            Triple("> q\n+\na) x\ni) y\n", listOf(2, 3), listOf()),
+            Triple("> q\n+\ni) x\nv) y\nvi) z\n", listOf(2, 3, 4), listOf()),
+            Triple("i) x\nv) y\n+\npara\nvi) z\n", listOf(0, 1, 4), listOf()),
+            // A footnote label attached to a quote is text.
+            Triple("- > q\n+\n[^f]: foo\n\n  more\n- b\n", listOf(0, 5), listOf()),
+            // The second `+` is the attached paragraph.
+            Triple("- > q\n+\n{.k}\n+\npara\n- b\n", listOf(0), listOf()),
+            Triple("- > q\n+\n+\npara\n- b\n", listOf(0), listOf()),
+            // A quote mark left of the item's text starts no quote, and so no fence.
+            Triple("- > q\n  +\n  more\n> ```\n> - x\n> ```\n", listOf(0), listOf()),
+            Triple("- > q\n> ```\n> - x\n> ```\n- c\n", listOf(0, 4), listOf()),
+        )) {
+            assertEquals(text, items, linesOf(text, CarveColors.LIST_MARKER))
+            assertEquals(text, fences, linesOf(text, CarveColors.FENCE_MARKER))
+        }
+    }
+
+    /** A fence in a quote is code, also below an earlier `+` or a list in that quote. */
+    @Test
+    fun quotedFencesInItemsStayCode() {
+        for (text in listOf(
+            "- a\n+\n> q\n- b\n+\n> ```\n> - x\n> ```\n- c\n",
+            "- a\n+\npara\n- b\n+\n> ```\n> - x\n> ```\n- c\n",
+            "- > - a\n  >\n  > ```\n  > # c\n  > ```\n",
+        )) {
+            assertEquals(text, 2, covered(text).count { it.second == CarveColors.FENCE_MARKER })
+            assertEquals(text, 3, CarveMarkerScanner.verbatimRanges(text).size)
+        }
+    }
+
+    @Test
+    fun aQuoteMarkInTheTextOfAnItemOrDescriptionStartsNoQuote() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        val quote = ">" to CarveColors.QUOTE_MARKER
+        assertEquals(listOf(dash, quote, dash), covered("- a\n\n  > q\n  - d\n"))
+        assertEquals(listOf(dash, quote, quote, dash), covered("- d\n>\n> a\n- e\n"))
+        assertEquals(listOf(quote), covered(":: t\n: def\n>\n- d\n"))
+        assertEquals(listOf(quote), covered("[^f]: n\n>\n- d\n"))
+        assertEquals(1, covered("- > q\n>\n>\n  2. b\n").count { it.second == CarveColors.LIST_MARKER })
+        assertEquals(listOf(dash), covered("- :: t\n  : d\n  - b\n"))
+        assertEquals(listOf(dash, dash), covered("- :: t\n  : d\n    - b\n"))
+    }
+
     /** Each of these overflowed the stack of `java.util.regex`. */
     @Test
     fun longAttributeBlocksAreScanned() {
@@ -859,6 +1042,17 @@ class CarveMarkerScannerTest {
         assertEquals(listOf(dash), covered("- -\n"))
         assertEquals(listOf(dash, dash), covered("- - -x\n"))
         assertEquals(listOf(dash, dash), covered("- -{.a} x\n"))
+    }
+
+    /** Many `+` lines, quotes and comments below one item, each of which looks at the lines around it. */
+    @Test
+    fun attachedBlocksScanInLinearTime() {
+        val started = System.nanoTime()
+        val blocks = "> q\n+\n- a\n- b\n+\n> q\n>\n> r\n- c\n+\n:: T\n: D\n- d\n\n".repeat(5_000)
+        assertEquals(20_000, covered(blocks).count { it.second == CarveColors.LIST_MARKER })
+        assertEquals(2, covered("- a\n+\n" + "%% c\n".repeat(25_000) + "- b\n").count { it.second == CarveColors.LIST_MARKER })
+        assertEquals(1, covered("- a\n+\n> q\n" + ">\n> r\n".repeat(25_000)).count { it.second == CarveColors.LIST_MARKER })
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 10_000)
     }
 
     /** One pass per row and a lookup by column: these took minutes when each marker rescanned its line or stack. */
