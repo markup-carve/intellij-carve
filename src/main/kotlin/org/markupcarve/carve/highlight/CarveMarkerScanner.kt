@@ -195,6 +195,9 @@ object CarveMarkerScanner {
         // Column of the heading or term above, -1 when none. Lines indented deeper go on with it
         // (C2-B-154), and their markers are text.
         var headingColumn = -1
+        // Index of a line that a `+` attaches to a quote.
+        var quotedLine = -1
+        val region = PlusRegion()
         var inList = false
         var lastWasTable = false
         val divs = OpenDivs()
@@ -256,7 +259,7 @@ object CarveMarkerScanner {
             headingColumn = -1
             // In a list item a marker opens a nested item instead.
             val inHeading = openHeading >= 0 && depth == prevDepth && body.isNotBlank() && indent(body) > openHeading &&
-                !(depth == 0 && inList && (BULLET.containsMatchIn(line) || ORDERED.containsMatchIn(line)))
+                !(depth == 0 && (inList || indent(line) <= region.item) && isItem(line))
             if (inHeading) paragraphOpen = true
             // A quote mark on such a line is text as well, with all that follows it.
             if (openHeading >= 0 && prevDepth == 0 && depth > 0 && indent(line) > openHeading) {
@@ -283,6 +286,13 @@ object CarveMarkerScanner {
             val inDefinition = outer.lastOrNull()?.let { !it.list && indent(line) > it.marker } == true
             // Past a quote inside an item, a marker at the item's column or left of it starts a sibling.
             if (!paragraphOpen) quotedItem = -1
+            var regionSibling = false
+            val atRegionItem = isItem(line) && indent(line) <= region.item && !(paragraphOpen && inOtherStyle(line, region.style))
+            if (depth == 0 && region.item >= 0 && !inDivText && (atRegionItem || (region.term && startsNestedList(line)))) {
+                inList = true
+                regionSibling = true
+                if (indent(line) <= region.item) region.item = -1
+            }
             if (depth == 0 && quotedItem >= 0 && !inDivText && (startsNestedList(line) ||
                     (indent(line) <= quotedItem && ORDERED.containsMatchIn(line)))
             ) {
@@ -307,6 +317,7 @@ object CarveMarkerScanner {
                     opened.markers.forEach { spans += Span(it.range.shiftRight(lineStart + bodyStart), it.key) }
                     paragraphOpen = false
                     lastWasTable = false
+                    region.clear(); region.quoteHost = opened.depth > 0
                     inList = outer.lastOrNull()?.list == true
                     prevDepth = opened.depth
                     prevQuoteCols = emptySet()
@@ -319,15 +330,19 @@ object CarveMarkerScanner {
             if (caret != null && lineStart > caret) break
             if (index <= skipUntil) {
                 paragraphOpen = false; lastWasTable = false
+                region.clear()
                 continue
             }
             if (COMMENT_LINE.containsMatchIn(line)) {
                 headingColumn = openHeading
                 if (openHeading >= 0) paragraphOpen = false
+                if (index == attachedLine) attachedLine++
+                if (index == quotedLine) quotedLine++
                 continue
             }
 
             if (line.isBlank()) {
+                region.clear()
                 // The open item goes on, also past a quote inside it.
                 if (outer.lastOrNull()?.list == true) inList = true
                 paragraphOpen = false; lastWasTable = false
@@ -343,8 +358,16 @@ object CarveMarkerScanner {
                 paragraphOpen = false; inList = false
             }
 
+            // Attributes belong to the block below them, which the `+` attaches.
+            if ((index == attachedLine || index == quotedLine) && depth == 0 && ATTRIBUTE_LINE.matches(line)) {
+                if (index == attachedLine) attachedLine++ else quotedLine++
+                continue
+            }
+
             val lonePlus = LONE_PLUS.find(body)
             var plusAttaches = false
+            // An open term refuses a `+`, which then starts a paragraph outside the item.
+            var plusBelowTerm = false
             if (lonePlus != null && (depth == 0 || depth <= prevDepth)) {
                 val at = lonePlus.groups[1]!!.range.first
                 val col = column(body, at)
@@ -353,14 +376,19 @@ object CarveMarkerScanner {
                 val owner = stack.getOrNull(ownerAt)
                     // At column 0 it also attaches to an indented list.
                     ?: outer.lastOrNull()?.takeIf { depth == 0 && col == 0 && it.list }
-                val open = if (depth == 0) owner != null || col in prevQuoteCols
+                val toQuote = depth == 0 && col == 0 && region.quoteHost && index != quotedLine && index != cutLine &&
+                    !(region.open && paragraphOpen) && !emptyAbove(lines[index - 1].first)
+                val open = if (depth == 0) owner != null || toQuote || col in prevQuoteCols
                 else owner != null || (col == 0 && deeperQuoteOpen(lines, index, depth))
                 // After description or footnote content a `+` also attaches a list.
-                val marker = open && followerAttaches(lines, index + 1, depth, col, owner?.list == false, owner != null || deeperQuoteOpen(lines, index, depth))
+                val listOk = owner?.list == false || toQuote
+                val marker = open && followerAttaches(lines, index + 1, depth, col, listOk, owner != null || deeperQuoteOpen(lines, index, depth))
+                plusBelowTerm = owner?.list == true && termColumn > owner.marker
                 // After a blank line, below an open fence or div and in a footnote or description it attaches nothing,
                 // so the line is text. It keeps its color there.
-                val attaches = depth > 0 || (owner == null && !(paragraphOpen && proseOpen)) ||
-                    (owner?.list == true && !attachedProse && index != cutLine && lines[index - 1].first.isNotBlank() &&
+                val attaches = depth > 0 || toQuote ||
+                    (owner?.list == true && !attachedProse && !(region.open && paragraphOpen) &&
+                        !plusBelowTerm && index != cutLine && !emptyAbove(lines[index - 1].first) &&
                         !divs.openIn(outer, if (ownerAt >= 0) ownerAt else outer.lastIndex))
                 plusAttaches = attaches && owner != null
                 if (marker && !attaches) {
@@ -368,7 +396,12 @@ object CarveMarkerScanner {
                 } else if (marker) {
                     QUOTE.find(line)?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.QUOTE_MARKER) }
                     spans += Span(TextRange(lineStart + bodyStart + at, lineStart + bodyStart + at + 1), CarveColors.CONTINUATION_MARKER)
-                    if (depth == 0 && owner?.list == true) { attachedLine = index + 1; inList = true }
+                    region.item = -1; region.quotedStyle = null; region.open = true
+                    if (toQuote) {
+                        // What it attaches belongs to the quote, so no list outside goes on below it.
+                        quotedLine = index + 1; inList = false
+                        if (outer.isEmpty()) region.quotedStyle = markerStyle(lines[index + 1].first)
+                    } else if (depth == 0 && owner?.list == true) { attachedLine = index + 1; inList = true }
                     paragraphOpen = false; lastWasTable = false
                     prevDepth = depth; prevQuoteCols = emptySet()
                     continue
@@ -381,7 +414,13 @@ object CarveMarkerScanner {
             }
             if (!paragraphOpen || inHeading) proseOpen = false
             // No quote starts inside an item's paragraph.
-            if (inList && paragraphOpen && !inHeading && depth > 0 && prevDepth == 0 && proseDepth == 0) proseOpen = true
+            if ((inList || outer.isNotEmpty()) && paragraphOpen && !inHeading && depth > 0 && prevDepth == 0 && proseDepth == 0) {
+                proseOpen = true
+            }
+            // Left of the item's text a quote mark is that text, also below a quote in the item.
+            if (paragraphOpen && depth > 0 && region.item < 0 && !region.open && !inHeading &&
+                outer.isNotEmpty() && column(line, line.indexOf('>')) <= outer.last().marker
+            ) proseOpen = true
             val quoteIsText = proseOpen && depth > 0
             // The body goes on with the paragraph above, so an item marker in it is text.
             val lazyBody = paragraphOpen && body.isNotBlank() &&
@@ -399,12 +438,37 @@ object CarveMarkerScanner {
                 if (description) indent(line) != termColumn
                 else paragraphOpen || line[0].isWhitespace() || divs.openAtRoot || index == attachedLine
             )
-            val nestedText = paragraphOpen && outer.isNotEmpty() && indent(line) > outer.last().marker && !startsNestedList(line)
-            val markersAllowed = !paragraphOpen || ((inList || inDefinition) && !inDivText && !nestedText)
+            val nestedText = !regionSibling && paragraphOpen && outer.isNotEmpty() && outer.last().let {
+                (indent(line) > it.marker && !startsNestedList(line)) || (!it.list && indent(line) == it.marker)
+            }
+            val otherStyle = depth == 0 && paragraphOpen && (
+                (region.quotedStyle != null && !line[0].isWhitespace() && isItem(line) && markerStyle(line) != region.quotedStyle) ||
+                    (indent(line) <= region.item && inOtherStyle(line, region.style))
+                )
+            // That marker goes on with the paragraph outside the list, and so do the lines below it.
+            if (otherStyle && region.item < 0) { inList = false; region.quotedStyle = null }
+            val markersAllowed = !paragraphOpen || ((inList || inDefinition) && !inDivText && !nestedText && !otherStyle)
+            val div = if (depth == 0) DIV.find(line) else null
+            // A heading, break, div or table row interrupts the paragraph, so it is no lazy line.
+            val interrupts = depth == 0 && (heading != null || THEMATIC_BREAK.matches(line) ||
+                div != null || TABLE_ROW.containsMatchIn(line))
+            if (depth > 0) {
+                if (!quoteIsText && !paragraphOpen && !inHeading) {
+                    region.quotedTerm = DESCRIPTION_TERM.containsMatchIn(body) || (region.quotedTerm && DESCRIPTION.containsMatchIn(body))
+                    region.quoteHost = !region.quotedTerm
+                }
+            } else if (interrupts || !paragraphOpen) {
+                region.quoteHost = false; region.quotedTerm = false
+            }
+            if (index == attachedLine) {
+                val host = outer.lastOrNull().takeIf { div == null }
+                region.item = host?.marker ?: -1
+                region.style = host?.style
+                region.term = term
+            } else if (index != quotedLine && (interrupts || (!paragraphOpen && (depth == 0 || prevDepth == 0) && !region.term))) {
+                region.item = -1; region.open = false
+            }
             if (depth == 0) {
-                // A heading, break, div or table row interrupts the paragraph, so it is no lazy line.
-                val interrupts = heading != null || THEMATIC_BREAK.matches(line) ||
-                    DIV.find(line) != null || TABLE_ROW.containsMatchIn(line)
                 track(outer, line, index == attachedLine || (paragraphOpen && !interrupts), !proseDefinition && markersAllowed, quoteCols)
                 divs.dropEnded(outer)
                 if (term && (!paragraphOpen || termColumn >= 0)) termColumn = indent(line)
@@ -412,7 +476,9 @@ object CarveMarkerScanner {
             } else {
                 val quoteAt = column(line, line.indexOf('>'))
                 // Below an item's open paragraph the line is its text, so the item goes on.
-                if (!paragraphOpen && index != attachedLine) while (outer.isNotEmpty() && outer.last().marker >= quoteAt) outer.removeAt(outer.size - 1)
+                if (!paragraphOpen && index != attachedLine && region.item < 0) {
+                    while (outer.isNotEmpty() && outer.last().marker >= quoteAt) outer.removeAt(outer.size - 1)
+                }
                 if (!paragraphOpen && quoteAt <= termColumn) termColumn = -1
                 if (depth != prevDepth) quoted.clear()
                 track(quoted, body, paragraphOpen && depth == prevDepth, !lazyBody, HashSet())
@@ -445,9 +511,12 @@ object CarveMarkerScanner {
                 // A quoted paragraph takes lazy lines, so a list marker below it is text too.
                 val textAt = itemTextStart(body).coerceAtLeast(0)
                 val bodyText = body.substring(textAt)
-                val bodyTerm = DESCRIPTION_TERM.containsMatchIn(bodyText) && (!paragraphOpen || body.substring(0, textAt).isNotBlank())
-                paragraphOpen = quoteIsText || (lazyBody && DIV.find(body) == null) || (body.isNotBlank() && heading == null &&
-                    DIV.find(bodyText) == null && !bodyTerm)
+                val bodyTerm = DESCRIPTION_TERM.containsMatchIn(bodyText) &&
+                    (!paragraphOpen || region.quotedTerm || body.substring(0, textAt).isNotBlank())
+                val bodyIsText = body.isNotBlank() && heading == null && DIV.find(bodyText) == null && !bodyTerm &&
+                    !THEMATIC_BREAK.matches(bodyText) && (paragraphOpen || !ATTRIBUTE_LINE.matches(bodyText))
+                paragraphOpen = quoteIsText || bodyIsText ||
+                    (lazyBody && DIV.find(body) == null && !THEMATIC_BREAK.matches(body))
                 val beginsHere = proseDepth == 0 || (textAt > 0 && !lazyBody)
                 proseDepth = if (!paragraphOpen || quoteIsText) 0 else if (beginsHere) depth else proseDepth
                 headingColumn = if (heading != null) indent(body) else if (inHeading && paragraphOpen) openHeading else -1
@@ -456,7 +525,6 @@ object CarveMarkerScanner {
                 continue
             }
 
-            val div = DIV.find(line)
             // In an open paragraph an attribute line is text, as is a term outside a description list (C2-B-014 to C2-B-019).
             if (heading != null || div != null || THEMATIC_BREAK.matches(line) ||
                 (markersAllowed && SPACED_BREAK.matches(line)) ||
@@ -471,7 +539,10 @@ object CarveMarkerScanner {
                 paragraphOpen = false
                 // A term goes on over indented lines as a heading does.
                 headingColumn = if (heading != null || (term && index != attachedLine)) indent(line) else -1
-                if (!line[0].isWhitespace()) { inList = false; outer.clear() }
+                if (!line[0].isWhitespace()) {
+                    if (region.item < 0) outer.clear()
+                    if (region.item < 0 || heading != null) inList = false
+                }
                 continue
             }
 
@@ -502,25 +573,29 @@ object CarveMarkerScanner {
                 if (itemDiv != null) divs.track(outer, itemText, itemDiv.groupValues[1].length)
                 val itemTerm = DESCRIPTION_TERM.containsMatchIn(itemText)
                 if (itemTerm) termColumn = column(line, textAt)
+                else if (outer.size == 1) termColumn = -1
                 val itemHeading = HEADING.containsMatchIn(itemText)
                 if (itemHeading || itemTerm) headingColumn = column(line, textAt)
                 paragraphOpen = !itemHeading && itemDiv == null && !itemTerm &&
                     !ATTRIBUTE_LINE.matches(itemText) && !TABLE_ROW.containsMatchIn(itemText) &&
                     !THEMATIC_BREAK.matches(itemText) && !COMMENT_LINE.containsMatchIn(itemText)
                 proseOpen = false
-                proseDepth = QUOTE_PREFIX.find(itemText)?.value?.count { it == '>' } ?: 0
+                val itemQuote = QUOTE_PREFIX.find(itemText)
+                proseDepth = itemQuote?.value?.count { it == '>' } ?: 0
+                region.quotedTerm = itemQuote != null && DESCRIPTION_TERM.containsMatchIn(itemText.substring(itemQuote.range.last + 1))
+                region.quoteHost = itemQuote != null && !region.quotedTerm
                 continue
             }
             hashText?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.HEADING_MARKER) }
             // Paragraph text. After a blank line or a div opener, a line left of the items ends the list.
-            if (!paragraphOpen && divs.isEmpty && REFERENCE.containsMatchIn(line)) {
+            if (!paragraphOpen && divs.isEmpty && !region.open && REFERENCE.containsMatchIn(line)) {
                 inList = false
                 // Indented lines go on with an abbreviation as they do with a heading.
                 if (line[0] == '*') headingColumn = 0
                 continue
             }
             // A `+` right below an item's heading, table or attributes still belongs to the item.
-            val plusInItem = lonePlus != null && (openHeading >= 0 || plusAttaches) &&
+            val plusInItem = lonePlus != null && (openHeading >= 0 || plusAttaches) && !plusBelowTerm &&
                 followerAttaches(lines, index + 1, 0, indent(line), listOk = true)
             val leftOfItems = !line[0].isWhitespace() || outer.none { it.list }
             if (!paragraphOpen && !plusInItem && index != attachedLine && leftOfItems) inList = false
@@ -533,6 +608,7 @@ object CarveMarkerScanner {
                 inList = outer.any { it.list }
                 val content = line.substring(definition.range.last + 1)
                 val held = content.substring(itemTextStart(content).coerceAtLeast(0))
+                proseDepth = QUOTE_PREFIX.find(held)?.value?.count { it == '>' } ?: 0
                 DIV.find(held)?.let {
                     divs.track(outer, held, it.groupValues[1].length)
                     paragraphOpen = false
@@ -617,6 +693,23 @@ object CarveMarkerScanner {
             value.trimStart('0') == "1" || value.lowercase() in setOf("", "a", "i")
         } == true
 
+    /** Whether [line] has a marker that neither goes on with a list of [style] nor starts one in a paragraph. */
+    private fun inOtherStyle(line: String, style: String?): Boolean =
+        isItem(line) && markerStyle(line) != style && !startsNestedList(line)
+
+    private fun isItem(line: String): Boolean = BULLET.containsMatchIn(line) || ORDERED.containsMatchIn(line)
+
+    /** The part of a list marker that the items of one list share, or null when [line] has none. */
+    private fun markerStyle(line: String): String? =
+        (BULLET.find(line) ?: ORDERED.find(line))?.let { styleOf(it.groupValues[2]) }
+
+    private fun styleOf(marker: String): String = when (marker[0]) {
+        '-', '*' -> marker.take(1)
+        in 'a'..'z' -> "a" + marker.last()
+        in 'A'..'Z' -> "A" + marker.last()
+        else -> "1" + marker.last()
+    }
+
     /** Offset of an item's text on its marker line, past every list marker and task box. */
     private fun itemTextStart(line: String): Int {
         var at = line.indexOfFirst { it != ' ' && it != '\t' }
@@ -667,7 +760,8 @@ object CarveMarkerScanner {
                 quotes += at
             } else {
                 if (first) while (stack.isNotEmpty() && stack.last().marker >= at) stack.removeAt(stack.size - 1)
-                stack += Box(at, content, m.groups[5] == null, m.groups[5]?.value?.startsWith("[^") == true)
+                stack += Box(at, content, m.groups[5] == null, m.groups[5]?.value?.startsWith("[^") == true,
+                    (m.groups[1] ?: m.groups[3])?.let { styleOf(it.value) })
             }
             first = false
             i = next
@@ -680,6 +774,9 @@ object CarveMarkerScanner {
             while (stack.isNotEmpty() && stack.last().marker >= indent) stack.removeAt(stack.size - 1)
         }
     }
+
+    /** Whether [line] is blank apart from quote marks; a `+` below it attaches nothing. */
+    private fun emptyAbove(line: String): Boolean = line.all { it == '>' || it == ' ' || it == '\t' }
 
     /** True when a quote deeper than [depth] is still open above [index], through lazy lines. */
     private fun deeperQuoteOpen(lines: List<Pair<String, Int>>, index: Int, depth: Int): Boolean {
@@ -699,8 +796,10 @@ object CarveMarkerScanner {
     private fun followerAttaches(
         lines: List<Pair<String, Int>>, next: Int, depth: Int, col: Int, listOk: Boolean = false, deeperOk: Boolean = false,
     ): Boolean {
-        if (next >= lines.size) return false
-        val line = lines[next].first
+        var at = next
+        while (depth == 0 && at < lines.size && COMMENT_LINE.containsMatchIn(lines[at].first)) at++
+        if (at >= lines.size) return false
+        val line = lines[at].first
         if (line.isBlank()) return false
         val prefix = QUOTE_PREFIX.find(line)
         val d = prefix?.value?.count { it == '>' } ?: 0
@@ -711,8 +810,8 @@ object CarveMarkerScanner {
         } else line
         val start = text.indexOfFirst { it != ' ' && it != '\t' }
         if (start < 0 || column(text, start) != col) return false
-        // A list item at the marker's column is a sibling; the `+` attaches nothing.
-        return listOk || (BULLET.find(text) == null && ORDERED.find(text) == null)
+        // A list item right below at the marker's column is a sibling; the `+` attaches nothing.
+        return listOk || at > next || (BULLET.find(text) == null && ORDERED.find(text) == null)
     }
 
     /**

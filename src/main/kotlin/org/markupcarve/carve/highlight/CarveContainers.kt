@@ -1,7 +1,9 @@
 package org.markupcarve.carve.highlight
 
-/** An open container: the column of its marker and the column its content starts at. */
-internal data class Box(val marker: Int, val content: Int, val list: Boolean = true, val footnote: Boolean = false)
+/** An open container: the column of its marker, the column its content starts at, and the marker style of a list item. */
+internal data class Box(
+    val marker: Int, val content: Int, val list: Boolean = true, val footnote: Boolean = false, val style: String? = null,
+)
 
 /** The open divs of a document, innermost last. A div ends with the container it opened in. */
 internal class OpenDivs {
@@ -42,6 +44,29 @@ internal class OpenDivs {
         } else {
             open += Div(run, boxes.lastIndex, owner)
         }
+    }
+}
+
+/** The block that a lone `+` attached above, and the quote above that a `+` can attach to. */
+internal class PlusRegion {
+    /** The `+` attached the block above, so a `+` in its paragraph is text. */
+    var open = false
+    /** Marker column of the item that it attached to, -1 when none. A marker there or left of it is a sibling. */
+    var item = -1
+    /** The marker style of that item. In a paragraph, a number other than 1 in another style is text. */
+    var style: String? = null
+    /** It attached a description list, and the text and quotes below that still belong to the item. */
+    var term = false
+    /** The innermost open container is a quote or an item in one, so a `+` attaches to it, a list included. */
+    var quoteHost = false
+    /** That quote has a term, whose descriptions may follow. */
+    var quotedTerm = false
+    /** The marker style of a list that a `+` attached to a quote outside every item. */
+    var quotedStyle: String? = null
+
+    fun clear() {
+        open = false; item = -1; style = null; term = false
+        quoteHost = false; quotedTerm = false; quotedStyle = null
     }
 }
 

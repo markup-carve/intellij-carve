@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixes
+
+- List markers below a `+` line or a block quote take their color where the engine reads an item, and stay plain where the line is text (#412).
+
 ## [0.2.3] - 2026-12-19
 
 Carve 0.2.3 highlights attribute blocks on fence and div openers, keeps code fences inside their list items and quotes, and moves the preview, export and checks to the Carve 0.2.3 engine.

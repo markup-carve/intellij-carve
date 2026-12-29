@@ -390,6 +390,64 @@ class CarveMarkerScannerTest {
         assertEquals(listOf(dash, plus), covered("- ::: n\n+\n[a]: x\n- b\n"))
     }
 
+    /** A `+` attaches what follows to the innermost quote, a list included (markup-carve/intellij-carve#412). */
+    @Test
+    fun aPlusAttachesAListToAQuote() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        val plus = "+" to CarveColors.CONTINUATION_MARKER
+        val quote = ">" to CarveColors.QUOTE_MARKER
+        assertEquals(listOf(quote, plus, dash), covered("> # h\n+\n- d\n"))
+        assertEquals(listOf(quote, plus, dash, dash), covered("> q\n+\n- a\n- b\n"))
+        assertEquals(listOf(quote, plus, "2." to CarveColors.LIST_MARKER), covered("> q\n+\n2. a\n"))
+        assertEquals(listOf(quote, plus, dash), covered("  > q\n+\n- a\n"))
+        assertEquals(listOf(quote, plus, dash), covered("> q\npara\n+\n- a\n"))
+        assertEquals(listOf(quote, plus, dash), covered("> q\n+\n{.k}\n- a\n"))
+        assertEquals(listOf(quote, quote, dash), covered("> q\n> ***\n- a\n"))
+        // Only its own list goes on there.
+        assertEquals(listOf(quote, plus, dash), covered("> q\n+\n- a\n1. b\n- c\n"))
+        assertEquals(listOf(dash, plus, dash, "1." to CarveColors.LIST_MARKER), covered("- > q\n+\n- a\n1. b\n"))
+        // It attaches nothing below an empty quote line or a term, and the line below it is text.
+        assertEquals(listOf(quote), covered(">\n+\n- a\n"))
+        assertEquals(listOf(quote), covered("> :: t\n+\n- a\n"))
+        // An attached paragraph takes a second `+` and the list below it.
+        for (text in listOf("> q\n+\n+\n- a\n", "> q\n+\npara\n- a\n")) assertEquals(text, 0, covered(text).count { it == dash })
+        assertEquals(1, covered("- > q\n+\npara\n- b\n").count { it == dash })
+    }
+
+    @Test
+    fun siblingsGoOnBelowWhatAPlusAttached() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        for (text in listOf(
+            "- a\n+\npara\n- b\n",
+            "- a\n+\n> q\n>\n> r\n- b\n",
+            "- a\n+\n:: T\n: D\n- b\n",
+            "- a\n+\n:: T\n: D\n: E\n:: U\n- b\n",
+            "- a\n+\n:: T\n+\n- b\n",
+            "- a\n+\n{.k}\n> q\n>\n> r\n- b\n",
+            "- a\n+\n:: T\n: D\n  - b\n",
+            "- a\n+\n> q\n>\n> r\n  - b\n",
+        )) assertEquals(text, 2, covered(text).count { it == dash })
+        // A block outside the item ends it.
+        assertEquals(1, covered("- a\n+\n> q\n***\n> r\n- b\n").count { it == dash })
+        assertEquals(1, covered("- :: t\n+\n- a\n").count { it == dash })
+        assertEquals(1, covered("- a\n+\n>\n+\n- b\n").count { it == dash })
+        // A number other than 1 starts no list in a paragraph.
+        assertEquals(none, covered("- a\n+\npara\n2. b\n").filter { it.first == "2." })
+    }
+
+    @Test
+    fun aQuoteMarkInTheTextOfAnItemOrDescriptionStartsNoQuote() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        val quote = ">" to CarveColors.QUOTE_MARKER
+        assertEquals(listOf(dash, quote, dash), covered("- a\n\n  > q\n  - d\n"))
+        assertEquals(listOf(dash, quote, quote, dash), covered("- d\n>\n> a\n- e\n"))
+        assertEquals(listOf(quote), covered(":: t\n: def\n>\n- d\n"))
+        assertEquals(listOf(quote), covered("[^f]: n\n>\n- d\n"))
+        assertEquals(1, covered("- > q\n>\n>\n  2. b\n").count { it.second == CarveColors.LIST_MARKER })
+        assertEquals(listOf(dash), covered("- :: t\n  : d\n  - b\n"))
+        assertEquals(listOf(dash, dash), covered("- :: t\n  : d\n    - b\n"))
+    }
+
     /** Each of these overflowed the stack of `java.util.regex`. */
     @Test
     fun longAttributeBlocksAreScanned() {
@@ -859,6 +917,17 @@ class CarveMarkerScannerTest {
         assertEquals(listOf(dash), covered("- -\n"))
         assertEquals(listOf(dash, dash), covered("- - -x\n"))
         assertEquals(listOf(dash, dash), covered("- -{.a} x\n"))
+    }
+
+    /** Many `+` lines, quotes and comments below one item, each of which looks at the lines around it. */
+    @Test
+    fun attachedBlocksScanInLinearTime() {
+        val started = System.nanoTime()
+        val blocks = "> q\n+\n- a\n- b\n+\n> q\n>\n> r\n- c\n+\n:: T\n: D\n- d\n\n".repeat(10_000)
+        assertEquals(40_000, covered(blocks).count { it.second == CarveColors.LIST_MARKER })
+        assertEquals(2, covered("- a\n+\n" + "%% c\n".repeat(50_000) + "- b\n").count { it.second == CarveColors.LIST_MARKER })
+        assertEquals(1, covered("- a\n+\n> q\n" + ">\n> r\n".repeat(50_000)).count { it.second == CarveColors.LIST_MARKER })
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 10_000)
     }
 
     /** One pass per row and a lookup by column: these took minutes when each marker rescanned its line or stack. */
