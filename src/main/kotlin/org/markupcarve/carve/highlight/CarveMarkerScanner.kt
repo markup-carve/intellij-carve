@@ -414,12 +414,16 @@ object CarveMarkerScanner {
                 } else if (marker) {
                     QUOTE.find(line)?.let { spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.QUOTE_MARKER) }
                     spans += Span(TextRange(lineStart + bodyStart + at, lineStart + bodyStart + at + 1), CarveColors.CONTINUATION_MARKER)
-                    region.item = -1; region.quotedStyle = null; region.open = depth == 0; region.inQuote = false; region.nests = false; region.listColumn = -1
+                    region.close()
+                    region.open = depth == 0
+                    region.quotedStyle = null
                     if (toQuote) {
                         // What it attaches belongs to the quote, so no list outside goes on below it.
                         quotedLine = index + 1; inList = false; region.inQuote = true
                         // Attached to an item in a quote in an item, a paragraph takes a nested list.
-                        region.nests = outer.lastOrNull()?.let { it.list && (it.holder in 0 until it.marker || quoted.lastOrNull()?.list == true) } == true
+                        region.nests = outer.lastOrNull()?.let {
+                            it.list && (it.holder in 0 until it.marker || quoted.lastOrNull()?.list == true)
+                        } == true
                     } else if (depth == 0 && owner?.list == true) {
                         attachedLine = index + 1; inList = true; region.host = outer.last()
                     }
@@ -619,6 +623,8 @@ object CarveMarkerScanner {
                     !region.quotedTerm && (quotedText == null || !(HEADING.containsMatchIn(quotedText) || THEMATIC_BREAK.matches(quotedText) ||
                         TABLE_ROW.containsMatchIn(quotedText) || ATTRIBUTE_LINE.matches(quotedText)))
                 proseOpen = false
+                // Its own text takes a `+` again.
+                attachedProse = false
                 proseDepth = itemQuote?.value?.count { it == '>' } ?: 0
                 region.quoteHost = itemQuote != null && !region.quotedTerm
                 continue
