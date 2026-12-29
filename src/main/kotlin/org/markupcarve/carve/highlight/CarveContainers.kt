@@ -82,13 +82,15 @@ internal class PlusRegion {
     var nests = false
     /** Marker column of the item that a list is attached to, -1 when none. */
     var listColumn = -1
+    /** The marker style of that list where the item's own differs, so that its items are no siblings of that item. */
+    var listStyle: String? = null
 
     fun inAttachedDiv(openDivs: Int) = openDivs >= divs
 
     /** Ends the attached block, and leaves the quote above. An attached div goes on while it is among the [openDivs]. */
     fun close(openDivs: Int = 0) {
         if (!inAttachedDiv(openDivs)) { host = null; hostParent = null }
-        open = false; item = -1; inQuote = false; nests = false; listColumn = -1
+        open = false; item = -1; inQuote = false; nests = false; listColumn = -1; listStyle = null
     }
 
     /**

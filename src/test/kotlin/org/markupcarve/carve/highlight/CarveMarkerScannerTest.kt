@@ -481,6 +481,18 @@ class CarveMarkerScannerTest {
             "- a\n+\npara\n  - c\n2. y\n3. z\n" to 4,
             "- > a\n+\n- > b\n  >\n  > c\n- d\n" to 3,
             "- > a\n+\n> - # h\n- c\n- d\n" to 3,
+            // The items of an attached list take no `+` of their own.
+            "1. a\n+\n- x\n- y\n+\npara\n2. b\n" to 4,
+            "1. a\n+\n- x\n\n  more\n+\npara\n2. b\n" to 3,
+            // Nested below an attached heading.
+            "- a\n+\n# H\n  - n\n- b\n" to 3,
+            "> q\n+\n| a |\n| b |\n+\n- x\n" to 1,
+            // Neither a term in a quote nor one attached to it takes a list.
+            "> :: T\n> : one\n>\n>   text\n+\n- a\n" to 0,
+            "- > q\n+\n:: T\n+\n- b\n" to 1,
+            // A footnote starts only at column 0, and a comment leaves no paragraph open.
+            "- [^1]: x\n  - y\n" to 2,
+            "- > a\n+\n> %% c\n- g\n" to 2,
             // The attached div ends with the item.
             "- > q\n+\n::: n\nx\n:::\n- c\n\n> q\n+\n- a\n" to 3,
             "- a\n+\n***\n+\npara\n- b\n" to 2,
