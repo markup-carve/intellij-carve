@@ -84,6 +84,8 @@ internal class PlusRegion {
     var listColumn = -1
     /** The marker style of that list where the item's own differs, so that its items are no siblings of that item. */
     var listStyle: String? = null
+    /** The marker style of that item, which takes siblings again below the list. */
+    var aroundStyle: String? = null
 
     fun inAttachedDiv(openDivs: Int) = openDivs >= divs
 
@@ -98,7 +100,7 @@ internal class PlusRegion {
      * list of that item, or it starts a [nested] one, which a description list does not take there.
      */
     fun allows(column: Int, markerStyle: String?, inParagraph: Boolean, nested: Boolean): Boolean =
-        !inParagraph || (markerStyle == style && column > parent) || (!term && nested)
+        !inParagraph || (markerStyle != null && (markerStyle == style || markerStyle == aroundStyle) && column > parent) || (!term && nested)
 
     /** Forgets all but the divs, which end on their own. */
     fun clear(openDivs: Int = 0) {

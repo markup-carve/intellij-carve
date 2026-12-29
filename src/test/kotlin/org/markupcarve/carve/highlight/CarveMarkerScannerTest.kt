@@ -484,6 +484,11 @@ class CarveMarkerScannerTest {
             // The items of an attached list take no `+` of their own.
             "1. a\n+\n- x\n- y\n+\npara\n2. b\n" to 4,
             "1. a\n+\n- x\n\n  more\n+\npara\n2. b\n" to 3,
+            "1. a\n+\n- b\n\n  # H\n+\npara\n2. c\n" to 3,
+            "> q\n+\n- a\n***\n1. x\n2. y\n3. z\n" to 4,
+            // The marker at 4 stands in a quote.
+            "- > - q\n  >\n  >   more\n+\npara\n- b\n- c\n" to 3,
+            "> :: T\n>\n> : D\n+\n- a\n" to 0,
             // Nested below an attached heading.
             "- a\n+\n# H\n  - n\n- b\n" to 3,
             "> q\n+\n| a |\n| b |\n+\n- x\n" to 1,
