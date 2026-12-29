@@ -204,6 +204,8 @@ object CarveMarkerScanner {
         val region = PlusRegion()
         // The open list is one that a `+` attached to a quote outside every item.
         var quotedList = false
+        // The open paragraph goes on from that list with a marker of another style.
+        var besideList = false
         // The line above is an item in a quote whose text is a heading, and it goes on below a `+`.
         var quotedHeading = false
         var inList = false
@@ -384,7 +386,7 @@ object CarveMarkerScanner {
                 continue
             }
 
-            if (!paragraphOpen) { attachedProse = false; proseDepth = 0 }
+            if (!paragraphOpen) { attachedProse = false; proseDepth = 0; besideList = false }
             // A definition line at column 0 ends an open footnote (C2-B-016).
             if (paragraphOpen && outer.firstOrNull()?.footnote == true &&
                 (REFERENCE.containsMatchIn(line) || (line.startsWith("[^") && DEFINITION.containsMatchIn(line)))
@@ -443,6 +445,8 @@ object CarveMarkerScanner {
                     region.open = depth == 0
                     region.quotedStyle = null
                     if (toQuote) {
+                        // An attached table or heading leaves no depth, and the quote is still the one before.
+                        maxOf(prevDepth, proseDepth).let { if (it > 0) region.quoteDepth = it }
                         // What it attaches belongs to the quote, so no list outside goes on below it.
                         quotedLine = index + 1; inList = false; region.inQuote = true
                         // Attached to an item in a quote in an item, a paragraph takes a nested list.
@@ -458,6 +462,9 @@ object CarveMarkerScanner {
                     continue
                 }
             }
+
+            // It attaches to the item, whose text takes no quote mark.
+            if (lonePlus != null && depth == 0 && besideList) proseDepth = 0
 
             firstBlockPlus(line, depth, prevDepth, outer.isEmpty(), paragraphOpen && !inList)
                 ?.takeIf { firstBlockFollower(lines, index + 1, line, minOf(depth, prevDepth), it) }?.let {
@@ -492,8 +499,8 @@ object CarveMarkerScanner {
             // That marker goes on with the paragraph outside the list, and so do the lines below it.
             if (otherStyle && region.item < 0) {
                 outer.clear(); inList = false; region.quotedStyle = null
-                // The paragraph stands in the quote, so a quote mark below it is no text.
-                proseDepth = Int.MAX_VALUE
+                // The paragraph stands in the quote, so only a deeper quote mark below it is text.
+                proseDepth = region.quoteDepth; besideList = true
             }
             val markersAllowed = !paragraphOpen || ((inList || inDefinition) && !inDivText && !nestedText && !otherStyle)
             val div = if (depth == 0) DIV.find(line) else null

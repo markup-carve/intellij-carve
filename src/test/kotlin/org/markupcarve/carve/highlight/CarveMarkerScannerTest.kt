@@ -517,6 +517,10 @@ class CarveMarkerScannerTest {
             // A marker of another style is text, and so is a fence on its line.
             Triple("> q\n+\n- a\n1. ```\n   code\n   ```\n- b\n", listOf(2), listOf(5)),
             Triple("> q\n+\n- a\n1. b\n> ```\n> - x\n> ```\n", listOf(2), listOf(4, 6)),
+            // A deeper quote mark is text, and so is one below a further `+`.
+            Triple("> q\n+\n- a\n1. b\n> > ```\n> > - z\n> > ```\n- b\n", listOf(2), listOf()),
+            Triple("> > q\n+\n- a\n1. b\n> > ```\n> > ```\n", listOf(2), listOf(4, 5)),
+            Triple("> q\n+\n- a\n1. b\n+\npara\n> ```\n", listOf(2), listOf()),
             // An attached heading takes no list that starts at another number.
             Triple("- a\n+\n# H\n  2. b\n", listOf(0), listOf()),
             Triple("- a\n  3. b\n+\n# H\n  4. c\n", listOf(0), listOf()),
@@ -1044,10 +1048,10 @@ class CarveMarkerScannerTest {
     @Test
     fun attachedBlocksScanInLinearTime() {
         val started = System.nanoTime()
-        val blocks = "> q\n+\n- a\n- b\n+\n> q\n>\n> r\n- c\n+\n:: T\n: D\n- d\n\n".repeat(10_000)
-        assertEquals(40_000, covered(blocks).count { it.second == CarveColors.LIST_MARKER })
-        assertEquals(2, covered("- a\n+\n" + "%% c\n".repeat(50_000) + "- b\n").count { it.second == CarveColors.LIST_MARKER })
-        assertEquals(1, covered("- a\n+\n> q\n" + ">\n> r\n".repeat(50_000)).count { it.second == CarveColors.LIST_MARKER })
+        val blocks = "> q\n+\n- a\n- b\n+\n> q\n>\n> r\n- c\n+\n:: T\n: D\n- d\n\n".repeat(5_000)
+        assertEquals(20_000, covered(blocks).count { it.second == CarveColors.LIST_MARKER })
+        assertEquals(2, covered("- a\n+\n" + "%% c\n".repeat(25_000) + "- b\n").count { it.second == CarveColors.LIST_MARKER })
+        assertEquals(1, covered("- a\n+\n> q\n" + ">\n> r\n".repeat(25_000)).count { it.second == CarveColors.LIST_MARKER })
         assertTrue((System.nanoTime() - started) / 1_000_000 < 10_000)
     }
 

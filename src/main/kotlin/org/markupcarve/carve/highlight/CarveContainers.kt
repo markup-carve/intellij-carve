@@ -88,6 +88,8 @@ internal class PlusRegion {
     var quoteHost = false
     /** That quote has a term, whose descriptions may follow. */
     var quotedTerm = false
+    /** The depth of that quote. */
+    var quoteDepth = 0
     /** The marker style of a list that a `+` attached to a quote outside every item. */
     var quotedStyle: MarkerStyle? = null
 
