@@ -470,6 +470,19 @@ class CarveMarkerScannerTest {
             // A second `+` below an attached block.
             "- a\n+\n```\nx\n```\n+\npara\n- b\n" to 2,
             "- a\n+\n# H\n+\npara\n- b\n" to 2,
+            "- a\n+\n# H\n+\n- sub\n- sib\n" to 3,
+            "- a\n+\n| a |\n| b |\n+\n- b\n" to 2,
+            "- a\n+\n::: n\nx\n:::\n+\n- b\n" to 2,
+            "- a\n  - b\n+\n```\nx\n```\n+\n:: T\n: D\n- c\n" to 2,
+            // A list attached to a quote ends at a blank line.
+            "> q\n+\n- a\n\n  more\n- b\n" to 1,
+            "> q\n+\n- a\n\n- b\n- c\n" to 3,
+            // Items nested below the attached block go on as any other.
+            "- a\n+\npara\n  - c\n2. y\n3. z\n" to 4,
+            "- > a\n+\n- > b\n  >\n  > c\n- d\n" to 3,
+            "- > a\n+\n> - # h\n- c\n- d\n" to 3,
+            // The attached div ends with the item.
+            "- > q\n+\n::: n\nx\n:::\n- c\n\n> q\n+\n- a\n" to 3,
             "- a\n+\n***\n+\npara\n- b\n" to 2,
             "- a\n+\n::: n\nx\n\ny\n:::\n+\npara\n- b\n" to 2,
         )) assertEquals(text, items, covered(text).count { it.second == CarveColors.LIST_MARKER })

@@ -74,6 +74,8 @@ internal class PlusRegion {
 
     /** The item that the `+` attached to, while the block it attached goes on. */
     var host: Box? = null
+    /** The item around the host. */
+    var hostParent: Box? = null
     /** The `+` attached the block to a quote. */
     var inQuote = false
     /** The block is attached to an item in a quote that an item holds, and so takes a nested list. */
@@ -85,7 +87,7 @@ internal class PlusRegion {
 
     /** Ends the attached block, and leaves the quote above. An attached div goes on while it is among the [openDivs]. */
     fun close(openDivs: Int = 0) {
-        if (!inAttachedDiv(openDivs)) host = null
+        if (!inAttachedDiv(openDivs)) { host = null; hostParent = null }
         open = false; item = -1; inQuote = false; nests = false; listColumn = -1
     }
 
