@@ -12,6 +12,7 @@ internal class OpenDivs {
 
     private val open = ArrayList<Div>()
 
+    val size get() = open.size
     val isEmpty get() = open.isEmpty()
     val openAtRoot get() = open.isNotEmpty() && open[0].owner == null
     val innermostOwner get() = open.lastOrNull()?.owner
@@ -53,7 +54,9 @@ internal class PlusRegion {
     var open = false
     /** Marker column of the item that it attached to, -1 when none. A marker there or left of it is a sibling. */
     var item = -1
-    /** The marker style of that item. In a paragraph, a number other than 1 in another style is text. */
+    /** Marker column of the item around that one, -1 when none. */
+    var parent = -1
+    /** The marker style of that item. */
     var style: String? = null
     /** It attached a description list, and the text and quotes below that still belong to the item. */
     var term = false
@@ -64,8 +67,19 @@ internal class PlusRegion {
     /** The marker style of a list that a `+` attached to a quote outside every item. */
     var quotedStyle: String? = null
 
+    /** The number of open divs from which on a `+` is text, because it stands in a div that a `+` attached. */
+    var divs = Int.MAX_VALUE
+
+    /**
+     * Whether a marker at [column], not right of [item], opens an item. Below an open paragraph it goes on with the
+     * list of that item, or it starts a [nested] one, which a description list does not take there.
+     */
+    fun allows(column: Int, markerStyle: String?, inParagraph: Boolean, nested: Boolean): Boolean =
+        !inParagraph || (markerStyle == style && column > parent) || (!term && nested)
+
+    /** Forgets all but the divs, which end on their own. */
     fun clear() {
-        open = false; item = -1; style = null; term = false
+        open = false; item = -1; parent = -1; style = null; term = false
         quoteHost = false; quotedTerm = false; quotedStyle = null
     }
 }

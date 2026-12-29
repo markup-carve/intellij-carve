@@ -435,6 +435,34 @@ class CarveMarkerScannerTest {
         assertEquals(none, covered("- a\n+\npara\n2. b\n").filter { it.first == "2." })
     }
 
+    /** The number of list markers that the engine reads below blocks attached in and around other containers. */
+    @Test
+    fun attachedBlocksKeepTheContainersAroundThem() {
+        for ((text, items) in listOf(
+            // The item around the quote goes on.
+            "- > q\n+\npara\n\n  more\n- b\n- c\n" to 3,
+            "- > q\n+\n| a |\n\n  more\n- b\n" to 2,
+            "- a\n\n  > q\n+\npara\n\n  more\n- b\n" to 2,
+            "- > q\n+\n> r\n- b\n" to 1,
+            // A description list takes only siblings of the item that it is attached to.
+            "* a\n+\n:: T\n: D\n- b\n" to 1,
+            "1. a\n+\n:: T\n: D\n- b\n- c\n" to 1,
+            "- a\n  - b\n+\n:: T\n: D\n- c\n- d\n" to 2,
+            // An indented `+` attaches nothing, and neither does one in attached text.
+            "1. a\n   - x\n   +\n   para\n2. b\n" to 3,
+            "- a\n+\n- b\n+\n+\n2. t\n" to 3,
+            // The term ends with its div or at a fence.
+            "- a\n  ::: n\n  :: T\n  : D\n  :::\n+\npara\n- b\n- c\n" to 3,
+            "- :: T\n  ```\n  ```\n+\n- b\n" to 2,
+            // The attached div holds the second `+` as text.
+            "- a\n+\n::: n\n> q\n+\n- b\n:::\n- c\n" to 2,
+            "::: n\n> q\n+\n- b\n- c\n:::\n" to 2,
+        )) assertEquals(text, items, covered(text).count { it.second == CarveColors.LIST_MARKER })
+        // The fence ends at the dedent, so the heading below is one.
+        val fenced = covered("- > q\n+\npara\n\n  ```\n  x\n\npara\n- b\n# H\n\n# I\n")
+        assertEquals("#" to CarveColors.HEADING_MARKER, fenced.last())
+    }
+
     @Test
     fun aQuoteMarkInTheTextOfAnItemOrDescriptionStartsNoQuote() {
         val dash = "-" to CarveColors.LIST_MARKER
