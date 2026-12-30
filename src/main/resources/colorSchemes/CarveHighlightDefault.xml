@@ -7,6 +7,18 @@
             <option name="FONT_TYPE" value="1" />
         </value>
     </option>
+    <option name="CARVE_HEADING_TEXT">
+        <value><option name="FONT_TYPE" value="1" /></value>
+    </option>
+    <option name="CARVE_LINK_URL">
+        <value><option name="FOREGROUND" value="0550AE" /></value>
+    </option>
+    <option name="CARVE_UNDERLINE">
+        <value><option name="EFFECT_COLOR" value="5A626D" /><option name="EFFECT_TYPE" value="1" /></value>
+    </option>
+    <option name="CARVE_DIV_MARKER">
+        <value><option name="FOREGROUND" value="0B6E75" /><option name="FONT_TYPE" value="1" /></value>
+    </option>
     <option name="CARVE_TABLE_PIPE">
         <value><option name="FOREGROUND" value="959DA5" /></value>
     </option>

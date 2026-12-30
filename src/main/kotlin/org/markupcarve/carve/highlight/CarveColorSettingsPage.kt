@@ -51,8 +51,20 @@ class CarveColorSettingsPage : ColorSettingsPage {
             AttributesDescriptor("Table alignment (<, >, ~, ?)", CarveColors.TABLE_ALIGNMENT),
             AttributesDescriptor("Table span (^, <)", CarveColors.TABLE_SPAN),
             AttributesDescriptor("Blockquote marker (>)", CarveColors.QUOTE_MARKER),
-            AttributesDescriptor("Code fence (``` ~~~)", CarveColors.FENCE_MARKER),
+            AttributesDescriptor("Code fence (```)", CarveColors.FENCE_MARKER),
             AttributesDescriptor("Highlight (=...=)", CarveColors.HIGHLIGHT),
+            AttributesDescriptor("Heading text", CarveColors.HEADING_TEXT),
+            AttributesDescriptor("Link destination", CarveColors.LINK_URL),
+            AttributesDescriptor("Underline ({_..._})", CarveColors.UNDERLINE),
+            AttributesDescriptor("Inline code (`...`)", CarveColors.INLINE_CODE),
+            AttributesDescriptor("Math (\$`...`)", CarveColors.MATH),
+            AttributesDescriptor("Superscript and subscript ({^...^}, {,...,})", CarveColors.SCRIPT),
+            AttributesDescriptor("Definition term (:: ...)", CarveColors.DEFINITION_TERM),
+            AttributesDescriptor("Attribute ({#id .class key=})", CarveColors.ATTRIBUTE),
+            AttributesDescriptor("Block name and code language", CarveColors.BLOCK_NAME),
+            AttributesDescriptor("Reference, footnote and citation label", CarveColors.REFERENCE),
+            AttributesDescriptor("Mention and tag (@name, #tag)", CarveColors.MENTION),
+            AttributesDescriptor("Snippet and include ({{ ... }})", CarveColors.SNIPPET),
         )
 
         val TAGS = mapOf(
@@ -74,10 +86,22 @@ class CarveColorSettingsPage : ColorSettingsPage {
             "q" to CarveColors.QUOTE_MARKER,
             "fence" to CarveColors.FENCE_MARKER,
             "mark" to CarveColors.HIGHLIGHT,
+            "headingText" to CarveColors.HEADING_TEXT,
+            "url" to CarveColors.LINK_URL,
+            "underline" to CarveColors.UNDERLINE,
+            "code" to CarveColors.INLINE_CODE,
+            "math" to CarveColors.MATH,
+            "script" to CarveColors.SCRIPT,
+            "term" to CarveColors.DEFINITION_TERM,
+            "attr" to CarveColors.ATTRIBUTE,
+            "blockName" to CarveColors.BLOCK_NAME,
+            "ref" to CarveColors.REFERENCE,
+            "mention" to CarveColors.MENTION,
+            "snippet" to CarveColors.SNIPPET,
         )
 
         val DEMO = """
-            <h>#</h> Heading
+            <h>#</h> <headingText>Heading</headingText>
 
             <li>-</li> a bullet item
             <li>1.</li> an ordered item
@@ -95,7 +119,14 @@ class CarveColorSettingsPage : ColorSettingsPage {
 
             This <mark>{=highlight=}</mark> stays visible on light and dark themes.
 
-            <div>:::</div> note
+            Run `<code>make</code>` for <mention>@ada</mention>, see [the guide][<ref>guide</ref>]<attr>{.wide}</attr>.
+            An {_<underline>underlined</underline>_} word and [a link](<url>https://example.org</url>).
+            Water is H{,<script>2</script>,}O, area is ${'$'}`<math>a^2</math>`, and <snippet>{{ ${'$'}version }}</snippet> is current.
+
+            :: <term>Term</term>
+            :  Its description.
+
+            <div>:::</div> <blockName>note</blockName>
             Inside an admonition.
             <div>:::</div>
 
@@ -103,7 +134,7 @@ class CarveColorSettingsPage : ColorSettingsPage {
             <pipe>|</pipe> Ada  <pipe>|</pipe> Dev  <pipe>|</pipe>
             <pipe>|</pipe> Ada  <pipe>|</pipe><tableSpan>^</tableSpan> <pipe>|</pipe>
 
-            <fence>```</fence> js
+            <fence>```</fence> <blockName>js</blockName>
             const x = 1
             <fence>```</fence>
         """.trimIndent()
