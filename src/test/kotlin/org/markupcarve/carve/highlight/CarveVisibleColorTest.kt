@@ -259,6 +259,13 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "- - a\n= c" to "a=c",
             "- a\n  - b\n\n    c\n= d" to "abc=d",
             "- a\n  - b\n\n[^f]: c\n\n= d" to "abc",
+            // Headings inside nested items.
+            "- a\n  - b\n\n    = c *d*" to "ab",
+            "1. a\n   - b\n\n     ##  c" to "ab",
+            "- a\n  - b\n    - c\n\n      # d\n\n      e" to "abce",
+            "- - a\n\n    # b" to "a",
+            "- a\n  - b\n    # c" to "ab#c",
+            "- a\n  - b\n\n    c # d" to "abc#d",
             // Task boxes, and markers of items in items.
             "1. [x] # H" to "",
             "A.  [x] = H" to "",
