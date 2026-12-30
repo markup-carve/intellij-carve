@@ -57,7 +57,7 @@ object CarveMarkerScanner {
     // A marker takes blocks in a row, each with an attribute in it.
     private const val MARKER_ATTRS = """(?:\{\s*\}|(?:\{\s*$ATTR_ITEM(?:\s+$ATTR_ITEM)*+\s*\})++)"""
     // Content is still REQUIRED after the block: `1.{#x}` alone is a paragraph (#54).
-    private val AFTER_MARKER = """(?:(?=[ \t])|(?=$MARKER_ATTRS[ \t]+[^ \t\n]))(?![ \t]*$)"""
+    private val AFTER_MARKER = """(?:(?=[ \t])|(?=$MARKER_ATTRS [ \t]*+[^ \t\n]))(?![ \t]*$)"""
 
     // Bullet chain, including marker-line nested bullets (`- - item`): each `-`/`*` is a marker.
     // Each step checks what follows it, so the possessive loop has nothing to give back.
@@ -112,7 +112,8 @@ object CarveMarkerScanner {
     private val CONTINUATION_ROW = LinePattern("""^\s*\+.*(?<!\\)\|""", "+")
     // A table row opens AND closes with a pipe; trailing attributes may follow the closer.
     // `| a | b` and `a | b |` are paragraphs in carve-js, and so is prose like `choose a | b`.
-    private val TABLE_ROW = LinePattern("""^\s*\|.*(?<!\\)\|(?: ?(?:(?!\{\s*\})$ATTR_BLOCK)++)?(?:[ \t]+%%[^|\n]*)?[ \t]*$""", "|")
+    // An odd number of backslashes escapes the closer.
+    private val TABLE_ROW = LinePattern("""^\s*\|.*(?<!\\)(?:\\\\)*+\|(?: ?(?:(?!\{\s*\})$ATTR_BLOCK)++)?(?:[ \t]+%%[^|\n]*)?[ \t]*$""", "|")
 
     private val BACKTICKS = Regex("`+")
     private const val BLOCK_STARTS = "#=`>:*|%"

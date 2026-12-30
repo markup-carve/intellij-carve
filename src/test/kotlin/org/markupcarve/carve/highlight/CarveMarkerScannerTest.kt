@@ -864,6 +864,12 @@ class CarveMarkerScannerTest {
         assertEquals(listOf("-" to CarveColors.LIST_MARKER), covered("-{#x}{.y} item\n"))
         assertEquals(listOf("A." to CarveColors.LIST_MARKER), covered("A.{#x}{.y}  item\n"))
         assertEquals(emptyList<Pair<String, TextAttributesKey>>(), covered("1.{#x}{} item\n"))
+        // The space behind the blocks is a literal one, as behind a bare marker (C2-B-033).
+        for (line in listOf("-{.a}", "-{#x}{.y}", "*{#x}{.y}", "1.{.a}", "1.{#x}{.y}", "a){#x}{.y}", ".{#x}{.y}")) {
+            assertEquals(line, emptyList<Pair<String, TextAttributesKey>>(), covered("$line\titem\n"))
+        }
+        assertEquals(listOf("-" to CarveColors.LIST_MARKER), covered("- -{#x}{.y}\titem\n"))
+        assertEquals(listOf("-" to CarveColors.LIST_MARKER), covered("-{#x}{.y} \titem\n"))
     }
 
     /**

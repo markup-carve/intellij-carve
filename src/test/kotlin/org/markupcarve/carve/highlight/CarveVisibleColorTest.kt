@@ -100,6 +100,11 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
         return source.filterIndexed { index, char -> !visible[index] && !char.isWhitespace() }
     }
 
+    fun testAHeadingBehindAnOverPaddedBoxOfANestedItemIsText() {
+        val plain = plainText("- -  [x] # H\n          body", schemes.first().second)
+        assertTrue(plain, plain.endsWith("#Hbody"))
+    }
+
     fun testEveryMarkerOfAConstructIsColored() {
         val wrong = CONSTRUCTS.flatMap { (source, text) ->
             schemes.mapNotNull { (name, scheme) ->
@@ -324,6 +329,36 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "- a\n  - - # H\n    -  -  " to "a-",
             "- a\n\n  - - # H\n    # K\n   p" to "ap",
             "- a\n  - # H\n      c\n\n    p" to "ap",
+            // Every block that ends a paragraph ends the heading, however its line goes on.
+            "- # H\n   %%%comment\n   hidden\n   %%%\n   body" to "body",
+            "- # H\n   | a |{.b}{.c}\n   after" to "aafter",
+            "- # H\n   | a | {.b}{.c} %% n\n   after" to "aafter",
+            "- # H\n   | a | %% note\n   after" to "aafter",
+            "- # H\n   | a \\\\|\n   after" to "aafter",
+            "- # H\n   :::box\t\n   body" to "body",
+            "# H\n %%%comment\n hidden\n %%%\n body" to "body",
+            "# H\n | a |{.b}{.c}\n after" to "aafter",
+            "# H\n | a | {.b}{.c} %% n\n after" to "aafter",
+            "# H\n | a | %% note\n after" to "aafter",
+            "# H\n | a \\\\|\n after" to "aafter",
+            "# H\n :::box\t\n body" to "body",
+            "1. # H\n    %%%%x\n    hidden\n    %%%%\n    body" to "body",
+            // Lines that only resemble a table row or a div go on with the heading.
+            "- # H\n   | a |  {.b}\n   after" to "",
+            "- # H\n   | a \\|\n   after" to "",
+            "- # H\n   | a \\\\\\|\n   after" to "",
+            "- # H\n   :::\tbox\n   body" to "",
+            "# H\n | a |  {.b}\n after" to "",
+            "# H\n | a \\|\n after" to "",
+            "# H\n :::\tbox\n body" to "",
+            // A box behind more than the space of its marker is text, and so is the heading behind it (C2-B-046).
+            "-  [x] # H\n        body" to "[x]#Hbody",
+            "-  - [x] # H\n          body" to "",
+            // A tab does not separate a marker from its text, also behind attribute blocks (C2-B-033).
+            "-{.a}{.b}\titem" to "-item",
+            "1.{#a}{.b}\titem" to "1.item",
+            "-{.a}\titem" to "-item",
+            "-{.a}{.b} \titem" to "item",
             // Headings behind other markers inside nested items.
             "- a\n  - b\n\n    > # H *h*" to "ab",
             "- - a\n\n    > >   # H" to "a",
