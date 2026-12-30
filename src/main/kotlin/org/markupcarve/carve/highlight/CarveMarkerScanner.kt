@@ -312,9 +312,9 @@ object CarveMarkerScanner {
 
             val openHeading = headingColumn
             headingColumn = -1
-            // In a list item a marker opens a nested item instead.
+            // In a list item a bullet or a first marker opens a nested item instead (C2-B-015).
             val inHeading = openHeading >= 0 && depth == prevDepth && body.isNotBlank() && indent(body) > openHeading &&
-                !(depth == 0 && isItem(line) && (inList || (region.item >= 0 && startsNestedList(line))))
+                !(depth == 0 && startsNestedList(line) && (inList || region.item >= 0))
             if (inHeading) paragraphOpen = true
             // A quote mark on such a line is text as well, with all that follows it.
             if (openHeading >= 0 && prevDepth == 0 && depth > 0 && indent(line) > openHeading) {

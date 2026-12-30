@@ -266,6 +266,29 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "- - a\n\n    # b" to "a",
             "- a\n  - b\n    # c" to "ab#c",
             "- a\n  - b\n\n    c # d" to "abc#d",
+            // The same after any padding, below markers of every kind.
+            "- a\n  - b\n\n    ##   H\n      continuation" to "ab",
+            "- - a\n\n    =    H *b*\n      c" to "a",
+            "1. a\n   1. b\n\n      #      H\n        c" to "ab",
+            // A line left of a fence ends it, also when the line holds `= ` or `# `.
+            "- a\n  - b\n\n    ```\n  *x* = y\n  t" to "ab=yt",
+            "- a\n  - b\n\n    ```\n  *x* # y\n  t" to "ab#yt",
+            "1. a\n   1. b\n\n      ```\n   *x* = y\n   t" to "ab=yt",
+            "- - a\n\n    ```\n  *x* = y\n  t" to "a=yt",
+            // Text that only resembles a list marker goes on with the heading (C2-B-015, C2-B-033, C2-B-040).
+            "# H\n  J. R. R. Tolkien" to "",
+            "- a\n\n  # H\n    J. R. R. Tolkien" to "a",
+            "- a\n\n  # H\n    -{+x+} c" to "a",
+            "- a\n\n  # H\n    1.{#x}" to "a",
+            "- a\n\n  # H\n    - " to "a",
+            "- a\n\n  # H\n    2. c" to "a",
+            "- a\n\n  # H\n    iv. c" to "a",
+            // A list marker ends the heading of an item, also with an attribute block.
+            "- a\n\n  # H\n    .{#x} item" to "aitem",
+            "- a\n\n  # H\n    . item" to "aitem",
+            "- a\n\n  # H\n    1.{#x} item" to "aitem",
+            "- a\n\n  # H\n    A.{#x}  item" to "aitem",
+            "- a\n\n  # H\n    -{k=\"a}b\"} item" to "aitem",
             // Task boxes, and markers of items in items.
             "1. [x] # H" to "",
             "A.  [x] = H" to "",
