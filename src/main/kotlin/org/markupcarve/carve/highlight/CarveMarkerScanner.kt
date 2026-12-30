@@ -54,14 +54,16 @@ object CarveMarkerScanner {
         """(?:[.#][\w-]+|:(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*+)?|[A-Za-z_][\w-]*""" +
             """=(?:"(?:[^"\\\n]++|\\.)*+"|'(?:[^'\\\n]++|\\.)*+'|[^\s"'\\|}]+)|[A-Za-z][\w-]*)"""
     private const val ATTR_BLOCK = """\{\s*(?:$ATTR_ITEM(?:\s+$ATTR_ITEM)*+\s*)?\}"""
+    // A marker takes blocks in a row, each with an attribute in it.
+    private const val MARKER_ATTRS = """(?:\{\s*\}|(?:\{\s*$ATTR_ITEM(?:\s+$ATTR_ITEM)*+\s*\})++)"""
     // Content is still REQUIRED after the block: `1.{#x}` alone is a paragraph (#54).
-    private val AFTER_MARKER = """(?:(?=[ \t])|(?=$ATTR_BLOCK[ \t]+[^ \t\n]))(?![ \t]*$)"""
+    private val AFTER_MARKER = """(?:(?=[ \t])|(?=$MARKER_ATTRS[ \t]+[^ \t\n]))(?![ \t]*$)"""
 
     // Bullet chain, including marker-line nested bullets (`- - item`): each `-`/`*` is a marker.
     // Each step checks what follows it, so the possessive loop has nothing to give back.
     private val BULLET = LinePattern("""^([ \t]*)([-*](?:[ \t]+[-*]$AFTER_MARKER)*+)$AFTER_MARKER""", "-*")
     // Only the space the marker needs stands before its box (C2-B-046, C2-B-040).
-    private val TASK_BOX = LinePattern("""^(?:$ATTR_BLOCK)?( {1,2})\[([ xX_/>!?-])\] [ \t]*(?=\S)""", "[{")
+    private val TASK_BOX = LinePattern("""^(?:$MARKER_ATTRS)?( {1,2})\[([ xX_/>!?-])\] [ \t]*(?=\S)""", "[{")
     // Ordered markers: a digit run, a single letter or a roman run, then `.` or `)` -
     // `1.`, `10.`, `1)`, `a.`, `b)`, `iv.`, `XI)` - plus the BARE DOT, which continues an
     // ordered sequence and is the only marker allowed to drop its value
@@ -93,7 +95,7 @@ object CarveMarkerScanner {
     // Each `>` needs its space: `>+`, `>>+`, `> >+` and `>> +` are text (markup-carve/carve#3421).
     // `1. [ ] +` is text.
     private const val GLUED_BRACES = """\{(?:[^}"'\\\n]++|"(?:[^"\\\n]++|\\.)*+"|'(?:[^'\\\n]++|\\.)*+')*+\}"""
-    private const val INITIAL_MARK = """(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)(?:\)|(?<![A-Z])\.(?=(?:$GLUED_BRACES)? )|\.(?=(?:$GLUED_BRACES)?  ))"""
+    private const val INITIAL_MARK = """(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)(?:\)|(?<![A-Z])\.(?=(?:$GLUED_BRACES)*+ )|\.(?=(?:$GLUED_BRACES)*+  ))"""
     private const val ORDERED_MARK = """(?:[0-9]+[.)]|$INITIAL_MARK)"""
     private val FIRST_BLOCK_PLUS = LinePattern(
         """^[ \t]*(?:(?:[-*][ \t]+(?:\[[ xX_/>!?-]\][ \t]+)?|$ORDERED_MARK[ \t]+|> |:[ \t]+|\[\^[^\]\n]+\]:[ \t]+))++(\+)[ \t]*$""",
@@ -103,8 +105,8 @@ object CarveMarkerScanner {
     // Keep the legacy plus recognizer separate. A fence owner also accepts a bare dot
     // and validated glued attributes. C2-B-033 requires a literal space before padding.
     private val OWNER_STEP = StepPattern(
-        """(?:([-*])(?:$ATTR_BLOCK)? [ \t]*(?:\[([ xX_/>!?-])\] [ \t]*)?|""" +
-            """($ORDERED_MARK|\.)(?:$ATTR_BLOCK)? [ \t]*|(>)(?: |$)|(:|\[\^[^\]\n]+\]:)[ \t]+)""",
+        """(?:([-*])(?:$MARKER_ATTRS)? [ \t]*(?:\[([ xX_/>!?-])\] [ \t]*)?|""" +
+            """($ORDERED_MARK|\.)(?:$MARKER_ATTRS)? [ \t]*|(>)(?: |$)|(:|\[\^[^\]\n]+\]:)[ \t]+)""",
         { line, at -> line[at] in "-*>:[" || ORDERED_LEAD.accepts(line, at) },
     )
     private val CONTINUATION_ROW = LinePattern("""^\s*\+.*(?<!\\)\|""", "+")
