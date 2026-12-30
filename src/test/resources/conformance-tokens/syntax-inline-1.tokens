@@ -2,7 +2,8 @@
 a\n -> source.carve markup.bold.carve markup.bold.carve
 \n -> source.carve
 b* and  -> source.carve
-`c\n -> source.carve
+` -> source.carve markup.raw.inline.carve keyword.control.raw.carve
+c\n -> source.carve markup.raw.inline.carve markup.raw.inline.content.carve
 \n -> source.carve
 d -> source.carve
 ` -> source.carve

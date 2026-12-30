@@ -59,7 +59,8 @@ object CarveHighlightScanner {
 
     /** The key of the innermost scope. The TextMate theme has no visible color for these. */
     internal fun colorKey(scope: TextMateScope): TextAttributesKey? {
-        val name = scope.scopeName?.toString() ?: return null
+        // An embedded language keeps its own colors.
+        val name = scope.scopeName?.toString()?.takeIf { it.endsWith(".carve") } ?: return null
         return KEYS.firstOrNull { (prefix, _) -> "$name.".startsWith("$prefix.") }?.second
     }
 

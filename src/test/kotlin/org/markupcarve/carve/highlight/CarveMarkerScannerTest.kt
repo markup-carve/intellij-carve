@@ -2,6 +2,7 @@ package org.markupcarve.carve.highlight
 
 import com.intellij.openapi.editor.colors.TextAttributesKey
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -700,6 +701,36 @@ class CarveMarkerScannerTest {
             covered("| a |\n+ x |\n"),
         )
         assertTrue(scan("+ x |\n").isEmpty())
+    }
+
+    @Test
+    fun orderedItemsHoldTaskBoxes() {
+        val done = "x" to CarveColors.TASK_DONE
+        for (marker in listOf("1.", "2)", "a.", "iv.", "A)", ".")) {
+            val item = marker to CarveColors.LIST_MARKER
+            assertEquals(marker, listOf(item, done), covered("$marker [x] a\n"))
+            assertEquals(marker, listOf(item), covered("$marker  [x] a\n"))
+        }
+        val upper = "A." to CarveColors.LIST_MARKER
+        assertEquals(listOf(upper, done), covered("A.  [x] a\n"))
+        assertEquals(listOf(upper), covered("A.   [x] a\n"))
+        val number = "1." to CarveColors.LIST_MARKER
+        assertEquals(listOf(number), covered("1. [x]\ta\n"))
+        val fence = "```" to CarveColors.FENCE_MARKER
+        assertEquals(listOf(number, done, fence, fence), covered("1. [x] ```\n   # a\n   ```\n"))
+    }
+
+    @Test
+    fun tildesAreNoFence() {
+        assertEquals(listOf("#" to CarveColors.HEADING_MARKER), covered("~~~\n\n# a\n\n~~~\n"))
+        assertFalse(CarveMarkerScanner.inFence("~~~\nx\n~~~", 4))
+    }
+
+    @Test
+    fun strayBacktickKeepsThePipes() {
+        val pipe = "|" to CarveColors.TABLE_PIPE
+        assertEquals(List(3) { pipe }, covered("| a ` b | c |\n"))
+        assertEquals(List(2) { pipe }, covered("| `` a ` | b `` |\n"))
     }
 
     @Test

@@ -70,6 +70,11 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
         assertEquals("Scopes painted like plain text:\n" + plain.joinToString("\n"), 0, plain.size)
     }
 
+    fun testEmbeddedLanguagesKeepTheirColors() {
+        val scope = TextMateScope.EMPTY.add("source.carve").add("entity.other.attribute-name.html")
+        assertNull(CarveHighlightScanner.colorKey(scope))
+    }
+
     fun testEveryMarkerKeyIsVisibleInEveryScheme() {
         val plain = CarveColorSettingsPage().attributeDescriptors.associate { it.key to plainIn(listOf(it.key)) }.filterValues { it.isNotEmpty() }
         assertTrue(plain.toString(), plain.isEmpty())
@@ -87,9 +92,9 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             cover(lexer.tokenStart, lexer.tokenEnd, highlighter.getTokenHighlights(lexer.tokenType).toList())
             lexer.advance()
         }
-        for (span in CarveMarkerScanner.scan(source) + CarveHighlightScanner.scanWithMarkers(source, highlighter).markers) {
-            cover(span.range.startOffset, span.range.endOffset, listOf(span.key))
-        }
+        val tokens = CarveHighlightScanner.scanWithMarkers(source, highlighter)
+        for (span in CarveMarkerScanner.scan(source) + tokens.markers) cover(span.range.startOffset, span.range.endOffset, listOf(span.key))
+        for (range in tokens.highlights) cover(range.startOffset, range.endOffset, listOf(CarveColors.HIGHLIGHT))
         return source.filterIndexed { index, char -> !visible[index] && !char.isWhitespace() }
     }
 
@@ -123,6 +128,13 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "a ` b *c*" to "a`b",
             "a ``` x" to "a```x",
             "a ``` x ```" to "a",
+            "a `b\nc` and `d` e" to "aande",
+            ":kbd[a]{.c}{*b*}" to "",
+            "[r]: /u {=hi=}" to "[r]:/u",
+            "# H\n  :::note\n  c\n  :::" to "c",
+            "# H\n  | a |{.c}\n  c" to "ac",
+            "A.  [x] o" to "o",
+            "1. [x]\to" to "[x]o",
             "[r]: /u \"T\" {.c}" to "",
             "[r]: /u extra" to "[r]:/uextra",
             "[a][r] [r][]" to "",
