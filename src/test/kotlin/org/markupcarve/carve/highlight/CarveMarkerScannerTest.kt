@@ -925,7 +925,7 @@ class CarveMarkerScannerTest {
         assertEquals(listOf("-" to CarveColors.LIST_MARKER), covered("-{#_id} item\n"))
         assertEquals(listOf("1." to CarveColors.LIST_MARKER), covered("1.{#a-b} item\n"))
         assertEquals(emptyList<Pair<String, TextAttributesKey>>(), covered("-{--flag} item\n"))
-        assertEquals(emptyList<Pair<String, TextAttributesKey>>(), covered("1.{#-id} item\n"))
+        assertEquals(listOf("1." to CarveColors.LIST_MARKER), covered("1.{#-id} item\n"))
         assertEquals(emptyList<Pair<String, TextAttributesKey>>(), covered("-{a:b} item\n"))
         assertEquals(emptyList<Pair<String, TextAttributesKey>>(), covered("-{a:b=v} item\n"))
     }

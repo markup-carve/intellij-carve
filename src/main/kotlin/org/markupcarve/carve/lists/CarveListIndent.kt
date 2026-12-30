@@ -28,9 +28,9 @@ object CarveListIndent {
 
     data class TextEdit(val start: Position, val end: Position, val newText: String)
 
-    // A letter or roman `.` marker takes two spaces; with one it is an initial (markup-carve/carve#4811).
+    // An uppercase marker with `.` takes two spaces; with one it is an initial (C2-B-040).
     private const val MARKER =
-        """(?:[-*]|[0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]{2,}|[IVXLCDM]{2,})(?:\)|\.(?=  |[ \t]*$))|\.)"""
+        """(?:[-*]|[0-9]+[.)]|(?:[a-z]|[ivxlcdm]{2,})[.)]|(?:[A-Z]|[IVXLCDM]{2,})(?:\)|\.(?=  |[ \t]*$))|\.)"""
     private const val TASK = """\[[ xX_/>!?-]\]"""
 
     // A marker followed by a space, a tab or the end of the line, so `-a` and `1.5` stay
@@ -44,14 +44,14 @@ object CarveListIndent {
 
     // An opener may sit on a list or description marker line, a closer may not.
     private val FENCE =
-        Regex("""^[ \t]*((?:>[ \t]*|:[ \t]+|$MARKER[ \t]+(?:$TASK[ \t]+)?)*)(`{3,}|~{3,})(.*)$""")
+        Regex("""^[ \t]*((?:>[ \t]*|:[ \t]+|$MARKER[ \t]+(?:$TASK[ \t]+)?)*)(`{3,})(.*)$""")
     private val CLOSER_PREFIX = Regex("""^[ \t>]*$""")
     private val LINE_BREAK = Regex("""\r\n|\r|\n""")
 
     fun isListItemLine(line: String): Boolean =
         LIST_ITEM.containsMatchIn(line) && !THEMATIC_BREAK.matches(line)
 
-    /** For each line, whether it sits inside a backtick or tilde code fence. A line scan, not a parse. */
+    /** For each line, whether it sits inside a code fence. A line scan, not a parse. */
     fun codeFenceMask(lines: List<String>): BooleanArray {
         val mask = BooleanArray(lines.size)
         var open: String? = null
@@ -66,11 +66,10 @@ object CarveListIndent {
         val match = FENCE.matchEntire(line) ?: return open
         val (prefix, run, rest) = match.destructured
         if (open == null) {
-            // A fence character after the run makes it inline code: ```code```.
-            return if (rest.contains(run[0])) null else run
+            // A backtick after the run makes it inline code: ```code```.
+            return if ('`' in rest) null else run
         }
-        val closes = CLOSER_PREFIX.matches(prefix) && run[0] == open[0] &&
-            run.length >= open.length && rest.isBlank()
+        val closes = CLOSER_PREFIX.matches(prefix) && run.length >= open.length && rest.isBlank()
         return if (closes) null else open
     }
 

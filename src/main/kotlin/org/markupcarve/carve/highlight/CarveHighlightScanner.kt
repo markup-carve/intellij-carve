@@ -6,6 +6,7 @@ import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.TextRange
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.psi.tree.IElementType
 import org.jetbrains.plugins.textmate.language.syntax.highlighting.TextMateSyntaxHighlighterFactory
 import org.jetbrains.plugins.textmate.language.syntax.highlighting.TextMateHighlighter
 import org.jetbrains.plugins.textmate.language.syntax.lexer.TextMateElementType
@@ -15,9 +16,17 @@ import org.jetbrains.plugins.textmate.language.syntax.lexer.TextMateScope
 object CarveHighlightScanner {
     private val highlighters = ThreadLocal.withInitial { mutableMapOf<String, SyntaxHighlighter>() }
 
-    data class ScanResult(val highlights: List<TextRange>, val markers: List<CarveMarkerScanner.Span>)
+    /** [plain] is text that the editor's own highlighter colors although it is no markup. */
+    data class ScanResult(
+        val highlights: List<TextRange>,
+        val markers: List<CarveMarkerScanner.Span>,
+        val plain: List<TextRange> = emptyList(),
+    )
 
-    fun scanWithMarkers(text: String, project: Project?, file: VirtualFile): ScanResult {
+    /** [painted] is what the caller colors itself, so none of it is plain text. */
+    fun scanWithMarkers(
+        text: String, project: Project?, file: VirtualFile, painted: List<CarveMarkerScanner.Span> = emptyList(),
+    ): ScanResult {
         val key = file.extension.orEmpty().lowercase()
         val cache = highlighters.get()
         val highlighter = cache[key] ?: TextMateSyntaxHighlighterFactory().getSyntaxHighlighter(project, file).also {
@@ -25,13 +34,43 @@ object CarveHighlightScanner {
             // would disable Carve highlights on this thread until the IDE restarts.
             if (it is TextMateHighlighter) cache[key] = it
         }
-        return scanWithMarkers(text, highlighter)
+        return scanWithMarkers(text, highlighter, painted)
     }
 
     internal fun scan(text: String, highlighter: SyntaxHighlighter): List<TextRange> =
         scanWithMarkers(text, highlighter).highlights
 
-    internal fun scanWithMarkers(text: String, highlighter: SyntaxHighlighter): ScanResult {
+    internal fun scanWithMarkers(
+        text: String, highlighter: SyntaxHighlighter, painted: List<CarveMarkerScanner.Span> = emptyList(),
+    ): ScanResult {
+        val readable = CarveGrammarText.of(text) ?: return lex(text, highlighter) { _, _, _ -> }
+        val colors = arrayOfNulls<List<TextAttributesKey>>(text.length)
+        val result = lex(readable.text, highlighter) { start, end, token -> colors.fill(keysOf(highlighter, token), start, end) }
+        val markers = ArrayList(result.markers)
+        val plain = ArrayList<TextRange>()
+        val colored = BooleanArray(text.length)
+        for (span in painted + result.markers + readable.code) colored.fill(true, span.range.startOffset, span.range.endOffset)
+        lex(text, highlighter) { start, end, token ->
+            val shown = keysOf(highlighter, token)
+            var from = start
+            while (from < end) {
+                val wanted = colors[from].orEmpty()
+                var to = from + 1
+                while (to < end && colors[to].orEmpty() == wanted && colored[to] == colored[from]) to++
+                if (wanted != shown && !colored[from]) {
+                    if (wanted.isEmpty()) plain += TextRange(from, to)
+                    wanted.forEach { markers += CarveMarkerScanner.Span(TextRange(from, to), it) }
+                }
+                from = to
+            }
+        }
+        return ScanResult(result.highlights, markers + readable.code, plain)
+    }
+
+    private fun keysOf(highlighter: SyntaxHighlighter, token: IElementType?): List<TextAttributesKey> =
+        if (token == null) emptyList() else highlighter.getTokenHighlights(token).toList()
+
+    private fun lex(text: String, highlighter: SyntaxHighlighter, visit: (Int, Int, IElementType?) -> Unit): ScanResult {
         val ranges = ArrayList<TextRange>()
         val markers = ArrayList<CarveMarkerScanner.Span>()
         val lexer = highlighter.highlightingLexer
@@ -39,6 +78,7 @@ object CarveHighlightScanner {
         while (lexer.tokenType != null) {
             ProgressManager.checkCanceled()
             val token = lexer.tokenType
+            visit(lexer.tokenStart, lexer.tokenEnd, token)
             if (token is TextMateElementType && !token.scope.containsPrefix("comment.")) {
                 if (token.scope.contains(HIGHLIGHT_SCOPE) && !token.scope.contains(HIGHLIGHT_DELIMITER_SCOPE)) {
                     ranges += TextRange(lexer.tokenStart, lexer.tokenEnd)

@@ -43,7 +43,7 @@ class CarvePreviewHoldTest {
     }
 
     @Test
-    fun `a fence closes only on the same character, at least as long, with nothing after it`() {
+    fun `a fence closes only on a run at least as long, with nothing after it`() {
         val lines = listOf("````", "~~~~", "``` js", "```", "-")
         assertTrue(isInsideCodeFence(lines, 4))
         assertFalse(isInsideCodeFence(listOf("````", "`````", "-"), 2))
@@ -52,7 +52,7 @@ class CarvePreviewHoldTest {
     @Test
     fun `a fence opened on a list-item line still counts`() {
         assertFalse(shouldHoldRender("- ```\n  - \n  ```\n", 1))
-        assertFalse(shouldHoldRender("1. [ ] ~~~\n  1.\n", 1))
+        assertFalse(shouldHoldRender("1. [ ] ```\n  1.\n", 1))
         assertFalse(isInsideCodeFence(listOf("- ```", "  x", "  ```", "- "), 3))
         assertFalse(shouldHoldRender("- - ```\n    - \n    ```\n", 1))
         assertFalse(shouldHoldRender("> - ```\n> - \n", 1))
@@ -66,7 +66,7 @@ class CarvePreviewHoldTest {
     @Test
     fun `an inline code span is not a fence opener`() {
         assertTrue(shouldHoldRender("```code```\n\n- a\n- ", 3))
-        assertFalse(isInsideCodeFence(listOf("~~~ a~b", "-"), 1))
+        assertFalse(isInsideCodeFence(listOf("~~~", "a", "-"), 2))
     }
 
     @Test
@@ -76,7 +76,7 @@ class CarvePreviewHoldTest {
 
     @Test
     fun `an unclosed fence runs to the end`() {
-        assertTrue(isInsideCodeFence(listOf("~~~", "x", "y", "-"), 3))
+        assertTrue(isInsideCodeFence(listOf("```", "x", "y", "-"), 3))
     }
 
     @Test
