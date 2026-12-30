@@ -53,7 +53,7 @@ class CarveMarkerScannerTest {
         val quote = ">" to CarveColors.QUOTE_MARKER
         assertEquals(listOf(quote, quote, quote, dash), covered("> = T\n>   a\n> == U\n- c\n"))
         assertEquals(listOf("#" to CarveColors.HEADING_MARKER, dash), covered("# T\n  > = T\n  - p\n- o\n"))
-        assertEquals(listOf(dash, "#" to CarveColors.HEADING_MARKER, dash), covered("- o\n# T\n  - p\n"))
+        assertEquals(listOf(dash, dash), covered("- o\n# T\n  - p\n"))
     }
 
     @Test
@@ -65,7 +65,7 @@ class CarveMarkerScannerTest {
         assertEquals(listOf(quote), covered("> a\n= b\n- c\n"))
         assertEquals(listOf(quote, quote), covered("> a\n> = b\n- c\n"))
         assertEquals(listOf(quote), covered("a\n> == b\n- c\n"))
-        assertEquals(listOf("#" to CarveColors.HEADING_MARKER), covered("a\n# b\n= c\n- d\n"))
+        assertEquals(none, covered("a\n# b\n= c\n- d\n"))
         val dash = "-" to CarveColors.LIST_MARKER
         assertEquals(listOf(dash, dash), covered("- a\n= b\n- c\n"))
     }
@@ -73,27 +73,25 @@ class CarveMarkerScannerTest {
     /** carve-js reads a `#` line inside a paragraph as its text, so the paragraph goes on below it. */
     @Test
     fun hashLineInsideAParagraphDoesNotEndIt() {
-        val hash = "#" to CarveColors.HEADING_MARKER
         val quote = ">" to CarveColors.QUOTE_MARKER
         for (below in listOf("- c", "1. c", "= c", "  - c", "- ```", "%% x\n- c", "%% x\n= c")) {
-            assertEquals(below, listOf(hash), covered("a\n# b\n$below\n"))
+            assertEquals(below, none, covered("a\n# b\n$below\n"))
         }
-        assertEquals(listOf(hash, hash), covered("a\n# b\n# c\n- d\n= e\n"))
+        assertEquals(none, covered("a\n# b\n# c\n- d\n= e\n"))
         assertEquals(listOf(quote, quote, quote), covered("> a\n> # b\n> - c\n"))
         assertEquals(listOf(quote, quote, quote), covered("> a\n> # b\n> = c\n"))
         assertEquals(listOf(quote, quote), covered("> a\n> # b\n- c\n"))
         // In a list item the next marker still starts an item.
         val dash = "-" to CarveColors.LIST_MARKER
-        assertEquals(listOf(dash, hash, dash), covered("- a\n# b\n- c\n"))
-        assertEquals(listOf(dash, hash, dash), covered("- a\n# b\n  - c\n"))
-        assertEquals(listOf(dash, hash), covered("- a\n# b\n= c\n"))
+        assertEquals(listOf(dash, dash), covered("- a\n# b\n- c\n"))
+        assertEquals(listOf(dash, dash), covered("- a\n# b\n  - c\n"))
+        assertEquals(listOf(dash), covered("- a\n# b\n= c\n"))
         for (text in listOf("# b", "b")) assertEquals(listOf(dash, quote, dash), covered("- a\n> $text\n- c\n"))
         assertEquals(listOf(dash, quote), covered("- a\n\n> b\n- c\n"))
     }
 
     @Test
     fun blocksThatEndAParagraphWithAHashLineAllowAHeadingBelow() {
-        val hash = "#" to CarveColors.HEADING_MARKER
         val equals = "=" to CarveColors.HEADING_MARKER
         val dash = "-" to CarveColors.LIST_MARKER
         val fences = List(2) { "```" to CarveColors.FENCE_MARKER }
@@ -104,8 +102,8 @@ class CarveMarkerScannerTest {
             ":::" to listOf(":::" to CarveColors.DIV_MARKER),
             "" to emptyList(),
         )) {
-            assertEquals(block, listOf(hash) + markers + equals, covered("a\n# b\n$block\n= c\n"))
-            assertEquals(block, listOf(hash) + markers + dash, covered("a\n# b\n$block\n- c\n"))
+            assertEquals(block, markers + equals, covered("a\n# b\n$block\n= c\n"))
+            assertEquals(block, markers + dash, covered("a\n# b\n$block\n- c\n"))
         }
         val plus = "+" to CarveColors.CONTINUATION_MARKER
         assertEquals(listOf(dash, plus, equals), covered("- a\n  # b\n+\n= c\n"))
@@ -247,7 +245,7 @@ class CarveMarkerScannerTest {
             covered("- :::\n  foo\n> q\n  :::\n$tail"),
         )
         assertEquals(
-            listOf(dash, "#" to CarveColors.HEADING_MARKER, div, dash),
+            listOf(dash, div, dash),
             covered("- :::\n  foo\n# H\n  :::\n$tail"),
         )
     }
@@ -711,12 +709,17 @@ class CarveMarkerScannerTest {
         assertEquals(listOf("1)" to CarveColors.LIST_MARKER), covered("1) item\n"))
         assertEquals(listOf("a." to CarveColors.LIST_MARKER), covered("a.  item\n"))
         assertEquals(listOf("a)" to CarveColors.LIST_MARKER), covered("a) item\n"))
-        // A letter or roman `.` marker takes two spaces; with one it is an initial (carve#4811).
-        assertTrue(scan("a. item\n").isEmpty())
+        // An uppercase `.` marker takes two spaces; with one it is an initial (C2-B-040).
+        for (marker in listOf("a.", "iv.")) assertEquals(listOf(marker to CarveColors.LIST_MARKER), covered("$marker item\n"))
+        for (marker in listOf("A.", "IV.")) {
+            assertTrue(marker, scan("$marker item\n").isEmpty())
+            assertEquals(listOf(marker to CarveColors.LIST_MARKER), covered("$marker  item\n"))
+        }
         assertTrue(scan("J. R. R. Tolkien wrote it\n").isEmpty())
         assertTrue(scan("a.\titem\n").isEmpty())
         assertEquals(listOf("a." to CarveColors.LIST_MARKER), covered("a.{.c}  item\n"))
-        assertTrue(scan("a.{.c} item\n").isEmpty())
+        assertEquals(listOf("a." to CarveColors.LIST_MARKER), covered("a.{.c} item\n"))
+        assertTrue(scan("A.{.c} item\n").isEmpty())
         assertEquals(listOf("a." to CarveColors.LIST_MARKER), covered("a.{title=\"a}b\"}  item\n"))
         // Prose must not be recoloured: a multi-letter word, or a parenthesized counter.
         assertTrue(scan("Note. This is prose\n").isEmpty())
@@ -761,7 +764,7 @@ class CarveMarkerScannerTest {
                 covered("$opener\n\n# comment\n```\n# heading\n"),
             )
         }
-        assertEquals(listOf("#" to CarveColors.HEADING_MARKER), covered("```js `x`\n# heading\n"))
+        assertEquals(none, covered("```js `x`\n# heading\n"))
     }
 
     @Test
