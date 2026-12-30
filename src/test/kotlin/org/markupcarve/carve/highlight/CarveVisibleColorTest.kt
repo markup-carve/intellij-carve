@@ -398,6 +398,20 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "| a | {.c}{k=v} %% x" to "a",
             "| {a} b | {.c}" to "{a}b",
             "a `b\n:::!\nc` d" to "ad",
+            // The same syntax behind attribute blocks: later values, boxes, tabs and blocks (C2-B-015, C2-B-046, C2-I-029).
+            "- # H\n   2.{.a}{.b} ```js\n   x\n- next" to "next",
+            "-{.a}{.b}  [x] - next" to "[x]-next",
+            "-{.a}{\t.b} item" to "-item",
+            "1.{.a}{.b\t.c} item" to "1.item",
+            "-{.a}{k=\"x\ty\"} item" to "item",
+            "-{.a}{.b} # H" to "",
+            "1.{.a}{.b} [x] # H" to "",
+            "> -{.a}{.b} item" to "item",
+            "> - a\n>  3.{.k} b" to "a3.b",
+            "> # H\n>   2. b" to "",
+            "# H\n\tb\n  c" to "",
+            "> - \t# H\n>       c" to "c",
+            "| a \\\\| b |" to "ab",
         )
 
         /** Scopes that span a construct or its prose. Their markers have scopes of their own. */
