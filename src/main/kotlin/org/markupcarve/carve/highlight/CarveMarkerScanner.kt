@@ -34,7 +34,7 @@ object CarveMarkerScanner {
     // marker in `>>= operator` and `>=3 items`, which the language calls prose.
     private val QUOTE = LinePattern("""^[ \t]*(>)(?= |$)""", ">")
     // Other text glued to the run makes the line text, a brace block and a tab among it (C2-B-126).
-    private val DIV = LinePattern("""^\s*(:{3,})(?=[ \t]*$|[\w |>\\-])""", ":")
+    private val DIV = LinePattern("""^\s*(:{3,})(?=[ \t]*$|[\w -])""", ":")
     // A marker may be GLUED to an attribute block, and then the required space comes
     // after the block, not after the marker (`1.{#x} item`, `-{#x} [x] done`). Both
     // patterns below demanded the space immediately, so the annotator left the marker
@@ -51,7 +51,7 @@ object CarveMarkerScanner {
     // The loops are possessive because `java.util.regex` recurses once per pass of a plain one,
     // and a value of a few thousand characters overflowed the stack.
     private const val ATTR_ITEM =
-        """(?:[.#][\w-]+|:(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)?|[A-Za-z_][\w-]*""" +
+        """(?:[.#][\w-]+|:(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*+)?|[A-Za-z_][\w-]*""" +
             """=(?:"(?:[^"\\\n]++|\\.)*+"|'(?:[^'\\\n]++|\\.)*+'|[^\s"'\\|}]+)|[A-Za-z][\w-]*)"""
     private const val ATTR_BLOCK = """\{\s*(?:$ATTR_ITEM(?:\s+$ATTR_ITEM)*+\s*)?\}"""
     // Content is still REQUIRED after the block: `1.{#x}` alone is a paragraph (#54).
@@ -110,7 +110,7 @@ object CarveMarkerScanner {
     private val CONTINUATION_ROW = LinePattern("""^\s*\+.*(?<!\\)\|""", "+")
     // A table row opens AND closes with a pipe; trailing attributes may follow the closer.
     // `| a | b` and `a | b |` are paragraphs in carve-js, and so is prose like `choose a | b`.
-    private val TABLE_ROW = LinePattern("""^\s*\|.*(?<!\\)\|(?: ?(?:(?!\{\s*\})$ATTR_BLOCK)++)?(?:[ \t]+%%.*)?[ \t]*$""", "|")
+    private val TABLE_ROW = LinePattern("""^\s*\|.*(?<!\\)\|(?: ?(?:(?!\{\s*\})$ATTR_BLOCK)++)?(?:[ \t]+%%[^|\n]*)?[ \t]*$""", "|")
 
     private val BACKTICKS = Regex("`+")
     private const val BLOCK_STARTS = "#=`>:*|%"
@@ -129,8 +129,11 @@ object CarveMarkerScanner {
     // List items without text in 0.2; their marks take no color (markup-carve/carve#4814).
     private val SPACED_BREAK = LinePattern("""^[ \t]*(?:-(?: -){2,}|\*(?: \*){2,})[ \t]*$""", "-*")
     private val CAPTION = LinePattern("""^[ \t]*(\^) +(?![ \t]*$)""", "^")
-    private val IMAGE_LINE = LinePattern(
-        """^[ \t]*!\[(?:[^\]\\\n]|\\.)*+\](?:\([^()\n]*\)|\[[^\]\n]*\])(?:$ATTR_BLOCK)?[ \t]*$""", "!",
+    // An image, display math or a code include alone on its line takes a caption (C2-B-147).
+    private val CAPTIONED_LINE = LinePattern(
+        """^[ \t]*(?:!\[(?:[^\]\\\n]|\\.)*+\](?:\([^()\n]*\)|\[[^\]\n]*\])(?:$ATTR_BLOCK)?|""" +
+            """\$\$(`++)[^\n]*?(?<!`)\1(?!`)(?:$ATTR_BLOCK)?|\{\{ [^{}\n]*@code\b[^{}\n]*\}\})[ \t]*$""",
+        "!${'$'}{",
     )
     private val FIGURE_DIV = LinePattern("""^[ \t]*(:{3,})[ \t]*figure\b""", ":")
     private val DIV_CLOSE = LinePattern("""^[ \t]*(:{3,})[ \t]*$""", ":")
@@ -143,7 +146,7 @@ object CarveMarkerScanner {
         """^(?:\[(?!\^)(?! *\])[^\]\n]+\]: +\S+(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?(?:[ \t]+$ATTR_BLOCK)?[ \t]*$|\*\[[^\]\n]+\]: [ \t]*\S)""",
         "[*",
     )
-    private val ITEM_TASK = StepPattern("""\[[ xX_/>!?-]\][ \t]+""") { line, at -> line[at] == '[' }
+    private val ITEM_TASK = StepPattern("""\[[ xX_/>!?-]\] [ \t]*""") { line, at -> line[at] == '[' }
     private val ATTRIBUTE_LINE = LinePattern("""^[ \t]*$ATTR_BLOCK[ \t]*$""", "{")
 
     fun scan(text: String): List<Span> = scan(text, null)
@@ -163,18 +166,19 @@ object CarveMarkerScanner {
     }
 
     /**
-     * Reports to [inline] each line of paragraph, heading, item or table text, in document order, and to [nested]
-     * the markers that the grammar must not see: those in front of the last one on an item's line, and a `^` in text.
+     * Reports to [inline] each line of paragraph, heading, item or table text, in document order, and to [hide]
+     * the markers that the grammar must not see, with what it reads instead: a space for those in front of the last one on
+     * an item's line, and text for a `^` that captions nothing.
      */
-    internal fun inlineLines(text: String, inline: (CarveGrammarText.InlineLine) -> Unit, nested: (TextRange) -> Unit) {
-        scan(text, null, inline = inline, nested = nested)
+    internal fun inlineLines(text: String, inline: (CarveGrammarText.InlineLine) -> Unit, hide: (TextRange, Char) -> Unit) {
+        scan(text, null, inline = inline, hide = hide)
     }
 
     /** Offsets of the block marker that a line of paragraph text starts with, which is text there. */
     internal fun markerInText(line: String): Iterable<Int> {
         val start = line.indexOfFirst { it != ' ' && it != '\t' }
         if (start < 0) return emptyList()
-        if (line[start] == '|') return line.indices.filter { line[it] == '|' }
+        if (line[start] == '|') return listOf(start)
         val marker = (HEADING.find(line)?.groups?.get(1) ?: ORDERED.find(line)?.groups?.get(2))?.range
         if (marker != null) return marker
         if (BULLET.containsMatchIn(line)) return listOf(start)
@@ -188,7 +192,7 @@ object CarveMarkerScanner {
         fenced: () -> Unit = {},
         verbatim: (IntRange) -> Unit = {},
         inline: (CarveGrammarText.InlineLine) -> Unit = {},
-        nested: (TextRange) -> Unit = {},
+        hide: (TextRange, Char) -> Unit = { _, _ -> },
     ): List<Span> {
         val spans = ArrayList<Span>()
         val lines = splitKeepingOffsets(text)
@@ -206,6 +210,8 @@ object CarveMarkerScanner {
         var attachedLine = -1
         // Index of a line where `^ text` is the caption of the table, code, image or figure above.
         var captionLine = -1
+        // Column of the item or definition that holds that block. Its caption is indented deeper (C2-B-146).
+        var captionOver = -1
         // Colons of the open `::: figure`, 0 when none.
         var figureRun = 0
         // Index of a line that ends a fence without a closer; a `+` there attaches nothing.
@@ -290,13 +296,16 @@ object CarveMarkerScanner {
             val bodyStart = line.length - body.length
             fun inlineFrom(start: Int, continues: Boolean) =
                 inline(CarveGrammarText.InlineLine(lineStart + start, lineStart + line.length, continues))
+            fun holderColumn() = if (index == attachedLine || index == quotedLine || region.host != null) -1
+                else (if (depth == 0) outer else quoted).lastOrNull()?.marker ?: -1
+            fun captionBelow() { captionLine = index + 1; captionOver = holderColumn() }
             fun hideMarks(start: Int) {
                 if (caret != null) return
                 val text = line.substring(start)
                 val marks = itemMarks(text)
                 val hidden = unreadMarks(text, marks)
                 spans += unreadSpans(text, marks, hidden).map { Span(it.range.shiftRight(lineStart + start), it.key) }
-                hidden.forEach { nested(range(lineStart + start, it)) }
+                hidden.forEach { hide(range(lineStart + start, it), ' ') }
             }
 
             val openHeading = headingColumn
@@ -379,6 +388,7 @@ object CarveMarkerScanner {
                     paragraphOpen = false
                     lastWasTable = false
                     if (depth == 0 && indent(line) <= termColumn && !DESCRIPTION.containsMatchIn(line)) termColumn = -1
+                    captionOver = holderColumn()
                     val host = region.host.takeIf { index == attachedLine }
                     val hostParent = region.hostParent
                     region.clear()
@@ -424,9 +434,10 @@ object CarveMarkerScanner {
 
             // A quote takes a caption as well, on a line outside it.
             val captionMark = CAPTION.find(body)?.groups?.get(1)
-            val caption = captionMark != null && (index == captionLine || (depth < prevDepth && !proseOpen))
+            val captionOwned = indent(body) > (if (index == captionLine) captionOver else holderColumn())
+            val caption = captionMark != null && captionOwned && (index == captionLine || (depth < prevDepth && !proseOpen))
             if (caption) { paragraphOpen = false; proseOpen = false }
-            else if (captionMark != null) nested(range(lineStart + bodyStart, captionMark.range))
+            else if (captionMark != null) hide(range(lineStart + bodyStart, captionMark.range), CarveGrammarText.TEXT)
             if (!paragraphOpen) { attachedProse = false; proseDepth = 0; besideList = false }
             // A definition line at column 0 ends an open footnote (C2-B-016).
             if (paragraphOpen && outer.firstOrNull()?.footnote == true &&
@@ -618,7 +629,7 @@ object CarveMarkerScanner {
                 if (depth == 0) {
                     CONTINUATION.find(line)?.let { spans += Span(range(lineStart, it.groups[2]!!.range), CarveColors.CONTINUATION_MARKER) }
                 }
-                paragraphOpen = false; lastWasTable = true; captionLine = index + 1
+                paragraphOpen = false; lastWasTable = true; captionBelow()
                 inList = outer.lastOrNull()?.list == true
                 continue
             }
@@ -632,7 +643,7 @@ object CarveMarkerScanner {
             }
 
             FIGURE_DIV.find(body.substring(itemTextStart(body).coerceAtLeast(0)))?.let { figureRun = it.groupValues[1].length }
-            if (DIV_CLOSE.find(body)?.groupValues?.get(1)?.length == figureRun) { figureRun = 0; captionLine = index + 1 }
+            if (DIV_CLOSE.find(body)?.groupValues?.get(1)?.length == figureRun) { figureRun = 0; captionBelow() }
             if (index == captionLine && COMMENT_LINE.containsMatchIn(body)) captionLine++
 
             if (depth > 0) {
@@ -654,7 +665,7 @@ object CarveMarkerScanner {
                 val beginsHere = proseDepth == 0 || (textAt > 0 && !lazyBody)
                 proseDepth = if (!paragraphOpen || quoteIsText) 0 else if (beginsHere) depth else proseDepth
                 val goesOn = textGoesOn && (lazyBody || quoteIsText || !isItem(body))
-                if (!goesOn && takesCaption(bodyText)) captionLine = index + 1
+                if (!goesOn && takesCaption(bodyText)) captionBelow()
                 if (!goesOn && textAt > 0) hideMarks(bodyStart)
                 if (heading != null || itemHeading || paragraphOpen) inlineFrom(bodyStart + if (goesOn) 0 else textAt, goesOn)
                 headingColumn = if (heading != null) indent(body) else if (inHeading && paragraphOpen) openHeading else -1
@@ -733,7 +744,7 @@ object CarveMarkerScanner {
                 if (itemDiv == null) inlineFrom(textAt, false)
                 if (itemHeading || itemTerm) headingColumn = column(line, textAt)
                 val itemQuote = QUOTE_PREFIX.find(itemText)
-                if (itemQuote != null || takesCaption(itemText)) captionLine = index + 1
+                if (itemQuote != null || takesCaption(itemText)) captionBelow()
                 val quotedText = itemQuote?.let { itemText.substring(it.range.last + 1) }
                 region.quotedTerm = quotedText != null && DESCRIPTION_TERM.containsMatchIn(quotedText)
                 paragraphOpen = !itemHeading && itemDiv == null && !itemTerm &&
@@ -765,7 +776,7 @@ object CarveMarkerScanner {
             headingColumn = if (inHeading) openHeading else -1
             val defines = definition != null && !proseDefinition
             inlineFrom(if (defines) definition!!.range.last + 1 else 0, textGoesOn && !defines)
-            if (!textGoesOn && IMAGE_LINE.matches(line)) captionLine = index + 1
+            if (!textGoesOn && CAPTIONED_LINE.matches(line)) captionBelow()
             paragraphOpen = !inHeading
             if (index == attachedLine) attachedProse = true
             if (definition != null && !proseDefinition) {
@@ -775,7 +786,7 @@ object CarveMarkerScanner {
                 val held = content.substring(itemTextStart(content).coerceAtLeast(0))
                 proseDepth = QUOTE_PREFIX.find(held)?.value?.count { it == '>' } ?: 0
                 if (ATTRIBUTE_LINE.matches(held)) paragraphOpen = false
-                if (takesCaption(held) && lines.getOrNull(index + 1)?.first?.firstOrNull()?.isWhitespace() == true) captionLine = index + 1
+                if (takesCaption(held)) captionBelow()
                 DIV.find(held)?.let {
                     divs.track(outer, held, it.groupValues[1].length)
                     paragraphOpen = false
@@ -859,8 +870,8 @@ object CarveMarkerScanner {
             value.trimStart('0') == "1" || value.lowercase() in setOf("", "a", "i")
         } == true
 
-    /** Whether [text], the first line of a block, is a table row or an image alone. */
-    private fun takesCaption(text: String): Boolean = TABLE_ROW.containsMatchIn(text) || IMAGE_LINE.matches(text)
+    /** Whether [text], the first line of a block, takes a caption on the line below. */
+    private fun takesCaption(text: String): Boolean = TABLE_ROW.containsMatchIn(text) || CAPTIONED_LINE.matches(text)
 
     private fun isItem(line: String): Boolean = BULLET.containsMatchIn(line) || ORDERED.containsMatchIn(line)
 

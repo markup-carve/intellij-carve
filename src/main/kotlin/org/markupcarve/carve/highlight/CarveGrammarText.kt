@@ -16,13 +16,13 @@ internal class CarveGrammarText(val text: String, val code: List<CarveMarkerScan
     data class InlineLine(val start: Int, val end: Int, val continues: Boolean)
 
     companion object {
-        private const val TEXT = '·'
+        const val TEXT = '·'
         private const val CODE = 'x'
 
         /** The copy of [source], or null when the grammar can read it as it stands. */
         fun of(source: String): CarveGrammarText? {
             val builder = Builder(source)
-            CarveMarkerScanner.inlineLines(source, builder::add, builder::blank)
+            CarveMarkerScanner.inlineLines(source, builder::add, builder::hide)
             return builder.build()
         }
     }
@@ -41,7 +41,7 @@ internal class CarveGrammarText(val text: String, val code: List<CarveMarkerScan
         }
 
         /** Hides a marker that is text, or that the scanner colors itself, so the grammar reads what follows it. */
-        fun blank(range: TextRange) = (range.startOffset until range.endOffset).forEach { if (source[it] != '\t') mask(it, ' ') }
+        fun hide(range: TextRange, char: Char) = (range.startOffset until range.endOffset).forEach { if (source[it] != '\t') mask(it, char) }
 
         fun build(): CarveGrammarText? {
             pairRuns()
@@ -62,9 +62,11 @@ internal class CarveGrammarText(val text: String, val code: List<CarveMarkerScan
                 val lines = content.toList()
                 val runs = lines.flatMapIndexed { index, line -> runsOf(index, line) }
                 val byLength = runs.indices.groupByTo(HashMap(), { runs[it].length }).mapValues { ArrayDeque(it.value) }
+                val comments = Comments(lines)
                 var next = 0
                 while (next < runs.size) {
                     val run = runs[next]
+                    if (comments.holds(run)) { next++; continue }
                     val length = run.length - if (run.escaped) 1 else 0
                     val partner = byLength[length]?.let { same ->
                         while (same.isNotEmpty() && same.first() <= next) same.removeFirst()
@@ -77,6 +79,7 @@ internal class CarveGrammarText(val text: String, val code: List<CarveMarkerScan
                     } else {
                         if (runs[partner].line != run.line) hideCode(lines, run, runs[partner])
                         next = partner + 1
+                        comments.skipTo(runs[partner].end)
                     }
                 }
             }
@@ -86,8 +89,9 @@ internal class CarveGrammarText(val text: String, val code: List<CarveMarkerScan
         private fun hideCode(lines: List<InlineLine>, open: Run, close: Run) {
             val openAt = open.start + if (open.escaped) 1 else 0
             var from = openAt
-            while (from > lines[open.line].start && openAt - from < 2 && source[from - 1] == '$') from--
-            val literal = from == openAt && from > lines[open.line].start && source[from - 1] == '!'
+            fun prefix(char: Char) = from > lines[open.line].start && source[from - 1] == char && !escaped(from - 1, lines[open.line].start)
+            while (openAt - from < 2 && prefix('$')) from--
+            val literal = from == openAt && prefix('!')
             if (literal) from--
             val key: TextAttributesKey? = if (literal) null else if (from < openAt) CarveColors.MATH else CarveColors.INLINE_CODE
             color(from, open.end, DefaultLanguageHighlighterColors.KEYWORD)
@@ -113,11 +117,40 @@ internal class CarveGrammarText(val text: String, val code: List<CarveMarkerScan
                 if (source[at] != '`') { at++; continue }
                 val start = at
                 while (at < line.end && source[at] == '`') at++
-                var slashes = start
-                while (slashes > line.start && source[slashes - 1] == '\\') slashes--
-                runs += Run(index, start, at, (start - slashes) % 2 == 1)
+                runs += Run(index, start, at, escaped(start, line.start))
             }
             return runs
+        }
+
+        private fun escaped(at: Int, lineStart: Int): Boolean {
+            var slashes = at
+            while (slashes > lineStart && source[slashes - 1] == '\\') slashes--
+            return (at - slashes) % 2 == 1
+        }
+
+        /** The comments of a paragraph. Runs come in document order, and one inside a comment opens no code span. */
+        private inner class Comments(private val lines: List<InlineLine>) {
+            private var at = lines.first().start
+            private var closers = true
+
+            fun skipTo(offset: Int) { at = offset }
+
+            fun holds(run: Run): Boolean {
+                val line = lines[run.line]
+                at = maxOf(at, line.start)
+                while (at < run.start) {
+                    if (source[at] == '%' && source.startsWith("%%", at) && (at == line.start || source[at - 1] in " \t")) {
+                        at = line.end
+                    } else if (closers && source.startsWith("{%", at) && !escaped(at, line.start)) {
+                        val close = source.indexOf("%}", at + 2).takeIf { it in 0 until lines.last().end }
+                        if (close == null) closers = false
+                        at = close?.plus(2) ?: (at + 2)
+                    } else at++
+                }
+                if (at > run.start) return true
+                at = run.end
+                return false
+            }
         }
     }
 

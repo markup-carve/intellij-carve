@@ -50,20 +50,23 @@ object CarveHighlightScanner {
         val plain = ArrayList<TextRange>()
         val colored = BooleanArray(text.length)
         for (span in painted + result.markers + readable.code) colored.fill(true, span.range.startOffset, span.range.endOffset)
-        lex(text, highlighter) { start, end, token ->
+        // Attributes between hidden markers keep the color of the editor's own lex.
+        fun hidden(at: Int) = readable.text[at] == ' ' && text[at] != ' '
+        val own = lex(text, highlighter) { start, end, token ->
             val shown = keysOf(highlighter, token)
             var from = start
             while (from < end) {
                 val wanted = colors[from].orEmpty()
                 var to = from + 1
                 while (to < end && colors[to].orEmpty() == wanted && colored[to] == colored[from]) to++
-                if (wanted != shown && !colored[from]) {
+                if (wanted != shown && !colored[from] && !hidden(from)) {
                     if (wanted.isEmpty()) plain += TextRange(from, to)
                     wanted.forEach { markers += CarveMarkerScanner.Span(TextRange(from, to), it) }
                 }
                 from = to
             }
         }
+        markers += own.markers.filter { hidden(it.range.startOffset) && !colored[it.range.startOffset] }
         return ScanResult(result.highlights, markers + readable.code, plain)
     }
 

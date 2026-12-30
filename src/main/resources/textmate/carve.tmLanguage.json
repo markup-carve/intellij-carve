@@ -6572,7 +6572,7 @@
         {
           "comment": "An unquoted value may contain dots and colons (`k=v.w`, corpus 110); consume it whole so the dot is not mistaken for a class.",
           "name": "string.unquoted.attribute.carve",
-          "match": "(?<==)[^\\s\"'\\\\|}]+"
+          "match": "(?<=[\\w-]=)[^\\s\"'\\\\|}]+"
         },
         {
           "name": "entity.other.attribute-name.boolean.carve",
@@ -8662,7 +8662,7 @@
               "name": "entity.name.section.include.carve"
             },
             {
-              "match": "(@[A-Za-z_][A-Za-z0-9_-]*)(:)(\"(?:\\\\.|[^\"\\\\\\n])*\"|'(?:\\\\.|[^'\\\\\\n])*'|[^\\s}]+)",
+              "match": "(@[A-Za-z_][A-Za-z0-9_-]*)(?:(:)(\"(?:\\\\.|[^\"\\\\\\n])*\"|'(?:\\\\.|[^'\\\\\\n])*'|[^\\s}]+))?",
               "captures": {
                 "1": {
                   "name": "variable.parameter.include.carve"

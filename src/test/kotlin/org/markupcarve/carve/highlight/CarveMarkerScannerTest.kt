@@ -588,6 +588,7 @@ class CarveMarkerScannerTest {
             assertEquals(none, covered("-{title=$quote$value} item\n"))
         }
         assertEquals(listOf(dash), covered("-{${".a ".repeat(20_000)}} item\n"))
+        assertEquals(listOf(dash), covered("-{:en${"-de".repeat(20_000)}} item\n"))
     }
 
     @Test
