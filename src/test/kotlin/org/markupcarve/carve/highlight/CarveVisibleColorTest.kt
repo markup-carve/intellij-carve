@@ -359,6 +359,12 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "1.{#a}{.b}\titem" to "1.item",
             "-{.a}\titem" to "-item",
             "-{.a}{.b} \titem" to "item",
+            "- a\n*{.a}\titem\n- b\n\nd" to "a*itembd",
+            "*{}\titem" to "*{}item",
+            "*{.a}\titem*x\n- b" to "*item*x-b",
+            "p\n*{.a}\titem\n\nq" to "p*itemq",
+            "*{.a}\t*b* c" to "*c",
+            "*{.a}\t`*`" to "*",
             // Headings behind other markers inside nested items.
             "- a\n  - b\n\n    > # H *h*" to "ab",
             "- - a\n\n    > >   # H" to "a",

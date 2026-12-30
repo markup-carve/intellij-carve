@@ -62,6 +62,8 @@ object CarveMarkerScanner {
     // Bullet chain, including marker-line nested bullets (`- - item`): each `-`/`*` is a marker.
     // Each step checks what follows it, so the possessive loop has nothing to give back.
     private val BULLET = LinePattern("""^([ \t]*)([-*](?:[ \t]+[-*]$AFTER_MARKER)*+)$AFTER_MARKER""", "-*")
+    // A tab behind the block makes `*` text, which must not open bold either.
+    private val STAR_BEFORE_TAB = LinePattern("""^[ \t]*\*$ATTR_BLOCK\t""", "*")
     // Only the space the marker needs stands before its box (C2-B-046, C2-B-040).
     private val TASK_BOX = LinePattern("""^(?:$MARKER_ATTRS)?( {1,2})\[([ xX_/>!?-])\] [ \t]*(?=\S)""", "[{")
     // Ordered markers: a digit run, a single letter or a roman run, then `.` or `)` -
@@ -184,7 +186,7 @@ object CarveMarkerScanner {
         if (line[start] == '|') return listOf(start)
         val marker = (HEADING.find(line)?.groups?.get(1) ?: ORDERED.find(line)?.groups?.get(2))?.range
         if (marker != null) return marker
-        if (BULLET.containsMatchIn(line)) return listOf(start)
+        if (BULLET.containsMatchIn(line) || STAR_BEFORE_TAB.containsMatchIn(line)) return listOf(start)
         if (DESCRIPTION.containsMatchIn(line)) return listOf(start)
         return if (DESCRIPTION_TERM.containsMatchIn(line)) listOf(start, start + 1) else emptyList()
     }
