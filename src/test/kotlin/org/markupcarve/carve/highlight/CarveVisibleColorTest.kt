@@ -289,6 +289,17 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "- a\n\n  # H\n    1.{#x} item" to "aitem",
             "- a\n\n  # H\n    A.{#x}  item" to "aitem",
             "- a\n\n  # H\n    -{k=\"a}b\"} item" to "aitem",
+            // An item directly below a heading, whose own item starts at another number.
+            "# H\n- 2024. It was good" to "Itwasgood",
+            "- a\n\n  # H\n  - x) e" to "ae",
+            "# H\n1. B)  " to "B)",
+            "# H\n- 1. " to "1.",
+            "- a\n\n  # H\n    -{.a}{.b} item" to "a-item",
+            // Headings behind other markers inside nested items.
+            "- a\n  - b\n\n    > # H *h*" to "ab",
+            "- - a\n\n    > >   # H" to "a",
+            "- a\n  - b\n\n    - #  H h" to "ab",
+            "1.   =   H h" to "",
             // Task boxes, and markers of items in items.
             "1. [x] # H" to "",
             "A.  [x] = H" to "",

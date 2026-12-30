@@ -893,6 +893,8 @@ object CarveMarkerScanner {
             val step = OWNER_STEP.matchAt(line, at) ?: break
             val marker = step.groups[1] ?: step.groups[3] ?: break
             val next = pastStep(line, step)
+            // A marker without content is the text of the item in front of it (C2-B-033).
+            if (marks.isNotEmpty() && (next until line.length).all { line[it] == ' ' || line[it] == '\t' }) break
             val state = step.groups[2]?.range?.first ?: if (next > step.range.last + 1) step.range.last + 2 else -1
             marks += Mark(marker.range, state, next)
             at = next
