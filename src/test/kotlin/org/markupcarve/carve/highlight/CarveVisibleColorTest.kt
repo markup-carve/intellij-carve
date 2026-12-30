@@ -109,6 +109,16 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
         assertEquals(wrong.joinToString("\n"), 0, wrong.size)
     }
 
+    fun testBlocksAboveDoNotTakeTheColorOfALaterHeading() {
+        val scheme = schemes.first().second
+        val above = listOf("- a\n\n" to "  ", "1. a\n\n" to "   ", "- a\n  - b\n\n" to "    ", "- a\n\n" to "", "> q\n\n" to "  ", "" to "")
+        val blocks = listOf("T", "= H", "= H\n^ c", "= H\n\n~T", "= H\n\n~= H", "= H\n\n~- s", "= H\n\n~```\n~x\n~```", "- s\n~  - t")
+        val wrong = above.flatMap { (start, indent) ->
+            blocks.flatMap { block -> listOf("", "para\n\n").map { start + indent + block.replace("~", indent) + "\n\n" + it + "= Last" } }
+        }.filter { plainText(it, scheme).endsWith("=Last") || plainText(it, scheme).endsWith("Last") }
+        assertEquals(wrong.joinToString("\n") { it.replace("\n", "\\n") }, 0, wrong.size)
+    }
+
     private companion object {
         /** A source and what of it stays plain text. */
         val CONSTRUCTS = listOf(
@@ -242,6 +252,13 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "- a\n  # b" to "a#b",
             "[^f]: a\n\n  # b" to "a",
             "| a |\n\n  # d" to "a",
+            // A heading ends the item above it, but not a paragraph that is still open.
+            "- a\n  - b\n\n= c" to "ab",
+            "- a\n  - b\n= c" to "ab=c",
+            "- - a\n\n= c" to "a",
+            "- - a\n= c" to "a=c",
+            "- a\n  - b\n\n    c\n= d" to "abc=d",
+            "- a\n  - b\n\n[^f]: c\n\n= d" to "abc",
             // Task boxes, and markers of items in items.
             "1. [x] # H" to "",
             "A.  [x] = H" to "",
