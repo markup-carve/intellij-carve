@@ -307,6 +307,9 @@ object CarveMarkerScanner {
                 val marks = itemMarks(text)
                 val hidden = unreadMarks(text, marks)
                 spans += unreadSpans(text, marks, hidden).map { Span(it.range.shiftRight(lineStart + start), it.key) }
+                // A last marker without content is text of the item in front of it (C2-B-033), so the grammar reads that marker.
+                val last = marks.lastOrNull() ?: return
+                if (last.state < 0 && (last.next until text.length).all { text[it] == ' ' || text[it] == '\t' }) return
                 hidden.forEach { hide(range(lineStart + start, it), ' ') }
             }
 
@@ -893,8 +896,6 @@ object CarveMarkerScanner {
             val step = OWNER_STEP.matchAt(line, at) ?: break
             val marker = step.groups[1] ?: step.groups[3] ?: break
             val next = pastStep(line, step)
-            // A marker without content is the text of the item in front of it (C2-B-033).
-            if (marks.isNotEmpty() && (next until line.length).all { line[it] == ' ' || line[it] == '\t' }) break
             val state = step.groups[2]?.range?.first ?: if (next > step.range.last + 1) step.range.last + 2 else -1
             marks += Mark(marker.range, state, next)
             at = next

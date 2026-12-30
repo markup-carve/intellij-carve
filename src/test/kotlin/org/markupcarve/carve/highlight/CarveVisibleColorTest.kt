@@ -294,7 +294,11 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "- a\n\n  # H\n  - x) e" to "ae",
             "# H\n1. B)  " to "B)",
             "# H\n- 1. " to "1.",
+            "2. - [ ] " to "[]",
+            "> 2.{#x} - " to "-",
+            // Attribute blocks in a row.
             "- a\n\n  # H\n    -{.a}{.b} item" to "a-item",
+            "# H\n .{.a}{.b} x\n  z" to "",
             // Headings behind other markers inside nested items.
             "- a\n  - b\n\n    > # H *h*" to "ab",
             "- - a\n\n    > >   # H" to "a",
