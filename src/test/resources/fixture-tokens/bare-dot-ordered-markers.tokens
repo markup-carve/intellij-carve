@@ -13,7 +13,7 @@ explicit\n -> source.carve
 continues the same list\n -> source.carve
 \n -> source.carve
 . -> source.carve markup.list.numbered.carve keyword.control.list.begin.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 #x -> source.carve meta.attributes.carve entity.other.attribute-name.id.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
  attributed\n -> source.carve

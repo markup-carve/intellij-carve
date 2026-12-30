@@ -6,8 +6,8 @@ n -> source.carve entity.name.reference.footnote.carve variable.parameter.footno
 .\n -> source.carve
 \n -> source.carve
 [^n]: -> source.carve meta.footnote.definition.carve entity.name.reference.footnote.carve
- note -> source.carve meta.footnote.definition.carve
-\n -> source.carve
+  -> source.carve meta.footnote.definition.carve
+note\n -> source.carve
    -> source.carve markup.list.unnumbered.carve
 - -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
   -> source.carve markup.list.unnumbered.carve

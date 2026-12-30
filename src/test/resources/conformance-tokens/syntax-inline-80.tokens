@@ -21,4 +21,5 @@ unclosed -> source.carve meta.footnote.inline.carve string.other.footnote.inline
 \n -> source.carve
 \n -> source.carve
 [^n]: -> source.carve meta.footnote.definition.carve entity.name.reference.footnote.carve
- The note. -> source.carve meta.footnote.definition.carve
+  -> source.carve meta.footnote.definition.carve
+The note. -> source.carve

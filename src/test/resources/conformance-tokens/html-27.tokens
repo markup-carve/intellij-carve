@@ -7,9 +7,9 @@ a -> source.carve entity.name.reference.footnote.carve variable.parameter.footno
 \n -> source.carve
 ![ -> source.carve meta.image.inline.carve keyword.control.image.begin.carve
 a -> source.carve meta.image.inline.carve string.other.image.alt.carve
-]( -> source.carve meta.image.inline.carve
+]( -> source.carve meta.image.inline.carve keyword.control.image.end.carve
 a.png -> source.carve meta.image.inline.carve markup.underline.link.image.carve
-) -> source.carve meta.image.inline.carve
+) -> source.carve meta.image.inline.carve keyword.control.metadata.end.carve
 \n -> source.carve
 ^ -> source.carve markup.table.caption.carve keyword.control.caption.carve
   -> source.carve markup.table.caption.carve
@@ -17,8 +17,8 @@ Table #: Body -> source.carve markup.table.caption.carve string.unquoted.caption
 \n -> source.carve
 \n -> source.carve
 [^a]: -> source.carve meta.footnote.definition.carve entity.name.reference.footnote.carve
- Note. -> source.carve meta.footnote.definition.carve
-\n -> source.carve
+  -> source.carve meta.footnote.definition.carve
+Note.\n -> source.carve
 \n -> source.carve
      -> source.carve markup.table.row.carve
 | -> source.carve markup.table.row.carve keyword.control.separator.table.carve
@@ -32,8 +32,8 @@ Table #: In the note -> source.carve markup.table.caption.carve string.unquoted.
 \n -> source.carve
 \n -> source.carve
 [^b]: -> source.carve meta.footnote.definition.carve entity.name.reference.footnote.carve
- Unused. -> source.carve meta.footnote.definition.carve
-\n -> source.carve
+  -> source.carve meta.footnote.definition.carve
+Unused.\n -> source.carve
 \n -> source.carve
      -> source.carve markup.table.row.carve
 | -> source.carve markup.table.row.carve keyword.control.separator.table.carve

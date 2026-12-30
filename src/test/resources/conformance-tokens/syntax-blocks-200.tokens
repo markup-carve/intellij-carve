@@ -3,6 +3,6 @@
 | -> source.carve markup.table.row.carve keyword.control.separator.table.carve
  2  -> source.carve markup.table.row.carve
 | -> source.carve markup.table.row.carve keyword.control.separator.table.carve
-{ -> source.carve markup.table.row.carve meta.attributes.carve
+{ -> source.carve markup.table.row.carve meta.attributes.carve punctuation.definition.attributes.carve
 .r -> source.carve markup.table.row.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve markup.table.row.carve meta.attributes.carve
+} -> source.carve markup.table.row.carve meta.attributes.carve punctuation.definition.attributes.carve

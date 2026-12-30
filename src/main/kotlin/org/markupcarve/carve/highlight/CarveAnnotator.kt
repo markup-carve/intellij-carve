@@ -13,8 +13,8 @@ import org.markupcarve.carve.lang.CarvePsiFile
  * Runs once per file (on the [CarvePsiFile] root), scans the text with [CarveMarkerScanner],
  * and emits a silent, informational annotation per marker carrying that marker's
  * [CarveColors] attribute key. Annotations paint above the syntax-highlighter layer, so these
- * override TextMate's single keyword colour for the markers while leaving everything else -
- * code, strings, comments, emphasis, links - exactly as TextMate rendered it.
+ * override TextMate's single keyword colour for the markers. [CarveHighlightScanner] adds the
+ * tokens that TextMate would leave in the plain text colour. The rest stays as TextMate rendered it.
  */
 class CarveAnnotator : Annotator, DumbAware {
     override fun annotate(element: PsiElement, holder: AnnotationHolder) {
@@ -26,8 +26,8 @@ class CarveAnnotator : Annotator, DumbAware {
                 .create()
         }
 
-        val textMate = CarveHighlightScanner.scanWithTableMarkers(element.text, element.project, element.viewProvider.virtualFile)
-        for (span in textMate.tableMarkers) {
+        val textMate = CarveHighlightScanner.scanWithMarkers(element.text, element.project, element.viewProvider.virtualFile)
+        for (span in textMate.markers) {
             holder.newSilentAnnotation(HighlightSeverity.INFORMATION)
                 .range(span.range)
                 .textAttributes(span.key)

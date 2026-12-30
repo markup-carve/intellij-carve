@@ -137,8 +137,8 @@ u -> source.carve markup.superscript.carve meta.link.inline.carve markup.underli
   -> source.carve markup.superscript.carve
 ![ -> source.carve markup.superscript.carve meta.image.inline.carve keyword.control.image.begin.carve
 y -> source.carve markup.superscript.carve meta.image.inline.carve string.other.image.alt.carve
-]( -> source.carve markup.superscript.carve meta.image.inline.carve
+]( -> source.carve markup.superscript.carve meta.image.inline.carve keyword.control.image.end.carve
 v -> source.carve markup.superscript.carve meta.image.inline.carve markup.underline.link.image.carve
-) -> source.carve markup.superscript.carve meta.image.inline.carve
+) -> source.carve markup.superscript.carve meta.image.inline.carve keyword.control.metadata.end.carve
 ^} -> source.carve keyword.control.superscript.carve
 ^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^}^} -> source.carve

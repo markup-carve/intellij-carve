@@ -1,23 +1,23 @@
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 style -> source.carve meta.attributes.carve entity.other.attribute-name.carve
-= -> source.carve meta.attributes.carve
+= -> source.carve meta.attributes.carve punctuation.separator.key-value.carve
 "color: red; " -> source.carve meta.attributes.carve string.quoted.double.attribute.carve
   -> source.carve meta.attributes.carve
 align -> source.carve meta.attributes.carve entity.other.attribute-name.carve
-= -> source.carve meta.attributes.carve
+= -> source.carve meta.attributes.carve punctuation.separator.key-value.carve
 center -> source.carve meta.attributes.carve string.unquoted.attribute.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 T\n -> source.carve
 \n -> source.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 style -> source.carve meta.attributes.carve entity.other.attribute-name.carve
-= -> source.carve meta.attributes.carve
+= -> source.carve meta.attributes.carve punctuation.separator.key-value.carve
 "url(x)" -> source.carve meta.attributes.carve string.quoted.double.attribute.carve
   -> source.carve meta.attributes.carve
 align -> source.carve meta.attributes.carve entity.other.attribute-name.carve
-= -> source.carve meta.attributes.carve
+= -> source.carve meta.attributes.carve punctuation.separator.key-value.carve
 center -> source.carve meta.attributes.carve string.unquoted.attribute.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 U -> source.carve

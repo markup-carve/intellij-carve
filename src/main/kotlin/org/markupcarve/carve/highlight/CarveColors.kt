@@ -8,9 +8,9 @@ import com.intellij.openapi.editor.colors.TextAttributesKey
  *
  * TextMate provides the base highlighting for Carve files, but it collapses every structural
  * marker (`#`, `-`, `+`, `:::`, `|`, `>`, fences) onto a single "keyword" colour - so they all
- * look identical. This layer re-colours just those markers, one distinct, user-customizable
- * colour each, and leaves everything else (code, strings, comments, emphasis, links) to
- * TextMate so the file still looks familiar.
+ * look identical. This layer re-colours those markers, one distinct, user-customizable
+ * colour each, and the text TextMate leaves in the plain colour (names, labels, attributes,
+ * code spans). Strings, comments and emphasis stay with TextMate so the file still looks familiar.
  *
  * Each default is a *semantic* [DefaultLanguageHighlighterColors] key rather than a hard-coded
  * colour, so the markers take their hue from whatever editor scheme is active (and a fence
@@ -58,11 +58,47 @@ object CarveColors {
     /** `>` blockquote markers. */
     val QUOTE_MARKER = key("CARVE_QUOTE_MARKER", DefaultLanguageHighlighterColors.DOC_COMMENT_TAG)
 
-    /** ` ``` ` / `~~~` fenced-code delimiters. Defaults to the code/string colour family. */
+    /** ` ``` ` fenced-code delimiters. Defaults to the code/string colour family. */
     val FENCE_MARKER = key("CARVE_FENCE_MARKER", DefaultLanguageHighlighterColors.STRING)
 
     /** Highlight (`=...=` and `{=...=}`) content. */
     val HIGHLIGHT = key("CARVE_HIGHLIGHT", DefaultLanguageHighlighterColors.IDENTIFIER)
+
+    /** Text of a heading. */
+    val HEADING_TEXT = key("CARVE_HEADING_TEXT", DefaultLanguageHighlighterColors.IDENTIFIER)
+
+    /** Destination of a link, an image, an autolink or a cross-reference. */
+    val LINK_URL = key("CARVE_LINK_URL", DefaultLanguageHighlighterColors.IDENTIFIER)
+
+    /** Content of `{_..._}`. */
+    val UNDERLINE = key("CARVE_UNDERLINE", DefaultLanguageHighlighterColors.IDENTIFIER)
+
+    /** Content of a code span or an inline literal. */
+    val INLINE_CODE = key("CARVE_INLINE_CODE", DefaultLanguageHighlighterColors.STRING)
+
+    /** Content of a math span or block. */
+    val MATH = key("CARVE_MATH", DefaultLanguageHighlighterColors.NUMBER)
+
+    /** Content of `{^...^}` and `{,...,}`. */
+    val SCRIPT = key("CARVE_SCRIPT", DefaultLanguageHighlighterColors.CONSTANT)
+
+    /** Text of a `::` term. */
+    val DEFINITION_TERM = key("CARVE_DEFINITION_TERM", DefaultLanguageHighlighterColors.INSTANCE_FIELD)
+
+    /** Braces, names and `=` of an attribute block. Its values keep the string color. */
+    val ATTRIBUTE = key("CARVE_ATTRIBUTE", DefaultLanguageHighlighterColors.METADATA)
+
+    /** The word after a block marker: a div name, a code language, a raw or front matter format. */
+    val BLOCK_NAME = key("CARVE_BLOCK_NAME", DefaultLanguageHighlighterColors.INSTANCE_FIELD)
+
+    /** Labels of reference links, footnotes, citations and abbreviations. */
+    val REFERENCE = key("CARVE_REFERENCE", DefaultLanguageHighlighterColors.STATIC_FIELD)
+
+    /** `@name` and `#tag`. */
+    val MENTION = key("CARVE_MENTION", DefaultLanguageHighlighterColors.METADATA)
+
+    /** Snippet definitions and uses, and include directives. */
+    val SNIPPET = key("CARVE_SNIPPET", DefaultLanguageHighlighterColors.CONSTANT)
 
     /** The color of a task box by its [state] character. */
     fun task(state: Char) = when (state) {

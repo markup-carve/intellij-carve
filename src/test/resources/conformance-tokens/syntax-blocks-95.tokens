@@ -1,4 +1,4 @@
 text\n -> source.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 .x -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve

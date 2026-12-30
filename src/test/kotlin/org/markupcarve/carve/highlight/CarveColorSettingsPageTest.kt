@@ -28,6 +28,18 @@ class CarveColorSettingsPageTest {
         CarveColors.QUOTE_MARKER,
         CarveColors.FENCE_MARKER,
         CarveColors.HIGHLIGHT,
+        CarveColors.HEADING_TEXT,
+        CarveColors.LINK_URL,
+        CarveColors.UNDERLINE,
+        CarveColors.INLINE_CODE,
+        CarveColors.MATH,
+        CarveColors.SCRIPT,
+        CarveColors.DEFINITION_TERM,
+        CarveColors.ATTRIBUTE,
+        CarveColors.BLOCK_NAME,
+        CarveColors.REFERENCE,
+        CarveColors.MENTION,
+        CarveColors.SNIPPET,
     )
 
     @Test

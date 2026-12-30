@@ -33,11 +33,7 @@ b -> source.carve markup.italic.carve markup.italic.carve
 /} -> source.carve markup.italic.carve keyword.control.italic.carve
  c_\n -> source.carve
 \n -> source.carve
-/ -> source.carve markup.italic.carve keyword.control.italic.carve
-a -> source.carve markup.italic.carve markup.italic.carve
-/b -> source.carve markup.italic.carve markup.italic.carve
-/ -> source.carve markup.italic.carve keyword.control.italic.carve
-\n -> source.carve
+/a/b/\n -> source.carve
 \n -> source.carve
 _a_b_\n -> source.carve
 \n -> source.carve
@@ -101,12 +97,7 @@ c -> source.carve markup.bold.carve markup.bold.carve
 * -> source.carve markup.bold.carve keyword.control.bold.carve
  d_\n -> source.carve
 \n -> source.carve
-//a/ and  -> source.carve
-/ -> source.carve markup.italic.carve keyword.control.italic.carve
-usr -> source.carve markup.italic.carve markup.italic.carve
-/local -> source.carve markup.italic.carve markup.italic.carve
-/ -> source.carve markup.italic.carve keyword.control.italic.carve
-\n -> source.carve
+//a/ and /usr/local/\n -> source.carve
 \n -> source.carve
 / -> source.carve markup.italic.carve keyword.control.italic.carve
 a  -> source.carve markup.italic.carve markup.italic.carve

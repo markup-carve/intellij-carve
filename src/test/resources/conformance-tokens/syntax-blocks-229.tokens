@@ -1,12 +1,12 @@
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 aligns -> source.carve meta.attributes.carve entity.other.attribute-name.carve
-= -> source.carve meta.attributes.carve
+= -> source.carve meta.attributes.carve punctuation.separator.key-value.carve
 "left,left,center" -> source.carve meta.attributes.carve string.quoted.double.attribute.carve
   -> source.carve meta.attributes.carve
 widths -> source.carve meta.attributes.carve entity.other.attribute-name.carve
-= -> source.carve meta.attributes.carve
+= -> source.carve meta.attributes.carve punctuation.separator.key-value.carve
 "25,25" -> source.carve meta.attributes.carve string.quoted.double.attribute.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 | -> source.carve markup.table.row.carve keyword.control.separator.table.carve
 = -> source.carve markup.table.row.carve keyword.control.table.header.carve

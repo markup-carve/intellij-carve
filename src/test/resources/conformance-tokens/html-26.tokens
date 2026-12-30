@@ -1,8 +1,8 @@
 ![ -> source.carve meta.image.inline.carve keyword.control.image.begin.carve
 a -> source.carve meta.image.inline.carve string.other.image.alt.carve
-]( -> source.carve meta.image.inline.carve
+]( -> source.carve meta.image.inline.carve keyword.control.image.end.carve
 a.png -> source.carve meta.image.inline.carve markup.underline.link.image.carve
-) -> source.carve meta.image.inline.carve
+) -> source.carve meta.image.inline.carve keyword.control.metadata.end.carve
 \n -> source.carve
 ^ -> source.carve markup.table.caption.carve keyword.control.caption.carve
   -> source.carve markup.table.caption.carve
@@ -11,9 +11,9 @@ Figure #: One -> source.carve markup.table.caption.carve string.unquoted.caption
 \n -> source.carve
 ![ -> source.carve meta.image.inline.carve keyword.control.image.begin.carve
 b -> source.carve meta.image.inline.carve string.other.image.alt.carve
-]( -> source.carve meta.image.inline.carve
+]( -> source.carve meta.image.inline.carve keyword.control.image.end.carve
 b.png -> source.carve meta.image.inline.carve markup.underline.link.image.carve
-) -> source.carve meta.image.inline.carve
+) -> source.carve meta.image.inline.carve keyword.control.metadata.end.carve
 \n -> source.carve
 ^ -> source.carve markup.table.caption.carve keyword.control.caption.carve
   -> source.carve markup.table.caption.carve
@@ -25,9 +25,9 @@ Figure -> source.carve markup.table.caption.carve string.unquoted.caption.carve 
 \n -> source.carve
 ![ -> source.carve meta.image.inline.carve keyword.control.image.begin.carve
 c -> source.carve meta.image.inline.carve string.other.image.alt.carve
-]( -> source.carve meta.image.inline.carve
+]( -> source.carve meta.image.inline.carve keyword.control.image.end.carve
 c.png -> source.carve meta.image.inline.carve markup.underline.link.image.carve
-) -> source.carve meta.image.inline.carve
+) -> source.carve meta.image.inline.carve keyword.control.metadata.end.carve
 \n -> source.carve
 ^ -> source.carve markup.table.caption.carve keyword.control.caption.carve
   -> source.carve markup.table.caption.carve
@@ -36,9 +36,9 @@ Fig. # Three -> source.carve markup.table.caption.carve string.unquoted.caption.
 \n -> source.carve
 ![ -> source.carve meta.image.inline.carve keyword.control.image.begin.carve
 d -> source.carve meta.image.inline.carve string.other.image.alt.carve
-]( -> source.carve meta.image.inline.carve
+]( -> source.carve meta.image.inline.carve keyword.control.image.end.carve
 d.png -> source.carve meta.image.inline.carve markup.underline.link.image.carve
-) -> source.carve meta.image.inline.carve
+) -> source.carve meta.image.inline.carve keyword.control.metadata.end.carve
 \n -> source.carve
 ^ -> source.carve markup.table.caption.carve keyword.control.caption.carve
   -> source.carve markup.table.caption.carve
@@ -47,9 +47,9 @@ figure #: Four -> source.carve markup.table.caption.carve string.unquoted.captio
 \n -> source.carve
 ![ -> source.carve meta.image.inline.carve keyword.control.image.begin.carve
 e -> source.carve meta.image.inline.carve string.other.image.alt.carve
-]( -> source.carve meta.image.inline.carve
+]( -> source.carve meta.image.inline.carve keyword.control.image.end.carve
 e.png -> source.carve meta.image.inline.carve markup.underline.link.image.carve
-) -> source.carve meta.image.inline.carve
+) -> source.carve meta.image.inline.carve keyword.control.metadata.end.carve
 \n -> source.carve
 ^ -> source.carve markup.table.caption.carve keyword.control.caption.carve
   -> source.carve markup.table.caption.carve

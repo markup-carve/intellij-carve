@@ -1,21 +1,21 @@
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 #fig-sun -> source.carve meta.attributes.carve entity.other.attribute-name.id.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 ![ -> source.carve meta.image.inline.carve keyword.control.image.begin.carve
 a -> source.carve meta.image.inline.carve string.other.image.alt.carve
-]( -> source.carve meta.image.inline.carve
+]( -> source.carve meta.image.inline.carve keyword.control.image.end.carve
 x.png -> source.carve meta.image.inline.carve markup.underline.link.image.carve
-) -> source.carve meta.image.inline.carve
+) -> source.carve meta.image.inline.carve keyword.control.metadata.end.carve
 \n -> source.carve
 ^ -> source.carve markup.table.caption.carve keyword.control.caption.carve
   -> source.carve markup.table.caption.carve
 Figure #: The sun -> source.carve markup.table.caption.carve string.unquoted.caption.carve
 \n -> source.carve
 \n -> source.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 #l1 -> source.carve meta.attributes.carve entity.other.attribute-name.id.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 ``` -> source.carve markup.raw.block.fenced.code.carve keyword.control.raw.begin.carve
 js -> source.carve markup.raw.block.fenced.code.carve entity.name.type.language.carve
@@ -37,9 +37,9 @@ q -> source.carve markup.quote.carve
 Someone -> source.carve markup.table.caption.carve string.unquoted.caption.carve
 \n -> source.carve
 \n -> source.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 #e1 -> source.carve meta.attributes.carve entity.other.attribute-name.id.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 $$ -> source.carve markup.other.math.display.carve keyword.control.math.carve
 ` -> source.carve markup.other.math.display.carve keyword.control.raw.carve

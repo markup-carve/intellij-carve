@@ -42,9 +42,10 @@ class CarveConstructAttributionTest {
 
     @Test
     fun footnoteDefinitionsAreNotLinkDefinitions() {
-        val scopes = scopesOf("[^note]: body text\n", "body")
-        assertTrue("footnote definition lost its identity: $scopes", scopes.contains("meta.footnote.definition.carve"))
-        assertFalse("footnote body was colored as a URL: $scopes", scopes.contains("markup.underline.link.carve"))
+        val source = "[^note]: body text\n"
+        val label = scopesOf(source, "note")
+        assertTrue("footnote definition lost its identity: $label", label.contains("meta.footnote.definition.carve"))
+        assertFalse("footnote body was colored as a URL", scopesOf(source, "body").contains("markup.underline.link.carve"))
     }
 
     @Test

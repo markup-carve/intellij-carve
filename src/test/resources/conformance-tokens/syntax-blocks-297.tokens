@@ -1,13 +1,21 @@
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 #intro -> source.carve meta.attributes.carve entity.other.attribute-name.id.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 :: -> source.carve meta.extension.leaf.carve keyword.control.extension.carve
 youtube -> source.carve meta.extension.leaf.carve entity.name.function.extension.carve
 [ -> source.carve meta.extension.leaf.carve keyword.control.extension.carve
 dQw4w9WgXcQ -> source.carve meta.extension.leaf.carve string.unquoted.extension.carve
 ] -> source.carve meta.extension.leaf.carve keyword.control.extension.carve
-{title="Never gonna give you up" width=640} -> source.carve meta.extension.leaf.carve meta.attributes.carve
+{ -> source.carve meta.extension.leaf.carve meta.attributes.carve punctuation.definition.attributes.carve
+title -> source.carve meta.extension.leaf.carve meta.attributes.carve entity.other.attribute-name.carve
+= -> source.carve meta.extension.leaf.carve meta.attributes.carve punctuation.separator.key-value.carve
+"Never gonna give you up" -> source.carve meta.extension.leaf.carve meta.attributes.carve string.quoted.double.attribute.carve
+  -> source.carve meta.extension.leaf.carve meta.attributes.carve
+width -> source.carve meta.extension.leaf.carve meta.attributes.carve entity.other.attribute-name.carve
+= -> source.carve meta.extension.leaf.carve meta.attributes.carve punctuation.separator.key-value.carve
+640 -> source.carve meta.extension.leaf.carve meta.attributes.carve string.unquoted.attribute.carve
+} -> source.carve meta.extension.leaf.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 \n -> source.carve
 :: -> source.carve meta.extension.leaf.carve keyword.control.extension.carve

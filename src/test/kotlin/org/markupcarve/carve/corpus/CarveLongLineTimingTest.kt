@@ -55,4 +55,28 @@ class CarveLongLineTimingTest {
         assertFast("list item of /a ", "- " + "/a ".repeat(4000) + "\n")
         assertFast("caption of {*a {/b ", "^ " + "{*a {/b ".repeat(400) + "\n")
     }
+
+    @Test
+    fun attributeCodeAndDefinitionShapes() {
+        for (count in listOf(1000, 2000)) {
+            for ((shape, line) in listOf(
+                "stray backtick runs" to (1..count / 40).joinToString(" ") { "`".repeat(it % 40 + 1) + "a" },
+                "backtick runs of one length" to "a ` b `` ".repeat(count),
+                "boolean attributes" to "[a]{" + "open ".repeat(count) + "}",
+                "extension attributes" to ":kbd[a]{.c k=v}".repeat(count / 4),
+                "open extension attributes" to ":kbd[a]{.c ".repeat(count),
+                "paths" to "/a/b ".repeat(count),
+                "digit classes" to "[r]: /u {" + ".1 ".repeat(count),
+                "extension digit classes" to ":kbd[a]{" + ".-1 #2 ".repeat(count) + "|",
+                "row below a stray backtick" to "a `b\n" + "| {a ".repeat(count),
+                "long language tag" to "[r]: /u {:" + "ab-".repeat(count),
+                "definition title" to "[r]: /u \"" + "\\\"a ".repeat(count),
+                "aligned cells" to "|{>}{.c .d} a ".repeat(count / 4) + "|",
+                "open aligned cell" to "|{>" + " .c".repeat(count),
+                "ordered task" to "1. [x] ".repeat(count),
+            )) {
+                assertFast("$shape x$count", line + "\n")
+            }
+        }
+    }
 }

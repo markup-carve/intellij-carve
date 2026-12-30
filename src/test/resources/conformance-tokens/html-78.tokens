@@ -6,20 +6,20 @@
   -> source.carve markup.quote.carve
 ![ -> source.carve markup.quote.carve meta.image.inline.carve keyword.control.image.begin.carve
 a -> source.carve markup.quote.carve meta.image.inline.carve string.other.image.alt.carve
-]( -> source.carve markup.quote.carve meta.image.inline.carve
+]( -> source.carve markup.quote.carve meta.image.inline.carve keyword.control.image.end.carve
 y.png -> source.carve markup.quote.carve meta.image.inline.carve markup.underline.link.image.carve
-) -> source.carve markup.quote.carve meta.image.inline.carve
+) -> source.carve markup.quote.carve meta.image.inline.carve keyword.control.metadata.end.carve
 \n -> source.carve
 \n -> source.carve
 - -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
   -> source.carve markup.list.unnumbered.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 #i -> source.carve meta.attributes.carve entity.other.attribute-name.id.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
    -> source.carve
 ![ -> source.carve meta.image.inline.carve keyword.control.image.begin.carve
 b -> source.carve meta.image.inline.carve string.other.image.alt.carve
-]( -> source.carve meta.image.inline.carve
+]( -> source.carve meta.image.inline.carve keyword.control.image.end.carve
 z.png -> source.carve meta.image.inline.carve markup.underline.link.image.carve
-) -> source.carve meta.image.inline.carve
+) -> source.carve meta.image.inline.carve keyword.control.metadata.end.carve

@@ -12,7 +12,6 @@ a -> source.carve meta.link.inline.carve string.other.link.title.carve
 ] -> source.carve meta.link.inline.carve keyword.control.link.end.carve
 ( -> source.carve meta.link.inline.carve keyword.control.metadata.begin.carve
 /u -> source.carve meta.link.inline.carve markup.underline.link.carve
- " -> source.carve meta.link.inline.carve
-it's -> source.carve meta.link.inline.carve string.quoted.double.link-title.carve
-" -> source.carve meta.link.inline.carve
+  -> source.carve meta.link.inline.carve
+"it's" -> source.carve meta.link.inline.carve string.quoted.double.link-title.carve
 ) -> source.carve meta.link.inline.carve keyword.control.metadata.end.carve

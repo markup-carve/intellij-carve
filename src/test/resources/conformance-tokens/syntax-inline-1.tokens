@@ -6,4 +6,4 @@ b* and  -> source.carve
 c\n -> source.carve markup.raw.inline.carve markup.raw.inline.content.carve
 \n -> source.carve
 d -> source.carve
-` -> source.carve markup.raw.inline.carve keyword.control.raw.carve
+` -> source.carve

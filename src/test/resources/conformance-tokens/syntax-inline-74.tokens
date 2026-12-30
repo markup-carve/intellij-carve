@@ -1,30 +1,32 @@
-[ -> source.carve meta.link.reference.carve
+[ -> source.carve meta.link.reference.carve keyword.control.link.begin.carve
 a -> source.carve meta.link.reference.carve string.other.link.title.carve
-][ -> source.carve meta.link.reference.carve
+] -> source.carve meta.link.reference.carve keyword.control.link.end.carve
+[ -> source.carve meta.link.reference.carve keyword.control.reference.begin.carve
 r -> source.carve meta.link.reference.carve entity.name.reference.link.carve
-] -> source.carve meta.link.reference.carve
+] -> source.carve meta.link.reference.carve keyword.control.reference.end.carve
  and  -> source.carve
-[ -> source.carve meta.link.reference.carve
+[ -> source.carve meta.link.reference.carve keyword.control.link.begin.carve
 b -> source.carve meta.link.reference.carve string.other.link.title.carve
-][ -> source.carve meta.link.reference.carve
+] -> source.carve meta.link.reference.carve keyword.control.link.end.carve
+[ -> source.carve meta.link.reference.carve keyword.control.reference.begin.carve
 r -> source.carve meta.link.reference.carve entity.name.reference.link.carve
-] -> source.carve meta.link.reference.carve
-{ -> source.carve meta.attributes.carve
+] -> source.carve meta.link.reference.carve keyword.control.reference.end.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 .own -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
   -> source.carve meta.attributes.carve
 k -> source.carve meta.attributes.carve entity.other.attribute-name.carve
-= -> source.carve meta.attributes.carve
+= -> source.carve meta.attributes.carve punctuation.separator.key-value.carve
 2 -> source.carve meta.attributes.carve string.unquoted.attribute.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 \n -> source.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 .def -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
   -> source.carve meta.attributes.carve
 k -> source.carve meta.attributes.carve entity.other.attribute-name.carve
-= -> source.carve meta.attributes.carve
+= -> source.carve meta.attributes.carve punctuation.separator.key-value.carve
 1 -> source.carve meta.attributes.carve string.unquoted.attribute.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 [r]: -> source.carve meta.link.reference.definition.carve entity.name.reference.link.carve
   -> source.carve meta.link.reference.definition.carve

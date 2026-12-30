@@ -4,6 +4,6 @@ x -> source.carve markup.raw.inline.passthrough.carve markup.raw.inline.content.
 {= -> source.carve markup.raw.inline.passthrough.carve keyword.control.raw.format.begin.carve
 html -> source.carve markup.raw.inline.passthrough.carve entity.name.type.format.carve
 } -> source.carve markup.raw.inline.passthrough.carve keyword.control.raw.format.end.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 .c -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve

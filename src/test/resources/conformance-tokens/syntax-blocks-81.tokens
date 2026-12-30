@@ -11,7 +11,8 @@ b -> source.carve entity.name.reference.footnote.carve variable.parameter.footno
 .\n -> source.carve
 \n -> source.carve
 [^a]: -> source.carve meta.footnote.definition.carve entity.name.reference.footnote.carve
- first -> source.carve meta.footnote.definition.carve
-\n -> source.carve
+  -> source.carve meta.footnote.definition.carve
+first\n -> source.carve
 [^b]: -> source.carve meta.footnote.definition.carve entity.name.reference.footnote.carve
- second -> source.carve meta.footnote.definition.carve
+  -> source.carve meta.footnote.definition.carve
+second -> source.carve

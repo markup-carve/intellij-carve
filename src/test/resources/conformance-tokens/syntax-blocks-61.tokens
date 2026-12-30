@@ -5,10 +5,9 @@
 \n -> source.carve
   p\n -> source.carve
 -  -> source.carve
-``` -> source.carve markup.raw.inline.carve keyword.control.raw.carve
-\n -> source.carve markup.raw.inline.carve markup.raw.inline.content.carve
-  code\n -> source.carve markup.raw.inline.carve markup.raw.inline.content.carve
-   -> source.carve markup.raw.inline.carve markup.raw.inline.content.carve
-``` -> source.carve markup.raw.inline.carve keyword.control.raw.carve
-\n -> source.carve
-  p2 -> source.carve
+```\n -> source.carve
+  code\n -> source.carve
+   -> source.carve markup.raw.block.fenced.code.carve
+``` -> source.carve markup.raw.block.fenced.code.carve keyword.control.raw.begin.carve
+\n -> source.carve markup.raw.block.fenced.code.carve
+  p2 -> source.carve markup.raw.block.fenced.code.carve

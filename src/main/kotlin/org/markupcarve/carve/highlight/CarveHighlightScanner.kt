@@ -11,13 +11,13 @@ import org.jetbrains.plugins.textmate.language.syntax.highlighting.TextMateHighl
 import org.jetbrains.plugins.textmate.language.syntax.lexer.TextMateElementType
 import org.jetbrains.plugins.textmate.language.syntax.lexer.TextMateScope
 
-/** Finds highlight bodies and table markers using the same TextMate lexer as the editor. */
+/** Finds highlight bodies and the tokens with a color of their own using the same TextMate lexer as the editor. */
 object CarveHighlightScanner {
     private val highlighters = ThreadLocal.withInitial { mutableMapOf<String, SyntaxHighlighter>() }
 
-    data class ScanResult(val highlights: List<TextRange>, val tableMarkers: List<CarveMarkerScanner.Span>)
+    data class ScanResult(val highlights: List<TextRange>, val markers: List<CarveMarkerScanner.Span>)
 
-    fun scanWithTableMarkers(text: String, project: Project?, file: VirtualFile): ScanResult {
+    fun scanWithMarkers(text: String, project: Project?, file: VirtualFile): ScanResult {
         val key = file.extension.orEmpty().lowercase()
         val cache = highlighters.get()
         val highlighter = cache[key] ?: TextMateSyntaxHighlighterFactory().getSyntaxHighlighter(project, file).also {
@@ -25,15 +25,15 @@ object CarveHighlightScanner {
             // would disable Carve highlights on this thread until the IDE restarts.
             if (it is TextMateHighlighter) cache[key] = it
         }
-        return scanWithTableMarkers(text, highlighter)
+        return scanWithMarkers(text, highlighter)
     }
 
     internal fun scan(text: String, highlighter: SyntaxHighlighter): List<TextRange> =
-        scanWithTableMarkers(text, highlighter).highlights
+        scanWithMarkers(text, highlighter).highlights
 
-    internal fun scanWithTableMarkers(text: String, highlighter: SyntaxHighlighter): ScanResult {
+    internal fun scanWithMarkers(text: String, highlighter: SyntaxHighlighter): ScanResult {
         val ranges = ArrayList<TextRange>()
-        val tableMarkers = ArrayList<CarveMarkerScanner.Span>()
+        val markers = ArrayList<CarveMarkerScanner.Span>()
         val lexer = highlighter.highlightingLexer
         lexer.start(text)
         while (lexer.tokenType != null) {
@@ -43,27 +43,25 @@ object CarveHighlightScanner {
                 if (token.scope.contains(HIGHLIGHT_SCOPE) && !token.scope.contains(HIGHLIGHT_DELIMITER_SCOPE)) {
                     ranges += TextRange(lexer.tokenStart, lexer.tokenEnd)
                 }
-                tableKey(token.scope)?.let { key ->
+                colorKey(token.scope)?.let { key ->
                     // The grammar's bare-header capture is `|=` as one token. The pipe has
                     // its own marker colour from CarveMarkerScanner; colour only the `=`.
                     val start = lexer.tokenStart + if (key == CarveColors.TABLE_HEADER && text[lexer.tokenStart] == '|') 1 else 0
                     if (start < lexer.tokenEnd) {
-                        tableMarkers += CarveMarkerScanner.Span(TextRange(start, lexer.tokenEnd), key)
+                        markers += CarveMarkerScanner.Span(TextRange(start, lexer.tokenEnd), key)
                     }
                 }
             }
             lexer.advance()
         }
-        return ScanResult(ranges, tableMarkers)
+        return ScanResult(ranges, markers)
     }
 
-    private fun tableKey(scope: TextMateScope): TextAttributesKey? = when {
-        scope.contains("keyword.control.table.header.carve") -> CarveColors.TABLE_HEADER
-        scope.contains("keyword.control.table.alignment.carve") -> CarveColors.TABLE_ALIGNMENT
-        scope.contains("keyword.control.table.rowspan.carve") ||
-            scope.contains("keyword.control.table.colspan.carve") -> CarveColors.TABLE_SPAN
-        scope.contains("keyword.control.table.separator.carve") -> CarveColors.TABLE_PIPE
-        else -> null
+    /** The key of the innermost scope. The TextMate theme has no visible color for these. */
+    internal fun colorKey(scope: TextMateScope): TextAttributesKey? {
+        // An embedded language keeps its own colors.
+        val name = scope.scopeName?.toString()?.takeIf { it.endsWith(".carve") } ?: return null
+        return KEYS.firstOrNull { (prefix, _) -> "$name.".startsWith("$prefix.") }?.second
     }
 
     private fun TextMateScope.contains(name: String): Boolean {
@@ -84,6 +82,40 @@ object CarveHighlightScanner {
         return false
     }
 
+    private val KEYS = listOf(
+        "keyword.control.table.header" to CarveColors.TABLE_HEADER,
+        "keyword.control.table.alignment" to CarveColors.TABLE_ALIGNMENT,
+        "keyword.control.table.rowspan" to CarveColors.TABLE_SPAN,
+        "keyword.control.table.colspan" to CarveColors.TABLE_SPAN,
+        "keyword.control.table.separator" to CarveColors.TABLE_PIPE,
+        "entity.name.section.include" to CarveColors.SNIPPET,
+        "entity.name.section" to CarveColors.HEADING_TEXT,
+        "markup.underline.link" to CarveColors.LINK_URL,
+        "markup.underline.text" to CarveColors.UNDERLINE,
+        "markup.raw.inline.content" to CarveColors.INLINE_CODE,
+        "markup.other.math.content" to CarveColors.MATH,
+        "markup.superscript" to CarveColors.SCRIPT,
+        "markup.subscript" to CarveColors.SCRIPT,
+        "entity.name.tag.definition.term" to CarveColors.DEFINITION_TERM,
+        "entity.other.attribute-name" to CarveColors.ATTRIBUTE,
+        "punctuation.definition.attributes" to CarveColors.ATTRIBUTE,
+        "punctuation.separator.key-value" to CarveColors.ATTRIBUTE,
+        "entity.name.type" to CarveColors.BLOCK_NAME,
+        "entity.name.label" to CarveColors.BLOCK_NAME,
+        "entity.name.function.extension" to CarveColors.BLOCK_NAME,
+        "entity.name.citation" to CarveColors.REFERENCE,
+        "entity.name.reference" to CarveColors.REFERENCE,
+        "entity.name.abbreviation" to CarveColors.REFERENCE,
+        "variable.parameter.footnote" to CarveColors.REFERENCE,
+        "variable.parameter.citation" to CarveColors.REFERENCE,
+        "variable.parameter.mention" to CarveColors.MENTION,
+        "variable.parameter.tag" to CarveColors.MENTION,
+        "punctuation.definition.tag" to CarveColors.MENTION,
+        "punctuation.separator.carve" to CarveColors.SNIPPET,
+        "variable.parameter.include" to CarveColors.SNIPPET,
+        "punctuation.definition.snippet" to CarveColors.SNIPPET,
+        "variable.other.snippet" to CarveColors.SNIPPET,
+    )
     private const val HIGHLIGHT_SCOPE = "markup.changed.carve"
     private const val HIGHLIGHT_DELIMITER_SCOPE = "keyword.control.highlight.carve"
 }

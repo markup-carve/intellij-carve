@@ -1,6 +1,6 @@
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 #intro -> source.carve meta.attributes.carve entity.other.attribute-name.id.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 # -> source.carve markup.heading.carve keyword.control.heading.carve
   -> source.carve markup.heading.carve
@@ -19,6 +19,6 @@ Intro -> source.carve markup.underline.link.cross-reference.carve
 </# -> source.carve keyword.control.link.begin.carve
 intro -> source.carve markup.underline.link.cross-reference.carve
 > -> source.carve keyword.control.link.end.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 .c -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve

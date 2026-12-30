@@ -21,7 +21,7 @@ class CarveHighlightScannerTest {
             override fun getTokenHighlights(tokenType: IElementType?) = TextAttributesKey.EMPTY_ARRAY
         }
 
-        val markers = CarveHighlightScanner.scanWithTableMarkers(source, highlighter).tableMarkers
+        val markers = CarveHighlightScanner.scanWithMarkers(source, highlighter).markers
             .map { source.substring(it.range.startOffset, it.range.endOffset) to it.key }
 
         assertEquals(0, markers.count { it.second == CarveColors.TABLE_PIPE })
@@ -41,7 +41,7 @@ class CarveHighlightScannerTest {
             override fun getTokenHighlights(tokenType: IElementType?) = TextAttributesKey.EMPTY_ARRAY
         }
 
-        val markers = CarveHighlightScanner.scanWithTableMarkers(source, highlighter).tableMarkers
+        val markers = CarveHighlightScanner.scanWithMarkers(source, highlighter).markers
             .map { source.substring(it.range.startOffset, it.range.endOffset) to it.key }
 
         assertEquals(listOf("=", "=", "=", "="), markers.filter { it.second == CarveColors.TABLE_HEADER }.map { it.first })
@@ -61,7 +61,7 @@ class CarveHighlightScannerTest {
             override fun getTokenHighlights(tokenType: IElementType?) = TextAttributesKey.EMPTY_ARRAY
         }
 
-        val markers = CarveHighlightScanner.scanWithTableMarkers(source, highlighter).tableMarkers
+        val markers = CarveHighlightScanner.scanWithMarkers(source, highlighter).markers
             .map { source.substring(it.range.startOffset, it.range.endOffset) to it.key }
 
         assertEquals(emptyList<String>(), markers.filter { it.second == CarveColors.TABLE_ALIGNMENT }.map { it.first })

@@ -2,21 +2,15 @@
   -> source.carve meta.link.reference.definition.carve
 /u -> source.carve meta.link.reference.definition.carve markup.underline.link.carve
   -> source.carve meta.link.reference.definition.carve
-{ -> source.carve meta.link.reference.definition.carve meta.attributes.carve
+{ -> source.carve meta.link.reference.definition.carve meta.attributes.carve punctuation.definition.attributes.carve
 .c -> source.carve meta.link.reference.definition.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve meta.link.reference.definition.carve meta.attributes.carve
+} -> source.carve meta.link.reference.definition.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 \n -> source.carve
-[b]: -> source.carve meta.link.reference.definition.carve entity.name.reference.link.carve
-  -> source.carve meta.link.reference.definition.carve
-/v -> source.carve meta.link.reference.definition.carve markup.underline.link.carve
-\t{.c}\n -> source.carve
+[b]: /v\t{.c}\n -> source.carve
 \n -> source.carve
-[c]: -> source.carve meta.link.reference.definition.carve entity.name.reference.link.carve
-  -> source.carve meta.link.reference.definition.carve
-/w -> source.carve meta.link.reference.definition.carve markup.underline.link.carve
- \t -> source.carve
-{ -> source.carve meta.attributes.carve
+[c]: /w \t -> source.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 .c -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
