@@ -2,9 +2,9 @@
  a  -> source.carve markup.table.row.carve
 | -> source.carve markup.table.row.carve keyword.control.separator.table.carve
 \n -> source.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 .x -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 ^ -> source.carve markup.table.caption.carve keyword.control.caption.carve
   -> source.carve markup.table.caption.carve

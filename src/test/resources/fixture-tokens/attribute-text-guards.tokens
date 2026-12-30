@@ -16,9 +16,9 @@ x -> source.carve
 [ -> source.carve meta.span.inline.carve keyword.control.span.begin.carve
 y -> source.carve meta.span.inline.carve string.other.span.carve
 ] -> source.carve meta.span.inline.carve keyword.control.span.end.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 .d -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 \n -> source.carve
 \\\\ -> source.carve
@@ -110,16 +110,16 @@ x -> source.carve meta.link.inline.carve string.other.link.title.carve
 ( -> source.carve meta.link.inline.carve keyword.control.metadata.begin.carve
 u -> source.carve meta.link.inline.carve markup.underline.link.carve
 ) -> source.carve meta.link.inline.carve keyword.control.metadata.end.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 .c -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 \n -> source.carve
 \\\\ -> source.carve constant.character.escape.carve
 [ -> source.carve meta.span.inline.carve keyword.control.span.begin.carve
 x -> source.carve meta.span.inline.carve string.other.span.carve
 ] -> source.carve meta.span.inline.carve keyword.control.span.end.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 .c -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve

@@ -26,17 +26,17 @@
 \n -> source.carve
 \n -> source.carve
 | -> source.carve markup.table.row.carve keyword.control.separator.table.carve
-{ -> source.carve markup.table.row.carve meta.attributes.carve
+{ -> source.carve markup.table.row.carve meta.attributes.carve punctuation.definition.attributes.carve
 #x -> source.carve markup.table.row.carve meta.attributes.carve entity.other.attribute-name.id.carve
-} -> source.carve markup.table.row.carve meta.attributes.carve
+} -> source.carve markup.table.row.carve meta.attributes.carve punctuation.definition.attributes.carve
  =R  -> source.carve markup.table.row.carve
 | -> source.carve markup.table.row.carve keyword.control.separator.table.carve
 \n -> source.carve
 \n -> source.carve
 | -> source.carve markup.table.row.carve keyword.control.separator.table.carve
-{ -> source.carve markup.table.row.carve meta.attributes.carve
+{ -> source.carve markup.table.row.carve meta.attributes.carve punctuation.definition.attributes.carve
 #x -> source.carve markup.table.row.carve meta.attributes.carve entity.other.attribute-name.id.carve
-} -> source.carve markup.table.row.carve meta.attributes.carve
+} -> source.carve markup.table.row.carve meta.attributes.carve punctuation.definition.attributes.carve
 =R -> source.carve markup.table.row.carve
 | -> source.carve markup.table.row.carve keyword.control.separator.table.carve
 \n -> source.carve
@@ -105,23 +105,27 @@ v? reversed  -> source.carve markup.table.row.carve
 \n -> source.carve
 \n -> source.carve
 |= -> source.carve markup.table.row.carve keyword.control.table.header.carve
-{ -> source.carve markup.table.row.carve meta.attributes.carve
+{ -> source.carve markup.table.row.carve meta.attributes.carve punctuation.definition.attributes.carve
 #x -> source.carve markup.table.row.carve meta.attributes.carve entity.other.attribute-name.id.carve
-} -> source.carve markup.table.row.carve meta.attributes.carve
+} -> source.carve markup.table.row.carve meta.attributes.carve punctuation.definition.attributes.carve
  R  -> source.carve markup.table.row.carve
 | -> source.carve markup.table.row.carve keyword.control.separator.table.carve
 \n -> source.carve
 \n -> source.carve
 |= -> source.carve markup.table.row.carve keyword.control.table.header.carve
-{not attrs} -> source.carve markup.table.row.carve meta.attributes.carve
+{ -> source.carve markup.table.row.carve meta.attributes.carve punctuation.definition.attributes.carve
+not -> source.carve markup.table.row.carve meta.attributes.carve entity.other.attribute-name.boolean.carve
+  -> source.carve markup.table.row.carve meta.attributes.carve
+attrs -> source.carve markup.table.row.carve meta.attributes.carve entity.other.attribute-name.boolean.carve
+} -> source.carve markup.table.row.carve meta.attributes.carve punctuation.definition.attributes.carve
  x  -> source.carve markup.table.row.carve
 | -> source.carve markup.table.row.carve keyword.control.separator.table.carve
 \n -> source.carve
 \n -> source.carve
 |= -> source.carve markup.table.row.carve keyword.control.table.header.carve
-{ -> source.carve markup.table.row.carve meta.attributes.carve
+{ -> source.carve markup.table.row.carve meta.attributes.carve punctuation.definition.attributes.carve
 #ok -> source.carve markup.table.row.carve meta.attributes.carve entity.other.attribute-name.id.carve
-} -> source.carve markup.table.row.carve meta.attributes.carve
+} -> source.carve markup.table.row.carve meta.attributes.carve punctuation.definition.attributes.carve
  x  -> source.carve markup.table.row.carve
 | -> source.carve markup.table.row.carve keyword.control.separator.table.carve
 \n -> source.carve
@@ -147,9 +151,9 @@ a -> source.carve markup.table.row.carve markup.inserted.critic.carve markup.ins
 \n -> source.carve
 | -> source.carve markup.table.row.carve keyword.control.separator.table.carve
 > -> source.carve markup.table.row.carve
-{ -> source.carve markup.table.row.carve meta.attributes.carve
+{ -> source.carve markup.table.row.carve meta.attributes.carve punctuation.definition.attributes.carve
 .num -> source.carve markup.table.row.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve markup.table.row.carve meta.attributes.carve
+} -> source.carve markup.table.row.carve meta.attributes.carve punctuation.definition.attributes.carve
  9  -> source.carve markup.table.row.carve
 | -> source.carve markup.table.row.carve keyword.control.separator.table.carve
 \n -> source.carve

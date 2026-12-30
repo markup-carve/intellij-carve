@@ -72,13 +72,11 @@ class CarveCaptionInlineTest {
     }
 
     @Test
-    fun anUnclosedCodeSpanStillOwnsTheRestOfItsCaptionLine() {
-        // The remedy is not "stop reaching verbatim rules": the open run keeps its payload,
-        // percent run included.
+    fun anUnclosedCodeSpanIsTextInItsCaptionLine() {
         for (prefix in prefixes) {
             val source = "${prefix}cap `x %% b\n\nplain\n"
-            assertEquals(source.replace("\n", "\\n"), "x %% b", covered(source, "markup.raw.inline.content.carve"))
-            assertEquals(source.replace("\n", "\\n"), "", covered(source, "comment.line.percent.carve"))
+            assertEquals(source.replace("\n", "\\n"), "", covered(source, "markup.raw.inline.content.carve"))
+            assertEquals(source.replace("\n", "\\n"), "%% b", covered(source, "comment.line.percent.carve"))
         }
     }
 

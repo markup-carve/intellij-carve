@@ -1,14 +1,16 @@
-[ -> source.carve meta.link.reference.carve
+[ -> source.carve meta.link.reference.carve keyword.control.link.begin.carve
 x -> source.carve meta.link.reference.carve string.other.link.title.carve
-][ -> source.carve meta.link.reference.carve
+] -> source.carve meta.link.reference.carve keyword.control.link.end.carve
+[ -> source.carve meta.link.reference.carve keyword.control.reference.begin.carve
 foo  bar -> source.carve meta.link.reference.carve entity.name.reference.link.carve
-] -> source.carve meta.link.reference.carve
+] -> source.carve meta.link.reference.carve keyword.control.reference.end.carve
  and  -> source.carve
-[ -> source.carve meta.link.reference.carve
+[ -> source.carve meta.link.reference.carve keyword.control.link.begin.carve
 x -> source.carve meta.link.reference.carve string.other.link.title.carve
-][ -> source.carve meta.link.reference.carve
+] -> source.carve meta.link.reference.carve keyword.control.link.end.carve
+[ -> source.carve meta.link.reference.carve keyword.control.reference.begin.carve
 Foo -> source.carve meta.link.reference.carve entity.name.reference.link.carve
-] -> source.carve meta.link.reference.carve
+] -> source.carve meta.link.reference.carve keyword.control.reference.end.carve
 \n -> source.carve
 \n -> source.carve
 [foo bar]: -> source.carve meta.link.reference.definition.carve entity.name.reference.link.carve

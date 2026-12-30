@@ -8,9 +8,9 @@ Title -> source.carve
 " -> source.carve keyword.control.smartquote.carve
 \n -> source.carve
    -> source.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 .c -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 \n -> source.carve
 See [a]. -> source.carve

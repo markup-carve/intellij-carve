@@ -6,6 +6,6 @@ The Title -> source.carve markup.heading.carve entity.name.section.carve
 ![ -> source.carve meta.image.reference.carve keyword.control.image.begin.carve
 x -> source.carve meta.image.reference.carve string.other.image.alt.carve
 ] -> source.carve meta.image.reference.carve keyword.control.image.end.carve
-[ -> source.carve meta.image.reference.carve
+[ -> source.carve meta.image.reference.carve keyword.control.reference.begin.carve
 The Title -> source.carve meta.image.reference.carve entity.name.reference.link.carve
-] -> source.carve meta.image.reference.carve
+] -> source.carve meta.image.reference.carve keyword.control.reference.end.carve

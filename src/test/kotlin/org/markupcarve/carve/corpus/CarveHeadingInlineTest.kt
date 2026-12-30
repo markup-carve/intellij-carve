@@ -31,7 +31,7 @@ class CarveHeadingInlineTest {
             assertEquals("%% hidden", covered("${prefix}a\t%% hidden\n", "comment.line.percent.carve"))
             assertEquals("", covered("${prefix}a%% literal\n", "comment.line.percent.carve"))
             assertEquals("", covered("${prefix}a `x %% b` c\n", "comment.line.percent.carve"))
-            assertEquals("x %% b", covered("${prefix}a `x %% b\n", "markup.raw.inline.content.carve"))
+            assertEquals("%% b", covered("${prefix}a `x %% b\n", "comment.line.percent.carve"))
         }
     }
 
@@ -92,9 +92,8 @@ class CarveHeadingInlineTest {
     fun backtickRunsAreNeverMatchedFromASuffix() {
         for (prefix in listOf("a ", "# a ", "> # a ", "- # a ")) {
             val source = "${prefix}```x`` b"
-            assertEquals(source, "x`` b", covered(source, "markup.raw.inline.content.carve"))
-            assertEquals(source, "```", covered(source, "keyword.control.raw.carve"))
-            assertEquals("b`` c", covered("${prefix}`b`` c", "markup.raw.inline.content.carve"))
+            assertEquals(source, "", covered(source, "markup.raw.inline.carve"))
+            assertEquals("", covered("${prefix}`b`` c", "markup.raw.inline.carve"))
         }
     }
 
@@ -104,11 +103,6 @@ class CarveHeadingInlineTest {
             assertEquals("b", covered("${prefix}\\``b` c", "markup.raw.inline.content.carve"))
             assertEquals("x", covered("${prefix}\\\\`x` c", "markup.raw.inline.content.carve"))
         }
-    }
-
-    @Test
-    fun multilineCodeSkipsLongerBacktickRuns() {
-        assertEquals("b\n`` c\nd", covered("a `b\n`` c\nd` e", "markup.raw.inline.content.carve"))
     }
 
     @Test

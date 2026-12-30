@@ -1,3 +1,4 @@
 . -> source.carve markup.list.numbered.carve keyword.control.list.begin.carve
   -> source.carve markup.list.numbered.carve
-[x] . x -> source.carve
+[x]  -> source.carve markup.list.numbered.carve keyword.control.task-list.carve
+. x -> source.carve

@@ -9,6 +9,6 @@
 /v -> source.carve meta.link.inline.carve markup.underline.link.carve
 ) -> source.carve meta.link.inline.carve keyword.control.metadata.end.carve
 ] -> source.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 .c -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve

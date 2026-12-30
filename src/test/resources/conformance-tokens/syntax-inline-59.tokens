@@ -1,14 +1,14 @@
 [ -> source.carve meta.span.inline.carve keyword.control.span.begin.carve
 text -> source.carve meta.span.inline.carve string.other.span.carve
 ] -> source.carve meta.span.inline.carve keyword.control.span.end.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 .c -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
  and  -> source.carve
 [ -> source.carve meta.span.inline.carve keyword.control.span.begin.carve
 a /b/ c -> source.carve meta.span.inline.carve string.other.span.carve
 ] -> source.carve meta.span.inline.carve keyword.control.span.end.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 #i -> source.carve meta.attributes.carve entity.other.attribute-name.id.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
  and [text] {.c} and [text] -> source.carve

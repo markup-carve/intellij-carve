@@ -1,4 +1,6 @@
 [ -> source.carve meta.span.inline.carve keyword.control.span.begin.carve
 a -> source.carve meta.span.inline.carve string.other.span.carve
 ] -> source.carve meta.span.inline.carve keyword.control.span.end.carve
-{abbr} -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
+abbr -> source.carve meta.attributes.carve entity.other.attribute-name.boolean.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve

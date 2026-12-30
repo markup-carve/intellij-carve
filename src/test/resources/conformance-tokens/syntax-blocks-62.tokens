@@ -1,4 +1,6 @@
-{loose} -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
+loose -> source.carve meta.attributes.carve entity.other.attribute-name.boolean.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 - -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
   -> source.carve markup.list.unnumbered.carve

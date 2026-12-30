@@ -26,9 +26,9 @@ code\n -> source.carve markup.raw.block.fenced.code.carve meta.embedded.block.ja
 ::: -> source.carve markup.other.div.carve keyword.control.div.carve
   -> source.carve markup.other.div.carve
 note -> source.carve markup.other.div.carve entity.name.type.div.carve
-{ -> source.carve markup.other.div.carve meta.attributes.carve
+{ -> source.carve markup.other.div.carve meta.attributes.carve punctuation.definition.attributes.carve
 .x -> source.carve markup.other.div.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve markup.other.div.carve meta.attributes.carve
+} -> source.carve markup.other.div.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 n\n -> source.carve
 ::: -> source.carve markup.other.div.carve keyword.control.div.carve

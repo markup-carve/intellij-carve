@@ -1,18 +1,18 @@
 | -> source.carve markup.table.row.carve keyword.control.separator.table.carve
-{ -> source.carve markup.table.row.carve meta.attributes.carve
+{ -> source.carve markup.table.row.carve meta.attributes.carve punctuation.definition.attributes.carve
 rowspan -> source.carve markup.table.row.carve meta.attributes.carve entity.other.attribute-name.carve
-= -> source.carve markup.table.row.carve meta.attributes.carve
+= -> source.carve markup.table.row.carve meta.attributes.carve punctuation.separator.key-value.carve
 2 -> source.carve markup.table.row.carve meta.attributes.carve string.unquoted.attribute.carve
-} -> source.carve markup.table.row.carve meta.attributes.carve
+} -> source.carve markup.table.row.carve meta.attributes.carve punctuation.definition.attributes.carve
  a  -> source.carve markup.table.row.carve
 | -> source.carve markup.table.row.carve keyword.control.separator.table.carve
-{ -> source.carve markup.table.row.carve meta.attributes.carve
+{ -> source.carve markup.table.row.carve meta.attributes.carve punctuation.definition.attributes.carve
 ColSpan -> source.carve markup.table.row.carve meta.attributes.carve entity.other.attribute-name.carve
-= -> source.carve markup.table.row.carve meta.attributes.carve
+= -> source.carve markup.table.row.carve meta.attributes.carve punctuation.separator.key-value.carve
 3 -> source.carve markup.table.row.carve meta.attributes.carve string.unquoted.attribute.carve
   -> source.carve markup.table.row.carve meta.attributes.carve
 .wide -> source.carve markup.table.row.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve markup.table.row.carve meta.attributes.carve
+} -> source.carve markup.table.row.carve meta.attributes.carve punctuation.definition.attributes.carve
  b  -> source.carve markup.table.row.carve
 | -> source.carve markup.table.row.carve keyword.control.separator.table.carve
 \n -> source.carve

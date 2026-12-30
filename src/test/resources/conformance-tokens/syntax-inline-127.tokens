@@ -9,4 +9,5 @@ see  -> source.carve meta.footnote.inline.carve string.other.footnote.inline.car
  d\n -> source.carve
 \n -> source.carve
 [^1]: -> source.carve meta.footnote.definition.carve entity.name.reference.footnote.carve
- note -> source.carve meta.footnote.definition.carve
+  -> source.carve meta.footnote.definition.carve
+note -> source.carve

@@ -1,3 +1,12 @@
 see  -> source.carve
-` -> source.carve markup.raw.inline.carve keyword.control.raw.carve
-unclosed *x* and [y](/u) -> source.carve markup.raw.inline.carve markup.raw.inline.content.carve
+`unclosed  -> source.carve
+* -> source.carve markup.bold.carve keyword.control.bold.carve
+x -> source.carve markup.bold.carve markup.bold.carve
+* -> source.carve markup.bold.carve keyword.control.bold.carve
+ and  -> source.carve
+[ -> source.carve meta.link.inline.carve keyword.control.link.begin.carve
+y -> source.carve meta.link.inline.carve string.other.link.title.carve
+] -> source.carve meta.link.inline.carve keyword.control.link.end.carve
+( -> source.carve meta.link.inline.carve keyword.control.metadata.begin.carve
+/u -> source.carve meta.link.inline.carve markup.underline.link.carve
+) -> source.carve meta.link.inline.carve keyword.control.metadata.end.carve

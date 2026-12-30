@@ -6,10 +6,16 @@ n -> source.carve entity.name.reference.footnote.carve variable.parameter.footno
 \n -> source.carve
 \n -> source.carve
 [^n]: -> source.carve meta.footnote.definition.carve entity.name.reference.footnote.carve
- a -> source.carve meta.footnote.definition.carve
-\n -> source.carve
+  -> source.carve meta.footnote.definition.carve
+a\n -> source.carve
 [^n]: -> source.carve meta.footnote.definition.carve entity.name.reference.footnote.carve
- [x][d] -> source.carve meta.footnote.definition.carve
+  -> source.carve meta.footnote.definition.carve
+[ -> source.carve meta.link.reference.carve keyword.control.link.begin.carve
+x -> source.carve meta.link.reference.carve string.other.link.title.carve
+] -> source.carve meta.link.reference.carve keyword.control.link.end.carve
+[ -> source.carve meta.link.reference.carve keyword.control.reference.begin.carve
+d -> source.carve meta.link.reference.carve entity.name.reference.link.carve
+] -> source.carve meta.link.reference.carve keyword.control.reference.end.carve
 \n -> source.carve
 \n -> source.carve
 [d]: -> source.carve meta.link.reference.definition.carve entity.name.reference.link.carve
