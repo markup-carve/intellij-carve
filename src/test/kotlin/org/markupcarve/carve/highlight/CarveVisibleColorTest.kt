@@ -92,8 +92,10 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             cover(lexer.tokenStart, lexer.tokenEnd, highlighter.getTokenHighlights(lexer.tokenType).toList())
             lexer.advance()
         }
-        val tokens = CarveHighlightScanner.scanWithMarkers(source, highlighter)
-        for (span in CarveMarkerScanner.scan(source) + tokens.markers) cover(span.range.startOffset, span.range.endOffset, listOf(span.key))
+        val markers = CarveMarkerScanner.scan(source)
+        val tokens = CarveHighlightScanner.scanWithMarkers(source, highlighter, markers)
+        for (range in tokens.plain) visible.fill(false, range.startOffset, range.endOffset)
+        for (span in markers + tokens.markers) cover(span.range.startOffset, span.range.endOffset, listOf(span.key))
         for (range in tokens.highlights) cover(range.startOffset, range.endOffset, listOf(CarveColors.HIGHLIGHT))
         return source.filterIndexed { index, char -> !visible[index] && !char.isWhitespace() }
     }
@@ -132,10 +134,10 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             ":kbd[a]{.c}{*b*}" to "",
             "[r]: /u {.123 #-a :abcdefghij}" to "",
             ":kbd[a]{.-key}" to "",
-            "a `b\n| x |\nc" to "axc",
-            "a `b\n::: note\nx\n:::" to "ax",
-            "> a `b\n> ```\n> ```\n> c" to "ac",
-            "a `b\n***\nc" to "ac",
+            "a `b\n| x |\nc" to "a`bxc",
+            "a `b\n::: note\nx\n:::" to "a`bx",
+            "> a `b\n> ```\n> ```\n> c" to "a`bc",
+            "a `b\n***\nc" to "a`bc",
             "[r]: /u {=hi=}" to "[r]:/u",
             "# H\n  :::note\n  c\n  :::" to "c",
             "# H\n  | a |{.c}\n  c" to "ac",
@@ -160,6 +162,97 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "*[AB]: x" to "",
             "{{ a.crv #sec @opt:1 }}" to "",
             "{{ \$v }}" to "",
+            // A backtick run without a partner is text (C2-I-017).
+            "| `a | *b* |" to "`a",
+            "| a `b | c` *d* |" to "a",
+            "a `b *c* d" to "a`bd",
+            "> a `b\n> ```\n> x\n> ```\n> c" to "a`bxc",
+            "# a `b *c*" to "",
+            "- a `b *c* d\n- e` f" to "a`bde`f",
+            "a \$`b *c* d" to "a\$`bd",
+            "a `b\n%% c\nd` e" to "a`bd`e",
+            "`a \\` b` *c*" to "b`",
+            "\\`a` *b*" to "a`",
+            // A code span may run over lines that look like blocks.
+            "a `b\n> ***\nc` d" to "ad",
+            "a `b\n:::{.x}\nc` d" to "ad",
+            "a `b\n| x | {bad!}\nc` d" to "ad",
+            "a `\nb` *c* d" to "ad",
+            "> a `b\n> # c\n> d` e" to "ae",
+            "a `b *c\nd* e` f" to "af",
+            "a !`b\n*c*` d" to "ab*c*d",
+            "a \$`b\nc` d" to "ad",
+            // Paragraph and heading text.
+            "> a\n> # b" to "a#b",
+            "> a\n> = b" to "a=b",
+            "> a\n> - b" to "a-b",
+            "> a\n> 1. b" to "a1.b",
+            "> a\n> :: b" to "a::b",
+            "> a\n>\n> # b" to "a",
+            // A caption ends the block above, so the line below it starts a new one.
+            "| a |\n^ c\n# b" to "a",
+            "| a |\n%% x\n^ c\n- b" to "ab",
+            "> a\n^ c\n- b" to "ab",
+            "```\na\n```\n^ c\n# b" to "a",
+            "![a](/u)\n^ c\n# b" to "",
+            "::: figure\na\n:::\n^ c\n# b" to "a",
+            "- | a |\n  ^ c\n  - b" to "ab",
+            "a\n^ c\n# b" to "a^c#b",
+            "| a |\n\n^ c\n# b" to "a^c#b",
+            "::: note\na\n:::\n^ c\n# b" to "a^c#b",
+            "> - a\n> - b" to "ab",
+            "# H\n  | a |  {.c}\n  rest" to "",
+            "# H\n  | a | {.c}\n  rest" to "arest",
+            "- | a |\n ^ c\n# b" to "a",
+            "- | a |\n^ c\n# b" to "a^c#b",
+            "\$\$`a`\n^ c\n# b" to "",
+            "{{ f.py @code }}\n^ c\n# b" to "",
+            "a \$\$`a`\n^ c\n# b" to "a^c#b",
+            "> - | a |\n^ c\n# b" to "a",
+            "> > - | a |\n> ^ c\n> # b" to "a",
+            "- > ![a](/u)\n  > ^ c\n  > - b" to "b",
+            "- > ```\n  > a\n  > ```\n  > ^ c\n  > - b" to "ab",
+            "- > a\n  > ^ c" to "a^c",
+            "| a |\n> ^ c" to "a^c",
+            "{{ a.php @code-x }}\n^ c" to "^c",
+            // A comment holds no code, and a code span no comment.
+            "a %% `w\nb `ok` *c*" to "ab",
+            "a {% `w\nx %} b `ok` *c*" to "ab",
+            "`a %% b\nc` *d*" to "",
+            // Escapes keep their meaning in front of a code span and in paragraph text.
+            "a \\\$`b\nc` d" to "a\\\$d",
+            "a \\!`b\nc` d" to "ad",
+            "a\n| x \\| y" to "a|xy",
+            "a `b\n:::>\nc` d" to "ad",
+            "a `b\n| a | b | %% note | x\nc` d" to "ad",
+            // Task boxes, and markers of items in items.
+            "1. [x] # H" to "",
+            "A.  [x] = H" to "",
+            "1.  [x] a" to "[x]a",
+            "1. [x] ```\n   # a\n   ```\n\nb" to "#ab",
+            "- 1. [x] a" to "a",
+            "- 1. [x] # H" to "",
+            "1. - [x] a" to "a",
+            "1. [x] - a" to "a",
+            "- [x] 1. a" to "a",
+            "- a. b" to "b",
+            "-{.c} 1. a" to "a",
+            "1.{.c} - a" to "a",
+            "- 1. ```\n     # a\n     ```\n\nb" to "#ab",
+            // Names, language tags and values (C2-I-029, C2-I-030).
+            "-{.1} a" to "a",
+            "1.{.1} a" to "a",
+            "-{:de} a" to "a",
+            "[a]{.1} b" to "b",
+            "[a]{#-1 .-x} b" to "b",
+            "[w]{:toolongtag} b" to "b",
+            ":kbd[a]{k=a{b}" to "",
+            "[a]{k=a{b} c" to "c",
+            "[a]{k=a|b}" to "{k=a|b}",
+            "| a | {.c}" to "a",
+            "| a | {.c}{k=v} %% x" to "a",
+            "| {a} b | {.c}" to "{a}b",
+            "a `b\n:::!\nc` d" to "ad",
         )
 
         /** Scopes that span a construct or its prose. Their markers have scopes of their own. */

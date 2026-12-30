@@ -24,11 +24,11 @@ class CarveListIndentTest {
 
     @Test
     fun `recognizes list item markers`() {
-        for (line in listOf("- a", "* a", "1. a", "1) a", "a.  a", "iv.  a", "IV) a", ". a", "-", "  - nested", "> - quoted", "- [x] task")) {
+        for (line in listOf("- a", "* a", "1. a", "1) a", "a. a", "iv. a", "a.  a", "A.  a", "IV) a", ". a", "-", "  - nested", "> - quoted", "- [x] task")) {
             assertTrue(line, CarveListIndent.isListItemLine(line))
         }
         // An initial is prose (carve#4811).
-        for (line in listOf("a. a", "iv. a", "J. R. Tolkien")) assertFalse(line, CarveListIndent.isListItemLine(line))
+        for (line in listOf("A. a", "IV. a", "J. R. Tolkien")) assertFalse(line, CarveListIndent.isListItemLine(line))
     }
 
     @Test
@@ -101,6 +101,11 @@ class CarveListIndentTest {
         val text = "```\n- a\n```\n- b\n"
         assertEquals(emptyList<Int>(), CarveListIndent.selectedListLines(text, listOf(caret(1))))
         assertEquals(listOf(3), CarveListIndent.selectedListLines(text, listOf(caret(3))))
+    }
+
+    @Test
+    fun `a tilde run opens no fence`() {
+        assertEquals(listOf(1), CarveListIndent.selectedListLines("~~~\n- a\n~~~", listOf(caret(1, 3))))
     }
 
     @Test

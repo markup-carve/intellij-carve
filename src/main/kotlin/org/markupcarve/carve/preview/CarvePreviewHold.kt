@@ -104,7 +104,7 @@ object CarvePreviewHold {
     private const val TASK_STATES = " xX_/>!?-"
 
     /**
-     * Whether `line` (0-based) sits inside a backtick or tilde code fence.
+     * Whether `line` (0-based) sits inside a code fence.
      *
      * A line scan, not a parse: it ignores container rules (an indented fence at
      * the document level counts as a fence), so an unusual shape can be misread.
@@ -135,19 +135,16 @@ object CarvePreviewHold {
     private fun stepCodeFence(open: String?, line: String): String? {
         val lead = skipBlanks(line, 0)
         val start = fencePrefix(line, lead)
-        if (start >= line.length || (line[start] != '`' && line[start] != '~')) return open
-        val runLength = runOf(line, start) { it == line[start] }
+        val runLength = runOf(line, start) { it == '`' }
         if (runLength < 3) return open
         val run = line.substring(start, start + runLength)
         val rest = line.substring(start + runLength)
         if (open == null) {
-            // A fence character after the run makes it inline code: ```code```.
-            return if (rest.contains(run[0])) null else run
+            // A backtick after the run makes it inline code: ```code```.
+            return if ('`' in rest) null else run
         }
         val prefix = line.substring(lead, start)
-        if (prefix.all { it == ' ' || it == '\t' || it == '>' } && run[0] == open[0] &&
-            run.length >= open.length && rest.isBlank()
-        ) {
+        if (prefix.all { it == ' ' || it == '\t' || it == '>' } && run.length >= open.length && rest.isBlank()) {
             return null
         }
         return open

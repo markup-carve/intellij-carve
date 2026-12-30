@@ -45,4 +45,7 @@ z -> source.carve meta.span.inline.carve string.other.span.carve
 [ -> source.carve meta.span.inline.carve keyword.control.span.begin.carve
 w -> source.carve meta.span.inline.carve string.other.span.carve
 ] -> source.carve meta.span.inline.carve keyword.control.span.end.carve
-{:toolongtag} nine characters is not a subtag\n -> source.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
+:toolongtag -> source.carve meta.attributes.carve entity.other.attribute-name.language.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
+ a longer subtag is one as well\n -> source.carve
