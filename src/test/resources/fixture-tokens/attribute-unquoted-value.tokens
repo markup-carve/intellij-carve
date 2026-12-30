@@ -1,42 +1,42 @@
 [ -> source.carve meta.span.inline.carve keyword.control.span.begin.carve
 text -> source.carve meta.span.inline.carve string.other.span.carve
 ] -> source.carve meta.span.inline.carve keyword.control.span.end.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 k -> source.carve meta.attributes.carve entity.other.attribute-name.carve
-= -> source.carve meta.attributes.carve
+= -> source.carve meta.attributes.carve punctuation.separator.key-value.carve
 v.w -> source.carve meta.attributes.carve string.unquoted.attribute.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 [ -> source.carve meta.span.inline.carve keyword.control.span.begin.carve
 text -> source.carve meta.span.inline.carve string.other.span.carve
 ] -> source.carve meta.span.inline.carve keyword.control.span.end.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 #id -> source.carve meta.attributes.carve entity.other.attribute-name.id.carve
   -> source.carve meta.attributes.carve
 .cls -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
   -> source.carve meta.attributes.carve
 k -> source.carve meta.attributes.carve entity.other.attribute-name.carve
-= -> source.carve meta.attributes.carve
+= -> source.carve meta.attributes.carve punctuation.separator.key-value.carve
 a.b.c -> source.carve meta.attributes.carve string.unquoted.attribute.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 [ -> source.carve meta.span.inline.carve keyword.control.span.begin.carve
 text -> source.carve meta.span.inline.carve string.other.span.carve
 ] -> source.carve meta.span.inline.carve keyword.control.span.end.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 lang -> source.carve meta.attributes.carve entity.other.attribute-name.carve
-= -> source.carve meta.attributes.carve
+= -> source.carve meta.attributes.carve punctuation.separator.key-value.carve
 en-US -> source.carve meta.attributes.carve string.unquoted.attribute.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 [ -> source.carve meta.span.inline.carve keyword.control.span.begin.carve
 text -> source.carve meta.span.inline.carve string.other.span.carve
 ] -> source.carve meta.span.inline.carve keyword.control.span.end.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 k -> source.carve meta.attributes.carve entity.other.attribute-name.carve
-= -> source.carve meta.attributes.carve
+= -> source.carve meta.attributes.carve punctuation.separator.key-value.carve
 "quoted.value" -> source.carve meta.attributes.carve string.quoted.double.attribute.carve
   -> source.carve meta.attributes.carve
 .real-class -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve

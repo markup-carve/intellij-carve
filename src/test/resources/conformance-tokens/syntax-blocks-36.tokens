@@ -1,3 +1,1 @@
-A. -> source.carve markup.list.numbered.carve keyword.control.list.begin.carve
-  -> source.carve markup.list.numbered.carve
-Smith -> source.carve
+A. Smith -> source.carve

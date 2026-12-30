@@ -1,7 +1,7 @@
 :: -> source.carve markup.list.definition.term.carve keyword.control.list.begin.carve
   -> source.carve markup.list.definition.term.carve
-term\n -> source.carve
-   indented line\n -> source.carve
+term\n -> source.carve entity.name.tag.definition.term.carve
+   indented line\n -> source.carve entity.name.tag.definition.term.carve
 : -> source.carve markup.list.definition.carve keyword.control.list.begin.carve
   -> source.carve markup.list.definition.carve
 desc -> source.carve

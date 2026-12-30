@@ -96,6 +96,19 @@ class CarveInlineFormatTest {
     }
 
     @Test
+    fun codeNeverCutsAUrlAtItsClosingParenthesisOrFragment() {
+        unchanged("see «https://example.com/A_(b»)", InlineStyle.CODE)
+        unchanged("see «https://example.com/»#part", InlineStyle.CODE)
+        unchanged("see https://example.com/«#part»", InlineStyle.CODE)
+        check("see «https://example.com/#part».", InlineStyle.CODE, "see `https://example.com/#part`.")
+        check("(see «https://example.com/a»)", InlineStyle.CODE, "(see `https://example.com/a`)")
+        check("see https://example.com/ «#part»", InlineStyle.CODE, "see https://example.com/ `#part`")
+        check("see «https://example.com/#part»\\!", InlineStyle.CODE, "see `https://example.com/#part`\\!")
+        check("see «https://example.com/a»\\!.", InlineStyle.CODE, "see `https://example.com/a`\\!.")
+        unchanged("see «https://example.com/#pa»rt\\!", InlineStyle.CODE)
+    }
+
+    @Test
     fun proseRightAfterACodeBlockIsStillProse() =
         check("```\na\n\nb\n```\n1\n2\n3\n4\n«five»", InlineStyle.BOLD, "```\na\n\nb\n```\n1\n2\n3\n4\n*five*")
 
@@ -117,6 +130,20 @@ class CarveInlineFormatTest {
         assertEquals(400, edits.size)
         val seconds = (System.nanoTime() - started) / 1_000_000_000
         assertTrue("took $seconds s", seconds < 20)
+    }
+
+    @Test
+    fun manyBareDotsInAQuoteCostAboutAsMuchAsBullets() {
+        fun nanos(marker: String): Long {
+            val lines = List(40) { "> $marker item $it" }.joinToString("\n")
+            val started = System.nanoTime()
+            assertEquals(80, format { toggle(lines, listOf(TextRange(0, lines.length)), InlineStyle.BOLD) }.size)
+            return System.nanoTime() - started
+        }
+        nanos("-")
+        val bullets = nanos("-")
+        val dots = nanos(".")
+        assertTrue("$dots ns against $bullets ns", dots < 4 * bullets)
     }
 
     @Test
@@ -169,12 +196,34 @@ class CarveInlineFormatTest {
 
     @Test
     fun keepsEveryKindOfListMarker() {
-        for (marker in listOf("- [!]", "iv.", "-{#id}", "::", "- [-]", "2)")) {
+        for (marker in listOf("- [!]", ".", "iv.", "-{#id}", "::", "- [-]", "2)")) {
             check("«$marker item»", InlineStyle.BOLD, "$marker *item*", "<strong>item</strong>")
         }
         val attached = "- a\n+\n```\nx\n```"
         val styled = toggle("«$attached»", InlineStyle.BOLD)
         assertEquals(CarveConverter.toHtml(attached), CarveConverter.toHtml(styled).replace(Regex("</?strong>"), ""))
+    }
+
+    @Test
+    fun aDotAfterAnotherMarkerIsTextWhereTheEngineSaysSo() {
+        check("«# . item»", InlineStyle.BOLD, "# *. item*")
+        check("«> # . item»", InlineStyle.BOLD, "> # *. item*")
+        check("«> . . item»", InlineStyle.BOLD, "> *. . item*")
+        check("«# . *item*»", InlineStyle.BOLD, "# *. item*")
+        check("«> . . *item*»", InlineStyle.BOLD, "> *. . item*")
+        check("«> . A. Smith»", InlineStyle.BOLD, "> . *A. Smith*")
+        check("«> . *A. Smith*»", InlineStyle.BOLD, "> . A. Smith")
+    }
+
+    @Test
+    fun aDotInAQuoteOrAnotherListIsAMarker() {
+        for (marker in listOf("> .", "> > .", "> .{#x}", "> . -", "> . [ ]", "- .", "1. .", "- [ ] .", "- > .", "- . > .")) {
+            check("«$marker item»", InlineStyle.BOLD, "$marker *item*", "<strong>item</strong>")
+            check("«$marker *item*»", InlineStyle.BOLD, "$marker item")
+        }
+        check("«> . item»", InlineStyle.CODE, "> . `item`", "<code>item</code>")
+        check("«> . one\n> . two»", InlineStyle.ITALIC, "> . /one/\n> . /two/")
+        check("«:: t\n: . item»", InlineStyle.BOLD, ":: *t*\n: . *item*")
     }
 
     @Test

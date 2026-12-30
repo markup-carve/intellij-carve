@@ -52,9 +52,10 @@ class CarveInlineFormat(private val check: FormatCheck) {
 
     /** Edits in document order; empty when the style cannot apply to any range. An empty range means a caret. */
     fun toggle(text: String, ranges: List<TextRange>, style: InlineStyle): List<Edit> {
+        context = contextFor(ranges.sumOf { range -> 1 + range.substring(text).count { it == '\n' } })
         val targets = targets(text, ranges)
         if (targets.isEmpty()) return emptyList()
-        context = (CONTEXT_LINES / targets.size).coerceAtLeast(MIN_CONTEXT_LINES)
+        context = contextFor(targets.size)
         val removals = targets.map { choose(text, removals(text, it, style), style.node) }
         val additions = targets.filterIndexed { index, _ -> removals[index] == null }
             .mapNotNull { choose(text, additions(text, it, style), style.node) }
@@ -134,6 +135,8 @@ class CarveInlineFormat(private val check: FormatCheck) {
     /** Lines of the paragraph that a trial sees on each side; fewer when many lines each need trials. */
     private var context = CONTEXT_LINES
 
+    private fun contextFor(lines: Int) = (CONTEXT_LINES / lines).coerceAtLeast(MIN_CONTEXT_LINES)
+
     /** The paragraph around the edit, cut to [context] lines on each side and at code blocks. */
     private fun block(text: String, start: Int, end: Int): TextRange {
         var from = text.lastIndexOf('\n', start - 1) + 1
@@ -176,15 +179,38 @@ class CarveInlineFormat(private val check: FormatCheck) {
         var lineStart = text.lastIndexOf('\n', range.startOffset - 1) + 1
         while (lineStart < range.endOffset) {
             val lineEnd = text.indexOf('\n', lineStart).let { if (it < 0) text.length else it }
-            val content = lineStart + (BLOCK_PREFIX.find(text.substring(lineStart, lineEnd))?.value?.length ?: 0)
-            val group = listOf(range.startOffset, maxOf(range.startOffset, content))
-                .mapNotNull { trim(text, maxOf(it, lineStart), minOf(range.endOffset, lineEnd)) }
+            val line = text.substring(lineStart, lineEnd)
+            val starts = (listOf(0) + contentStarts(line))
+                .mapNotNull { trim(text, maxOf(range.startOffset, lineStart + it), minOf(range.endOffset, lineEnd)) }
                 .distinct()
+            // With more than one guess, the first start without a marker behind it is the text; a later one cuts into it.
+            val content = if (starts.size > 2) starts.firstOrNull { isText(text, it) } else null
+            val group = content?.let { listOf(it) } ?: starts
             if (group.isNotEmpty()) result += group
             lineStart = lineEnd + 1
         }
         return result
     }
+
+    private fun isText(text: String, range: TextRange): Boolean {
+        ProgressManager.checkCanceled()
+        return ask(text, range, check::isInline)
+    }
+
+    /** A bare dot after another marker can be a marker or text, and so can what follows it, so each one adds a start. */
+    private fun contentStarts(line: String): List<Int> {
+        val starts = arrayListOf(blockPrefix(line, 0))
+        while (line.getOrNull(starts.last()) == '.' && starts.size < MAX_CONTENT_STARTS) {
+            val dot = BARE_DOT.find(line.substring(starts.last())) ?: break
+            starts += starts.last() + dot.value.length
+            val next = blockPrefix(line, starts.last())
+            if (next != starts.last() && line.getOrNull(starts.last()) != '.') starts += next
+        }
+        return starts
+    }
+
+    private fun blockPrefix(line: String, from: Int): Int =
+        from + (BLOCK_PREFIX.find(line.substring(from))?.value?.length ?: 0)
 
     private fun trim(text: String, from: Int, to: Int): TextRange? {
         var start = from
@@ -266,10 +292,13 @@ class CarveInlineFormat(private val check: FormatCheck) {
     private companion object {
         const val CONTEXT_LINES = 120
         const val MIN_CONTEXT_LINES = 3
+        const val MAX_CONTENT_STARTS = 6
+        val BARE_DOT = Regex("""^\.(?:\{[^}\n]*})?[ \t]+""")
         val BACKTICKS = Regex("`+")
         val URL = Regex("""(?:https?://|mailto:)[^\s<>]+""")
         val BLOCK_PREFIX = Regex(
-            """^[ \t]*(?:(?:>|\+|\||\|=|\^|::?|={1,6}|#{1,6}|\[[^\]\s]?.?]|(?:[-*]|(?:\d+|[A-Za-z]|[ivxlcdmIVXLCDM]+)[.)])(?:\{[^}\n]*})?)[ \t]+)*""",
+            // The bare dot only at the start: after another marker [contentStarts] tries it both ways.
+            """^[ \t]*(?:\.(?:\{[^}\n]*})?[ \t]+)?(?:(?:>|\+|\||\|=|\^|::?|={1,6}|#{1,6}|\[[^\]\s]?.?]|(?:[-*]|(?:\d+|[A-Za-z]|[ivxlcdmIVXLCDM]+)[.)])(?:\{[^}\n]*})?)[ \t]+)*""",
         )
         val PATTERNS = InlineStyle.entries.associateWith { style ->
             val marker = Regex.escape(style.marker)

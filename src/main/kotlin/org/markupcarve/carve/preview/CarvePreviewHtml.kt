@@ -605,12 +605,14 @@ $carveCss
             clearTimeout(scrollReportTimer);
             var nodes = root().querySelectorAll('[data-source-line]');
             if (!nodes.length) return;
+            // Footnotes render at the end, so document order is not source order.
             var target = null;
+            var best = 0;
             for (var i = 0; i < nodes.length; i++) {
-                if (parseInt(nodes[i].getAttribute('data-source-line'), 10) <= line) {
+                var start = parseInt(nodes[i].getAttribute('data-source-line'), 10);
+                if (start <= line && start >= best) {
                     target = nodes[i];
-                } else {
-                    break;
+                    best = start;
                 }
             }
             if (target) {
@@ -917,13 +919,17 @@ ${CarveCodeHighlight.SCRIPT}
                 try { inst.destroy(); } catch (e) {}
             }
             root().querySelectorAll('div.chart').forEach(function (el) {
-                var script = el.querySelector('script[type="application/json"]');
+                // A `::: chart` container has the same class and holds whole charts.
+                var script = el.querySelector(':scope > script[type="application/json"]');
                 if (!script) return;
                 var config;
                 try { config = JSON.parse(script.textContent || ''); } catch (e) { return; }
                 var canvas = document.createElement('canvas');
                 canvas.id = 'carve-chart-' + (chartSeq++);
-                el.replaceChildren(canvas);
+                // Chart.js sizes a chart by its parent, so text beside the canvas would make it grow without end.
+                var box = document.createElement('div');
+                box.appendChild(canvas);
+                script.replaceWith(box);
                 try { chartInstances.push(new Chart(canvas, config)); } catch (e) {}
             });
         }

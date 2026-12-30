@@ -5720,6 +5720,7 @@ var carve = (() => {
     includeDependencies: () => includeDependencies2,
     includeRegion: () => includeRegion2,
     isUrlAllowed: () => isUrlAllowed2,
+    joinFragments: () => joinFragments,
     link: () => link3,
     lint: () => lint,
     listItem: () => listItem5,
@@ -5748,6 +5749,7 @@ var carve = (() => {
     text: () => text2,
     treeFingerprint: () => treeFingerprint2,
     treesEqual: () => treesEqual,
+    trimAddress: () => trimAddress,
     urlScheme: () => urlScheme,
     utf8Length: () => utf8Length,
     validateTree: () => validateTree2,
@@ -118462,15 +118464,56 @@ ${items.join("")}</ol>
     return renderWithDocumentTransforms2(document3, transforms, rest).html;
   }
   var BARE_URL2 = /https?:\/\/[^\s<>]+/g;
-  var TRAILING_PUNCTUATION = /[.,;:!?'")\]]+$/;
+  var TRAILING_PUNCTUATION = `.,;:!?'")]`;
   var OFF_SITE = /^https?:\/\//i;
   var NO_AUTOLINK = /* @__PURE__ */ new Set(["link", "image", "code", "code_block", "raw_block", "raw_inline", "math"]);
+  function trimAddress(address) {
+    let end2 = address.length;
+    let unmatched = null;
+    while (end2 > 0 && TRAILING_PUNCTUATION.includes(address[end2 - 1])) {
+      if (address[end2 - 1] === ")") {
+        unmatched ?? (unmatched = address.split(")").length - address.split("(").length);
+        if (unmatched-- <= 0) break;
+      }
+      end2--;
+    }
+    return address.slice(0, end2);
+  }
+  var openBrackets = (text8) => text8.split(/[([]/).length - text8.split(/[)\]]/).length;
+  function lastRun(text8) {
+    let start = text8.length;
+    while (start > 0 && !/[\s<>]/.test(text8[start - 1])) start--;
+    return text8.slice(start);
+  }
+  function joinFragments(children2) {
+    const joined3 = [];
+    let open3 = null;
+    let afterTag = false;
+    children2.forEach((child2, index4) => {
+      const isTag2 = child2.type === "tag" && open3 !== null && open3 >= 0;
+      const isRest = child2.type === "text" && afterTag;
+      if (isTag2 || isRest) {
+        const last = joined3.pop();
+        joined3.push({ ...last, value: last.value + (isTag2 ? "#" + child2.name : child2.value) });
+      } else {
+        joined3.push(child2);
+      }
+      afterTag = isTag2;
+      if (isTag2) return;
+      const beforeTag = child2.type === "text" && children2[index4 + 1]?.type === "tag";
+      const run3 = beforeTag ? lastRun(child2.value) : "";
+      const start = run3.search(/https?:\/\/[^.,;:!?'")\]]/);
+      if (isRest && beforeTag && run3 === child2.value) open3 += openBrackets(run3);
+      else open3 = start < 0 ? null : openBrackets(run3.slice(start));
+    });
+    return joined3;
+  }
   function autolinked(node) {
     const value2 = node.value || "";
     const pieces = [];
     let at2 = 0;
     for (const match of value2.matchAll(BARE_URL2)) {
-      const url = match[0].replace(TRAILING_PUNCTUATION, "");
+      const url = trimAddress(match[0]);
       if (!/^https?:\/\/./.test(url)) continue;
       if (match.index > at2) pieces.push({ type: "text", value: value2.slice(at2, match.index) });
       pieces.push({ type: "link", href: url, children: [{ type: "text", value: url }] });
@@ -118495,7 +118538,7 @@ ${items.join("")}</ol>
         const value2 = node[key];
         if (key === "pos" || key === "attrs" || !Array.isArray(value2)) continue;
         if (!value2.some((child2) => child2 && typeof child2 === "object" && typeof child2.type === "string")) continue;
-        if (childLinkable) node[key] = value2.flatMap((child2) => child2.type === "text" ? autolinked(child2) : [child2]);
+        if (childLinkable) node[key] = joinFragments(value2).flatMap((child2) => child2.type === "text" ? autolinked(child2) : [child2]);
         for (const child2 of node[key]) walk5(child2, childLinkable);
       }
     };

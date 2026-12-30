@@ -51,7 +51,7 @@ item\n -> source.carve
 \n -> source.carve
 :: -> source.carve markup.list.definition.term.carve keyword.control.list.begin.carve
   -> source.carve markup.list.definition.term.carve
-term\n -> source.carve
+term\n -> source.carve entity.name.tag.definition.term.carve
 \n -> source.carve
 ^ -> source.carve markup.table.caption.carve keyword.control.caption.carve
   -> source.carve markup.table.caption.carve
@@ -64,66 +64,66 @@ cap -> source.carve markup.table.caption.carve string.unquoted.caption.carve
 done\n -> source.carve
 \n -> source.carve
 1. -> source.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 #x -> source.carve meta.attributes.carve entity.other.attribute-name.id.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 \n -> source.carve
 . -> source.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 #x -> source.carve meta.attributes.carve entity.other.attribute-name.id.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 \n -> source.carve
 1. -> source.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 #x -> source.carve meta.attributes.carve entity.other.attribute-name.id.carve
-} -> source.carve meta.attributes.carve
-{ -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 .y -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
  item\n -> source.carve
 \n -> source.carve
 1. -> source.carve markup.list.numbered.carve keyword.control.list.begin.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 #x -> source.carve meta.attributes.carve entity.other.attribute-name.id.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
  item\n -> source.carve
 \n -> source.carve
 . -> source.carve markup.list.numbered.carve keyword.control.list.begin.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 #x -> source.carve meta.attributes.carve entity.other.attribute-name.id.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
  attributed\n -> source.carve
 \n -> source.carve
 1. -> source.carve markup.list.numbered.carve keyword.control.list.begin.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 title -> source.carve meta.attributes.carve entity.other.attribute-name.carve
-= -> source.carve meta.attributes.carve
+= -> source.carve meta.attributes.carve punctuation.separator.key-value.carve
 "a}b" -> source.carve meta.attributes.carve string.quoted.double.attribute.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
  item\n -> source.carve
 \n -> source.carve
 1. -> source.carve markup.list.numbered.carve keyword.control.list.begin.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 title -> source.carve meta.attributes.carve entity.other.attribute-name.carve
-= -> source.carve meta.attributes.carve
+= -> source.carve meta.attributes.carve punctuation.separator.key-value.carve
 'a}b' -> source.carve meta.attributes.carve string.quoted.single.attribute.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
  item\n -> source.carve
 \n -> source.carve
 1. -> source.carve markup.list.numbered.carve keyword.control.list.begin.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 title -> source.carve meta.attributes.carve entity.other.attribute-name.carve
-= -> source.carve meta.attributes.carve
+= -> source.carve meta.attributes.carve punctuation.separator.key-value.carve
 "a\\"b" -> source.carve meta.attributes.carve string.quoted.double.attribute.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
  item\n -> source.carve
 \n -> source.carve
 1. -> source.carve markup.list.numbered.carve keyword.control.list.begin.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 #x -> source.carve meta.attributes.carve entity.other.attribute-name.id.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
   -> source.carve
 {* -> source.carve markup.bold.carve keyword.control.bold.carve
 bold -> source.carve markup.bold.carve markup.bold.carve

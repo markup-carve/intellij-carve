@@ -39,6 +39,7 @@ object CarveConverter {
     private val flattenSource by lazy { Source.newBuilder("js", CarveIncludeExpansion.FLATTEN_JS, "carve-flatten.js").build() }
     private val htmlRenderSource by lazy { Source.newBuilder("js", RENDER_HTML_JS, "carve-render.js").build() }
     private val markdownRenderSource by lazy { Source.newBuilder("js", RENDER_MARKDOWN_JS, "carve-render.js").build() }
+    private val edgeSpansSource by lazy { Source.newBuilder("js", EDGE_SPANS_JS, "carve-edge-spans.js").build() }
     private val formatCheckSource by lazy { Source.newBuilder("js", FORMAT_CHECK_JS, "carve-format-check.js").build() }
     private val importOptionsSource by lazy {
         Source.newBuilder("js", "(function (from) { return { from: from }; })", "carve-import-options.js").build()
@@ -64,21 +65,24 @@ object CarveConverter {
         project: Project? = null,
         sourceLine: Boolean = false,
         allowRawHtml: Boolean = true,
-    ): String {
+    ): String = renderHtml(carve, project, sourceLine, allowRawHtml).getOrElse(::errorHtml)
+
+    /** [toHtml] for output that is kept: fails instead of returning an error fragment. */
+    fun renderHtml(
+        carve: String,
+        project: Project? = null,
+        sourceLine: Boolean = false,
+        allowRawHtml: Boolean = true,
+    ): Result<String> {
         if (project != null && CarveSettings.getInstance(project).renderer == CarveRenderer.CARVE_PHP) {
             val settings = CarveSettings.getInstance(project)
-            val result = CarvePhpConverter.toHtml(
+            return CarvePhpConverter.toHtml(
                 carve = carve,
                 phpPath = settings.phpPath,
                 scriptPath = settings.phpCarveScript,
                 workingDir = project.basePath,
                 safe = !allowRawHtml,
-            )
-            if (result.isSuccess) {
-                return result.getOrThrow()
-            }
-            val error = result.exceptionOrNull()?.message ?: "Unknown error"
-            return errorHtml("Carve PHP error", error)
+            ).recoverCatching { throw RenderFailure("Carve PHP error", it.message ?: "Unknown error", it) }
         }
 
         return renderWithJs(carve, htmlRenderSource, sourceLine, allowRawHtml)
@@ -92,7 +96,7 @@ object CarveConverter {
      * through the bundled JS build. A `CarveRenderer.CARVE_PHP` project still
      * exports Markdown, from the bundle, rather than failing.
      */
-    fun toMarkdown(carve: String): String = renderWithJs(carve, markdownRenderSource)
+    fun toMarkdown(carve: String): Result<String> = renderWithJs(carve, markdownRenderSource)
 
     /**
      * Render to HTML with `{{ path }}` includes expanded (spec PART 9 section 19).
@@ -199,6 +203,31 @@ object CarveConverter {
         }
     }
 
+    /** An emphasis span at [start] until [end] of a source, and [braced], the form that also works inside a word. */
+    data class EdgeSpan(val start: Int, val end: Int, val braced: String)
+
+    /** The emphasis spans that open and close the one paragraph in [carve]; both may be the same span. */
+    fun edgeSpans(carve: String): List<EdgeSpan> = try {
+        val runtime = runtime
+        runtime.bundleSource?.let { bundleSource ->
+            newContext(runtime).use { context ->
+                context.eval(bundleSource)
+                val spans = context.eval(edgeSpansSource).execute(carve)
+                (0 until spans.arraySize).map { index ->
+                    val span = spans.getArrayElement(index)
+                    EdgeSpan(
+                        span.getMember("start").asInt(),
+                        span.getMember("end").asInt(),
+                        span.getMember("braced").asString(),
+                    )
+                }
+            }
+        }.orEmpty()
+    } catch (e: Exception) {
+        LOG.warn("Carve edge span lookup failed", e)
+        emptyList()
+    }
+
     /** Runs [body] with a check backed by one engine context. Fails when the engine does. */
     fun <T> withFormatCheck(body: (FormatCheck) -> T): Result<T> = try {
         val runtime = runtime
@@ -236,26 +265,30 @@ object CarveConverter {
         renderSource: Source,
         sourceLine: Boolean = false,
         allowRawHtml: Boolean = true,
-    ): String {
+    ): Result<String> {
         return try {
             val runtime = runtime
             val bundleSource = runtime.bundleSource
-                ?: return errorHtml("Carve renderer unavailable", "Bundled carve.iife.js is missing from the plugin.")
+                ?: return Result.failure(
+                    RenderFailure("Carve renderer unavailable", "Bundled carve.iife.js is missing from the plugin."),
+                )
             newContext(runtime)
                 .use { context ->
                     context.eval(bundleSource)
                     context.getBindings("js").getMember("carve")
-                        ?: return errorHtml("Carve renderer error", "Global 'carve' not found in bundle.")
+                        ?: return Result.failure(
+                            RenderFailure("Carve renderer error", "Global 'carve' not found in bundle."),
+                        )
                     val optionsBuilder = context.eval(
                         optionsSource,
                     )
                     val options = optionsBuilder.execute(sourceLine, allowRawHtml)
                     val render = context.eval(renderSource)
-                    render.execute(carve, options).asString()
+                    Result.success(render.execute(carve, options).asString())
                 }
         } catch (e: Exception) {
             LOG.warn("Carve JS render failed", e)
-            errorHtml("Carve render error", e.message ?: e.toString())
+            Result.failure(RenderFailure("Carve render error", e.message ?: e.toString(), e))
         }
     }
 
@@ -271,6 +304,26 @@ object CarveConverter {
     private val RENDER_MARKDOWN_JS = """
         (function (source) {
           return carve.exporters.toMarkdown(carve.parse(source)).output;
+        })
+    """.trimIndent()
+
+    /** `(source) -> [{ start, end, braced }]`: the writer braces a span that stands between two letters. */
+    private val EDGE_SPANS_JS = """
+        (function (source) {
+          var tree = carve.parse(source);
+          var only = tree.children.length === 1 ? tree.children[0] : null;
+          if (!only || only.type !== 'paragraph') return [];
+          var nodes = only.children;
+          return nodes.filter(function (node, index) {
+            return (index === 0 || index === nodes.length - 1) && (node.type === 'strong' || node.type === 'emphasis');
+          }).map(function (node) {
+            only.children = [carve.text('x'), node, carve.text('x')];
+            return {
+              start: carve.stringOffsetOfByte(source, node.pos.startOffset),
+              end: carve.stringOffsetOfByte(source, node.pos.endOffset),
+              braced: carve.write(tree).trimEnd().slice(1, -1)
+            };
+          });
         })
     """.trimIndent()
 
@@ -368,17 +421,30 @@ object CarveConverter {
           function utf8(text) { return unescape(encodeURIComponent(text)); }
           /**
            * Whether the range takes in only part of a bare URL. The links from decorateLinks have no position, so this
-           * repeats its rules (tools/carve-bundle-entry.js) on the source.
+           * applies its rules (tools/carve-bundle-entry.js) to the source.
            */
           function cutsUrl(node, bytes, start, end) {
             if (NO_URLS.indexOf(node.type) >= 0) return false;
-            if (node.type !== "text" || !node.pos) {
-              return (node.children || []).some(function (child) { return cutsUrl(child, bytes, start, end); });
-            }
-            var raw = decodeURIComponent(escape(bytes.slice(node.pos.startOffset, node.pos.endOffset)));
+            var children = (node.children || []).map(function (child) {
+              if (child.type !== "text" || !child.pos) return child;
+              var raw = decodeURIComponent(escape(bytes.slice(child.pos.startOffset, child.pos.endOffset)));
+              return Object.assign({}, child, { value: raw });
+            });
+            return carve.joinFragments(children).some(function (child) {
+              return child.type === "text" && child.pos ? cutsUrlInText(child, start, end) : cutsUrl(child, bytes, start, end);
+            });
+          }
+          /** The address in the source, where a backslash can stand before the punctuation that is no part of it. */
+          function trimSource(address) {
+            var url = carve.trimAddress(address);
+            while (url !== address && /(?:^|[^\\])(?:\\\\)*\\$/.test(url)) url = carve.trimAddress(url.slice(0, -1));
+            return url;
+          }
+          function cutsUrlInText(node, start, end) {
+            var raw = node.value;
             var pattern = /(?:https?:\/\/|[Mm][Aa][Ii][Ll][Tt][Oo]:)[^\s<>]+/g, match, at = 0, to = node.pos.startOffset;
             while ((match = pattern.exec(raw))) {
-              var url = match[0].replace(/[.,;:!?'")\]]+$/, "");
+              var url = trimSource(match[0]);
               if (!/^(?:https?:\/\/|mailto:)./i.test(url)) continue;
               var from = to + utf8(raw.slice(at, match.index)).length;
               at = match.index + url.length;
@@ -404,8 +470,12 @@ object CarveConverter {
         })()
     """.trimIndent()
 
-    private fun errorHtml(title: String, message: String): String {
-        val safe = message
+    private class RenderFailure(val title: String, message: String, cause: Throwable? = null) :
+        Exception(message, cause)
+
+    private fun errorHtml(failure: Throwable): String {
+        val title = (failure as? RenderFailure)?.title ?: "Carve render error"
+        val safe = failure.message.orEmpty()
             .replace("&", "&amp;")
             .replace("<", "&lt;")
             .replace(">", "&gt;")

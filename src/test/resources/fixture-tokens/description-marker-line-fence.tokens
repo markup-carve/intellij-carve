@@ -1,6 +1,6 @@
 :: -> source.carve markup.list.definition.term.carve keyword.control.list.begin.carve
   -> source.carve markup.list.definition.term.carve
-T\n -> source.carve
+T\n -> source.carve entity.name.tag.definition.term.carve
 : -> source.carve markup.list.definition.carve keyword.control.list.begin.carve
   -> source.carve markup.list.definition.carve
 ``` -> source.carve markup.raw.block.fenced.code.carve keyword.control.raw.begin.carve

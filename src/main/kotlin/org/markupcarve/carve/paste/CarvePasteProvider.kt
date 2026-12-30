@@ -125,6 +125,7 @@ private class TransferTarget(val editor: Editor, val project: Project, val paren
         val text = when {
             content is TransferContent.Cells -> block(range, result, content.plain, 1)
             content is TransferContent.Html && content.block -> block(range, result, content.plain, 2)
+            content is TransferContent.Html -> content.fit(result, document.charsSequence, range)
             else -> result
         }
         if (text != content.plain) replace(range.startOffset, range.endOffset, text, "Convert to Carve")

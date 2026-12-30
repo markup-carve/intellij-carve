@@ -1,5 +1,6 @@
 package org.markupcarve.carve.paste
 
+import com.intellij.openapi.util.TextRange
 import org.junit.Assert.*
 import org.junit.Test
 import org.markupcarve.carve.CarveConverter
@@ -28,6 +29,38 @@ class TransferContentTest {
         val content = requireNotNull(TransferContent.read(RichText("bold")))
         assertEquals("bold", content.plain)
         assertEquals("*bold*", content.convert(parent, "images"))
+    }
+
+    private fun paste(html: String, before: String, after: String): String {
+        val content = TransferContent.Html("", html)
+        val carve = requireNotNull(content.convert(parent, "images"))
+        return content.fit(carve, before + after, TextRange(before.length, before.length))
+    }
+
+    @Test
+    fun inlineHtmlKeepsItsFormattingInsideAWord() {
+        val html = "<strong>bold</strong> and <em>more</em>"
+        assertEquals("*bold* and /more/", paste(html, "", ""))
+        assertEquals("*bold* and /more/", paste(html, "q (", ")."))
+        assertEquals("{*bold*} and /more/", paste(html, "un", " q"))
+        assertEquals("*bold* and {/more/}", paste(html, "q ", "able"))
+        for (word in listOf("n", "1", "é", "²", "𝕒")) {
+            val source = "q $word${paste(html, "q $word", "$word q")}$word q"
+            val rendered = CarveConverter.toHtml(source)
+            assertTrue("$source: $rendered", "$word$html$word" in rendered)
+        }
+        for (word in listOf("un" to "able", "un" to "", "" to "able")) {
+            assertEquals("{*b*}", paste("<b>b</b>", word.first, word.second))
+        }
+    }
+
+    @Test
+    fun joiningAWordKeepsEscapesAndAttributes() {
+        assertEquals("{*bold*}{.x}", paste("<b class=\"x\">bold</b>", "n", "a"))
+        val nested = paste("<b>a{*y</b>", "n", "a")
+        assertTrue(nested, "<strong>a{*y</strong>" in CarveConverter.toHtml("n${nested}a"))
+        assertEquals("\\\\", paste("<p>\\</p>", "C:\\", "abc"))
+        assertEquals("\\@anna {*test*}", paste("<p>@anna <b>test</b></p>", "n", "s"))
     }
 
     @Test

@@ -11,12 +11,15 @@ r^2 -> source.carve markup.heading.carve entity.name.section.carve markup.other.
 ` -> source.carve markup.heading.carve entity.name.section.carve markup.other.math.inline.carve keyword.control.raw.carve
 \n -> source.carve
 \n -> source.carve
-[ -> source.carve meta.link.reference.carve
+[ -> source.carve meta.link.reference.carve keyword.control.link.begin.carve
 go -> source.carve meta.link.reference.carve string.other.link.title.carve
-][ -> source.carve meta.link.reference.carve
+] -> source.carve meta.link.reference.carve keyword.control.link.end.carve
+[ -> source.carve meta.link.reference.carve keyword.control.reference.begin.carve
 The x value and r^2 -> source.carve meta.link.reference.carve entity.name.reference.link.carve
-] -> source.carve meta.link.reference.carve
+] -> source.carve meta.link.reference.carve keyword.control.reference.end.carve
  and  -> source.carve
-[ -> source.carve meta.link.reference.carve
+[ -> source.carve meta.link.reference.carve keyword.control.link.begin.carve
 The `x` value and $`r^2` -> source.carve meta.link.reference.carve string.other.link.title.carve
-][] -> source.carve meta.link.reference.carve
+] -> source.carve meta.link.reference.carve keyword.control.link.end.carve
+[ -> source.carve meta.link.reference.carve keyword.control.reference.begin.carve
+] -> source.carve meta.link.reference.carve keyword.control.reference.end.carve

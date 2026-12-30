@@ -9,6 +9,7 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.vfs.VirtualFile
 import org.markupcarve.carve.CarveConverter
+import org.markupcarve.carve.includes.CarveFlattenReport
 import org.markupcarve.carve.includes.CarveIncludeExpansion
 import org.markupcarve.carve.includes.CarveIncludeRoot
 import org.markupcarve.carve.settings.CarveSettings
@@ -60,6 +61,10 @@ internal object CarveFlattenSupport {
         val flattened = CarveConverter.toFlattenedCarve(document.text, root, documentId)
         if (flattened == null) {
             warn(project, title, "The bundled Carve engine could not flatten this document.")
+            return null
+        }
+        CarveFlattenReport.refusal(flattened)?.let {
+            warn(project, title, it)
             return null
         }
         return file to flattened

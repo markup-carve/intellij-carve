@@ -176,7 +176,11 @@ Configurable via **Settings → Tools → Carve**:
 - **carve-php (PHP CLI)** - renders via
   [markup-carve/carve-php](https://github.com/markup-carve/carve-php). Requires
   PHP and `composer require markup-carve/carve-php` in your project; uses
-  `vendor/bin/carve` when present.
+  `vendor/bin/carve` when present. Without that command it calls the library
+  directly, which works with carve-php 0.1 and with 0.2.1 or newer, but not
+  with 0.2.0. When the preview resolves includes, a
+  document that has any is still drawn by carve-js, because carve-php cannot
+  resolve the includes of unsaved text.
 
 ### Offline, and no outbound requests
 
@@ -200,12 +204,13 @@ recorded in `preview-assets/VENDOR.md`.
 opened and shared anywhere, so it cannot point at a path on the machine that
 produced it. It inlines highlight.js, the Carve grammar and the light theme
 (about 230 KB), so code blocks, Carve fences and `{.diff}` fences look the same
-as in the preview with no network. MathJax is still linked from a CDN.
+as in the preview with no network. A document with a chart also gets Chart.js
+inlined (about 200 KB). MathJax is still linked from a CDN.
 
 ### Raw HTML and scripts
 
 The preview treats document markup as untrusted. By default `=html` blocks and
-`{=html}` spans show as escaped source (carve-php runs in safe mode), and a
+`{=html}` spans show as escaped source, and a
 Content Security Policy lets only the plugin's own scripts run: no `<script>`,
 inline event handler, frame or plugin object from the document executes, even
 when raw HTML is shown. Links to web pages open in the system browser; the
@@ -312,9 +317,11 @@ long file.
 
 The files are copied, not merged. To merge them, **Export Self-Contained Carve**
 writes the document as one `.crv` file with every include expanded, and
-**Copy as a Single Document** puts the same text on the clipboard. Both report
-the ids they renamed and the targets they could not read. The preview expands
-includes as well.
+**Copy as a Single Document** puts the same text on the clipboard. An include
+that did not expand, such as a missing file or section, stays a directive, and
+both actions name it and the reason. When one file would render differently,
+as when two files each define the footnote `[^1]`, both refuse and write
+nothing. The preview expands includes as well.
 
 ## About Carve
 

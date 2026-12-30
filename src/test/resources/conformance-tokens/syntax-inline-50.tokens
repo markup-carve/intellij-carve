@@ -19,6 +19,6 @@ a -> source.carve markup.italic.carve markup.italic.carve
 {* -> source.carve markup.bold.carve keyword.control.bold.carve
 a -> source.carve markup.bold.carve markup.bold.carve
 *} -> source.carve markup.bold.carve keyword.control.bold.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 .c -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve

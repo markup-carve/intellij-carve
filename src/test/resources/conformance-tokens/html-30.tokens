@@ -18,23 +18,23 @@ ok -> source.carve meta.link.inline.carve string.other.link.title.carve
   -> source.carve
 ![ -> source.carve meta.image.inline.carve keyword.control.image.begin.carve
 p -> source.carve meta.image.inline.carve string.other.image.alt.carve
-]( -> source.carve meta.image.inline.carve
+]( -> source.carve meta.image.inline.carve keyword.control.image.end.carve
 data:image/png;base64,AA -> source.carve meta.image.inline.carve markup.underline.link.image.carve
-) -> source.carve meta.image.inline.carve
+) -> source.carve meta.image.inline.carve keyword.control.metadata.end.carve
 \n -> source.carve
 \n -> source.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 title -> source.carve meta.attributes.carve entity.other.attribute-name.carve
-= -> source.carve meta.attributes.carve
+= -> source.carve meta.attributes.carve punctuation.separator.key-value.carve
 "Shell: bash" -> source.carve meta.attributes.carve string.quoted.double.attribute.carve
   -> source.carve meta.attributes.carve
 onclick -> source.carve meta.attributes.carve entity.other.attribute-name.carve
-= -> source.carve meta.attributes.carve
+= -> source.carve meta.attributes.carve punctuation.separator.key-value.carve
 "x()" -> source.carve meta.attributes.carve string.quoted.double.attribute.carve
   -> source.carve meta.attributes.carve
 style -> source.carve meta.attributes.carve entity.other.attribute-name.carve
-= -> source.carve meta.attributes.carve
+= -> source.carve meta.attributes.carve punctuation.separator.key-value.carve
 "color: u\\72l(a)" -> source.carve meta.attributes.carve string.quoted.double.attribute.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 Text. -> source.carve

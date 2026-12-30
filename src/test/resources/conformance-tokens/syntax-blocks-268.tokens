@@ -1,8 +1,10 @@
-{table  -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
+table -> source.carve meta.attributes.carve entity.other.attribute-name.boolean.carve
+  -> source.carve meta.attributes.carve
 header-rows -> source.carve meta.attributes.carve entity.other.attribute-name.carve
-= -> source.carve meta.attributes.carve
+= -> source.carve meta.attributes.carve punctuation.separator.key-value.carve
 0 -> source.carve meta.attributes.carve string.unquoted.attribute.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 ``` -> source.carve markup.raw.block.fenced.code.carve keyword.control.raw.begin.carve
 csv -> source.carve markup.raw.block.fenced.code.carve entity.name.type.language.carve

@@ -7,20 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.2.4] - 2026-12-23
+## [0.2.4] - 2026-12-30
 
-This release adds formatting shortcuts and paste conversion to the Carve editor, and links now follow a file when you move or rename it.
+This release adds formatting shortcuts, paste conversion and link updates on rename to the Carve editor, and the editor colors every Carve construct the way the preview renders it.
 
 ### Fixes
 
-- Indented code fences, fences and tables inside definitions, and table continuation rows are highlighted the way the preview renders them (#387).
+- The editor colors every Carve construct in light and dark themes, including heading text, `:::` blocks, attributes, mentions, tags and includes, and leaves text such as `/usr/local/` plain. The colors have their own entries under **Settings | Editor | Color Scheme | Carve** (#416).
+- List, heading and quote markers get their color only where the preview shows a list, heading or quote. This covers `=` headings, items below a `+` line or a quote, `:::` blocks inside items, indented code fences, and fences and tables inside definitions (#387, #411, #413, #415).
+- A backtick without its partner, a `#` or `|` inside a paragraph, and `^` lines that caption nothing stay plain. Code spans that run over several lines, task boxes of numbered items and markers of nested items are colored (#419).
+- Tab and Shift+Tab nest items like `a. one` and `iv. two`, and items between `~~~` lines, which are text in Carve 0.2 (#419).
+- Very long attribute values, table rows and lines with thousands of list markers no longer remove a file's colors, and marker colors take less time to compute (#404, #414).
+- **Export to HTML** and the PDF export through a browser draw charts, and a chart that cannot be drawn shows its source. A `::: chart` block that also holds text keeps that text (#407).
+- When a conversion fails, **Export to HTML**, **Export to Markdown** and the PDF export show the error and leave an existing file alone (#405).
+- The carve-php renderer works with carve-php 0.2 and with large documents, and the preview of a saved file uses it unless the document has includes (#406, #408).
+- **Export Self-Contained Carve** and **Copy as a Single Document** refuse to merge files when the result would render differently, for example when two files define the same footnote. They list every include that did not expand, with the reason (#403).
+- Bare web addresses keep closing parentheses and `#fragments` that belong to them (#411).
+- Text styles work on items that start with a bare dot, scroll sync no longer jumps to footnotes at the end of the page, and includes no longer get a "no resolver" warning when the language server is off (#404).
 - With LSP4IJ, go to definition, find references and rename follow included files and numbered cross-references the way they render (#394).
 
 ### Improvements
 
 - Format selected text as bold, italic, underline, strikethrough, highlight, inline code or a link from the selection toolbar or the context menu. Ctrl+B and Ctrl+I work on a selection (#393).
 - Moving or renaming a file or folder updates the links, images and includes that point to it, and the relative links inside a moved document. This needs LSP4IJ 0.30.3 or newer (#394).
-- Pasted HTML becomes Carve, spreadsheet cells become a table, and pasted or dropped images are saved beside the document (#386).
+- Pasted HTML becomes Carve, also inside a word, spreadsheet cells become a table, and pasted or dropped images are saved beside the document (#386, #408).
 - Switch each file between editor, preview and both, stack the panes, and zoom the preview (#385, #397).
 - **Show Backlinks** and **Show Document Graph** list the links between your documents and open them at their source. Both need LSP4IJ (#384, #391).
 - The plugin description says that the plugin is free and what works offline (#383, #399).

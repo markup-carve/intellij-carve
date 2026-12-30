@@ -2,5 +2,7 @@
   -> source.carve markup.heading.carve
 A long heading that -> source.carve markup.heading.carve entity.name.section.carve
 \n -> source.carve
-   continues here\n -> source.carve
+    -> source.carve markup.heading.carve
+continues here -> source.carve markup.heading.carve entity.name.section.carve
+\n -> source.carve
 and a paragraph -> source.carve

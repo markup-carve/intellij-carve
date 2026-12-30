@@ -3,19 +3,18 @@ t -> source.carve meta.link.inline.carve string.other.link.title.carve
 ] -> source.carve meta.link.inline.carve keyword.control.link.end.carve
 ( -> source.carve meta.link.inline.carve keyword.control.metadata.begin.carve
 /url -> source.carve meta.link.inline.carve markup.underline.link.carve
- ' -> source.carve meta.link.inline.carve
-ti\\'tle -> source.carve meta.link.inline.carve string.quoted.single.link-title.carve
-' -> source.carve meta.link.inline.carve
+  -> source.carve meta.link.inline.carve
+'ti\\'tle' -> source.carve meta.link.inline.carve string.quoted.single.link-title.carve
 ) -> source.carve meta.link.inline.carve keyword.control.metadata.end.carve
 \n -> source.carve
 \n -> source.carve
 ![ -> source.carve meta.image.inline.carve keyword.control.image.begin.carve
 alt -> source.carve meta.image.inline.carve string.other.image.alt.carve
-]( -> source.carve meta.image.inline.carve
+]( -> source.carve meta.image.inline.carve keyword.control.image.end.carve
 /img.png -> source.carve meta.image.inline.carve markup.underline.link.image.carve
- ' -> source.carve meta.image.inline.carve
-cap\\'tion -> source.carve meta.image.inline.carve string.quoted.single.image-title.carve
-') -> source.carve meta.image.inline.carve
+  -> source.carve meta.image.inline.carve
+'cap\\'tion' -> source.carve meta.image.inline.carve string.quoted.single.image-title.carve
+) -> source.carve meta.image.inline.carve keyword.control.metadata.end.carve
 \n -> source.carve
 \n -> source.carve
 [ -> source.carve meta.link.inline.carve keyword.control.link.begin.carve

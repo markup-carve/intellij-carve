@@ -31,11 +31,11 @@ quick fix and completion shots. Open `trip.crv` and restore the original text af
 | `completion.png` | Delete the include path and type `ro`. Wait for the `route.crv` suggestion. Do not invoke completion yourself: it inserts a single match at once. |
 | `export.png` | Right-click in the editor, right of the text, and keep **Export to HTML** and **Export to PDF** visible together. |
 | `includes.png` | In split view, keep the include directive and the rendered “Walking route” list visible. Open the editor menu to show **Export Bundle (Document and Its Includes)**. |
-| `import.png` | In the Project view, right-click `packing.md` and highlight **Import as Carve**. |
+| `import.png` | Open the sample from a neutral path such as `/tmp/field-trip`, since the Project view shows it. With `trip.crv` open, right-click right of the name `packing.md` and highlight **Import as Carve**. |
 | `formatting-toolbar.png` | Open `checklist.crv` and drag over “shorebirds”. Move the pointer away from the text so that hover help does not cover the toolbar. |
 | `document-graph.png` | Right-click in `checklist.crv` and choose **Show Document Graph**. Needs LSP4IJ and Node.js 20+. |
 
-Use real IDE captures. Check that the menus leave the relevant text visible
+Use real IDE captures of at least 1200 × 760 pixels, as the Marketplace recommends. Check that the menus leave the relevant text visible
 and crop out local paths and unrelated projects.
 
 ## Publish and verify

@@ -2,6 +2,7 @@ package org.markupcarve.carve.paste
 
 import com.intellij.codeInsight.editorActions.TextBlockTransferable
 import com.intellij.openapi.editor.CaretStateTransferableData
+import com.intellij.openapi.util.TextRange
 import org.markupcarve.carve.CarveConverter
 import org.markupcarve.carve.CarveImportFormat
 import java.awt.Image
@@ -23,15 +24,31 @@ internal sealed interface TransferContent {
         var block = false
             private set
 
+        @Volatile
+        private var edges = emptyList<CarveConverter.EdgeSpan>()
+
         override fun convert(parent: Path, folder: String): String? {
             val carve = CarveConverter.importToCarve(html, CarveImportFormat.HTML).getOrNull()
                 ?.removeSuffix("\n")?.takeIf { it.isNotBlank() } ?: return null
             // The importer separates top-level blocks by a blank line; a definition alone may render nothing.
             block = "\n\n" in carve || !INLINE.matches(CarveConverter.toHtml(carve).trim())
+            if (!block) edges = CarveConverter.edgeSpans(carve)
             return carve
         }
 
+        /** The converted [carve] for [range] of [text]: bare delimiters next to a letter would be literal. */
+        fun fit(carve: String, text: CharSequence, range: TextRange): String {
+            val before = range.startOffset > 0 && joins(Character.codePointBefore(text, range.startOffset))
+            val after = range.endOffset < text.length && joins(Character.codePointAt(text, range.endOffset))
+            return edges.filter { before && it.start == 0 || after && it.end == carve.length }
+                .sortedByDescending { it.start }
+                .fold(carve) { result, span -> result.replaceRange(span.start, span.end, span.braced) }
+        }
+
+        private fun joins(codePoint: Int) = WORD.matches(Character.toString(codePoint))
+
         private companion object {
+            val WORD = Regex("[\\p{L}\\p{M}\\p{N}\\p{Cf}]")
             val INLINE = Regex("<p>(?:(?!</?p[ >]).)*</p>", RegexOption.DOT_MATCHES_ALL)
         }
     }

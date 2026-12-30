@@ -4,15 +4,15 @@ figure -> source.carve markup.other.figure-group.carve entity.name.type.figure-g
 \n -> source.carve markup.other.figure-group.carve
 ![ -> source.carve markup.other.figure-group.carve meta.image.inline.carve keyword.control.image.begin.carve
 a -> source.carve markup.other.figure-group.carve meta.image.inline.carve string.other.image.alt.carve
-]( -> source.carve markup.other.figure-group.carve meta.image.inline.carve
+]( -> source.carve markup.other.figure-group.carve meta.image.inline.carve keyword.control.image.end.carve
 a.png -> source.carve markup.other.figure-group.carve meta.image.inline.carve markup.underline.link.image.carve
-) -> source.carve markup.other.figure-group.carve meta.image.inline.carve
+) -> source.carve markup.other.figure-group.carve meta.image.inline.carve keyword.control.metadata.end.carve
 \n -> source.carve markup.other.figure-group.carve
 ![ -> source.carve markup.other.figure-group.carve meta.image.inline.carve keyword.control.image.begin.carve
 b -> source.carve markup.other.figure-group.carve meta.image.inline.carve string.other.image.alt.carve
-]( -> source.carve markup.other.figure-group.carve meta.image.inline.carve
+]( -> source.carve markup.other.figure-group.carve meta.image.inline.carve keyword.control.image.end.carve
 b.png -> source.carve markup.other.figure-group.carve meta.image.inline.carve markup.underline.link.image.carve
-) -> source.carve markup.other.figure-group.carve meta.image.inline.carve
+) -> source.carve markup.other.figure-group.carve meta.image.inline.carve keyword.control.metadata.end.carve
 \n -> source.carve markup.other.figure-group.carve
 ::: -> source.carve markup.other.figure-group.carve keyword.control.div.carve
 \n -> source.carve

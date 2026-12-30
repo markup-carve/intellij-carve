@@ -28,7 +28,7 @@ class CopyFlattenedDocumentAction : AnAction() {
         Messages.showInfoMessage(
             project,
             "Copied the assembled document.\n\n" +
-                CarveFlattenReport.summary(flattened.warnings, flattened.dependencies),
+                CarveFlattenReport.summary(flattened),
             TITLE,
         )
     }

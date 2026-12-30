@@ -50,17 +50,17 @@ Attributes still attach:  -> source.carve
 ` -> source.carve markup.raw.inline.literal.carve keyword.control.raw.carve
 x -> source.carve markup.raw.inline.literal.carve markup.raw.inline.content.carve
 ` -> source.carve markup.raw.inline.literal.carve keyword.control.raw.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 .ipa -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
  and  -> source.carve
 $ -> source.carve markup.other.math.inline.carve keyword.control.math.carve
 ` -> source.carve markup.other.math.inline.carve keyword.control.raw.carve
 y -> source.carve markup.other.math.inline.carve markup.other.math.content.carve
 ` -> source.carve markup.other.math.inline.carve keyword.control.raw.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 .big -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 .\n -> source.carve
 \n -> source.carve
 An escaped bang  -> source.carve

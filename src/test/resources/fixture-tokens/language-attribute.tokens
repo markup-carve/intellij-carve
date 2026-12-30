@@ -1,48 +1,51 @@
 [ -> source.carve meta.span.inline.carve keyword.control.span.begin.carve
 x -> source.carve meta.span.inline.carve string.other.span.carve
 ] -> source.carve meta.span.inline.carve keyword.control.span.end.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 :fr -> source.carve meta.attributes.carve entity.other.attribute-name.language.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
  a span carrying a language\n -> source.carve
 \n -> source.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 :de -> source.carve meta.attributes.carve entity.other.attribute-name.language.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 a block-attribute line carrying a language\n -> source.carve
 \n -> source.carve
 - -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 :fr -> source.carve meta.attributes.carve entity.other.attribute-name.language.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
  a bullet glued to a language attribute\n -> source.carve
 \n -> source.carve
 1. -> source.carve markup.list.numbered.carve keyword.control.list.begin.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 :fr -> source.carve meta.attributes.carve entity.other.attribute-name.language.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
  an ordered marker glued to a language attribute\n -> source.carve
 \n -> source.carve
 [ -> source.carve meta.span.inline.carve keyword.control.span.begin.carve
 y -> source.carve meta.span.inline.carve string.other.span.carve
 ] -> source.carve meta.span.inline.carve keyword.control.span.end.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 :zh-Hant -> source.carve meta.attributes.carve entity.other.attribute-name.language.carve
   -> source.carve meta.attributes.carve
 .hl -> source.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
  a language beside a class\n -> source.carve
 \n -> source.carve
 [ -> source.carve meta.span.inline.carve keyword.control.span.begin.carve
 z -> source.carve meta.span.inline.carve string.other.span.carve
 ] -> source.carve meta.span.inline.carve keyword.control.span.end.carve
-{ -> source.carve meta.attributes.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 : -> source.carve meta.attributes.carve entity.other.attribute-name.language.carve
-} -> source.carve meta.attributes.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
  the empty form\n -> source.carve
 \n -> source.carve
 [ -> source.carve meta.span.inline.carve keyword.control.span.begin.carve
 w -> source.carve meta.span.inline.carve string.other.span.carve
 ] -> source.carve meta.span.inline.carve keyword.control.span.end.carve
-{:toolongtag} nine characters is not a subtag\n -> source.carve
+{ -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
+:toolongtag -> source.carve meta.attributes.carve entity.other.attribute-name.language.carve
+} -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
+ a longer subtag is one as well\n -> source.carve

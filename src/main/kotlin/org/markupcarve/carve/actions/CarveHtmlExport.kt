@@ -87,6 +87,7 @@ ${inlineStyle(CarvePreviewAssets.readText(CarvePreviewAssets.HIGHLIGHT_CARVE_CSS
         .admonition.danger { border-color: #e74c3c; background: #fdf3f2; }
         .admonition.example { border-color: #9b59b6; background: #f9f4fb; }
         .admonition.quote { border-color: #95a5a6; background: #f7f9f9; }
+        div.chart { max-width: 560px; margin: 1em 0; }
         .math.display { display: block; text-align: center; margin: 1em 0; }
         .featured { background: linear-gradient(90deg, #eaf4ff, transparent);
             border-left: 4px solid #3498db; padding: 0.3em 0.6em; border-radius: 4px; }
@@ -117,11 +118,57 @@ ${inlineScript(CarvePreviewAssets.readText(CarvePreviewAssets.HIGHLIGHT_CARVE_JS
     <script>
 ${CarveCodeHighlight.SCRIPT}
         carveHighlightCode(document);
-    </script>
+    </script>${chartScripts(content)}
 </body>
 </html>
 """
     }
+
+    /**
+     * Chart.js is 200 KB, so only a page that may have a chart carries it. The check is loose on
+     * purpose: raw HTML spells the element in many ways, and a missed chart is invisible.
+     */
+    private fun chartScripts(content: String): String {
+        if (!content.contains("application/json", ignoreCase = true) || "chart" !in content) return ""
+        return """
+    <script>
+/*
+${CarvePreviewAssets.readText(CHART_LICENSE)}
+*/
+${inlineScript(CarvePreviewAssets.readText(CarvePreviewAssets.CHART_JS))}
+    </script>
+    <script>
+$CHART_SCRIPT
+    </script>"""
+    }
+
+    /** The exported file is a copy of Chart.js, and its license wants the notice in every copy. */
+    private const val CHART_LICENSE = "chart/LICENSE.md"
+
+    /** Unanimated, so that a PDF print does not catch a half-drawn chart. A config that fails shows its source. */
+    internal val CHART_SCRIPT = """
+        Chart.defaults.animation = false;
+        document.querySelectorAll('div.chart').forEach(function (el) {
+            // A `::: chart` container has the same class and holds whole charts.
+            var script = el.querySelector(':scope > script[type="application/json"]');
+            if (!script) return;
+            var canvas = document.createElement('canvas');
+            // Chart.js sizes a chart by its parent, so text beside the canvas would make it grow without end.
+            var box = document.createElement('div');
+            box.appendChild(canvas);
+            script.replaceWith(box);
+            try {
+                var config = JSON.parse(script.textContent);
+                // Chart.js takes these without an error and draws nothing.
+                if (Object(config) !== config || Array.isArray(config)) throw new TypeError('not a chart config');
+                new Chart(canvas, config);
+            } catch (e) {
+                var source = document.createElement('pre');
+                source.textContent = script.textContent;
+                box.replaceWith(source);
+            }
+        });
+    """.trimIndent()
 
     /** An end tag inside the payload would close the element early. */
     fun inlineScript(js: String): String = js.replace(Regex("</(script)", RegexOption.IGNORE_CASE), "<\\\\/$1")

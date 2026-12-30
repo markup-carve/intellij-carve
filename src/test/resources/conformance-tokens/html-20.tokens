@@ -20,7 +20,7 @@ n -> source.carve entity.name.reference.footnote.carve variable.parameter.footno
 After.\n -> source.carve
 \n -> source.carve
 [^n]: -> source.carve meta.footnote.definition.carve entity.name.reference.footnote.carve
- Note. -> source.carve meta.footnote.definition.carve
-\n -> source.carve
+  -> source.carve meta.footnote.definition.carve
+Note.\n -> source.carve
 \n -> source.carve
     More. -> source.carve

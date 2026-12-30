@@ -483,7 +483,7 @@ val upstreamRulesCoveredLocally = mapOf(
     // engine over its fixture, and this grammar highlights every span it owns there.
     "caption-colon-tokenizer" to CoveredLocally("figure-group", "composite-figure.crv"),
     "caption-quote-prefix" to CoveredLocally("block-quotes", "quoted-blocks.crv"),
-    "definitions-at-top-level" to CoveredLocally("definitions", "reference-definition-attribute-separator.crv"),
+    "definitions-at-top-level" to CoveredLocally("definitions", "definition-in-container.crv"),
     "description-list-in-quote" to CoveredLocally("block-quote-body", "quoted-blocks.crv"),
     "emphasis-in-quote" to CoveredLocally("emphasis-in-run", "quoted-blocks.crv"),
     "list-item-in-quote" to CoveredLocally("block-quote-body", "quoted-blocks.crv"),
