@@ -319,6 +319,8 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "- - - # H\n\t\tc" to "",
             "- - - # H\n\tp" to "p",
             "- # H\n    c\n    - item" to "item",
+            "- ${" ".repeat(253)}# H\n${" ".repeat(256)}c\n${" ".repeat(255)}p" to "p",
+            "- ${" ".repeat(300)}# H" to "",
             "- a\n  - - # H\n    -  -  " to "a-",
             "- a\n\n  - - # H\n    # K\n   p" to "ap",
             "- a\n  - # H\n      c\n\n    p" to "ap",
