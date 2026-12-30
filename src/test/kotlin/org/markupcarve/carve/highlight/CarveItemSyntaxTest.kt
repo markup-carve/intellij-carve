@@ -88,6 +88,7 @@ class CarveItemSyntaxTest {
             assertEquals(blocks, 0, boxes("-$blocks  [x] - next\n"))
         }
         assertEquals(listOf("-" to CarveColors.LIST_MARKER), covered("-{.a}{.b}  [x] - next\n"))
+        for (text in listOf("1. [x] :: t\n", "> 1. [x] :: t\n")) assertTrue(text, "[" in covered(text).map { it.first })
     }
 
     /** C2-I-029 to C2-I-031: spaces separate the parts of a block. A tab may stand in a quoted value. */
@@ -114,6 +115,10 @@ class CarveItemSyntaxTest {
         val text = "> - a\n>  3.{.k} b\n"
         assertTrue(CarveGrammarText.of(text)!!.text.endsWith("  ··{.k} b\n"))
         assertEquals(null, CarveGrammarText.of("> - a\n>\n>   3. b\n"))
+        assertTrue(CarveGrammarText.of("> - 1. a\n>  \t2. b\n")!!.text.endsWith("2. b\n"))
+        for (tabbed in listOf("> - \t- b\n>      2. c\n", "> - a\n>   \t- b\n%% c\n>      2. c\n")) {
+            assertTrue(tabbed, CarveGrammarText.of(tabbed)?.text.orEmpty().ifEmpty { tabbed }.endsWith("2. c\n"))
+        }
     }
 
     /** Heading lines that the grammar cannot tell from text come from the scanner. */
@@ -125,5 +130,15 @@ class CarveItemSyntaxTest {
         assertEquals(emptyList<String>(), headings("# H\n  b\nd\n"))
         assertEquals(emptyList<String>(), headings("> # H\n>  %%%\n>  b\n"))
         assertEquals(emptyList<String>(), headings("# H\n%%%\n\tb\n"))
+        assertEquals(listOf(" H"), headings("\t## H\n"))
+        assertEquals(emptyList<String>(), headings("#\tH\n\tb\n"))
+    }
+
+    /** A comment without a closer ends with its item, and the markers below have their colors again. */
+    @Test
+    fun anOpenCommentHidesOnlyItsItem() {
+        assertTrue("1." to CarveColors.LIST_MARKER in covered("- %%% x\n\npara\n\n- 1. a\n"))
+        assertTrue("1." to CarveColors.LIST_MARKER in covered("[^1]: d\n\n  %%% x\n\npara[^1]\n\n- 1. a\n"))
+        assertTrue("1." to CarveColors.LIST_MARKER !in covered("- %%% x\n  - 1. a\n"))
     }
 }

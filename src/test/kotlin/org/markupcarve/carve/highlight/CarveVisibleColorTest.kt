@@ -412,6 +412,12 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "# H\n\tb\n  c" to "",
             "> - \t# H\n>       c" to "c",
             "| a \\\\| b |" to "ab",
+            // Attributes in front of a term, and tabs that separate nothing.
+            "-{.a} :: t\n```\n- x\n```\n\npara *b*" to "::t-xpara",
+            "> - 1. a\n>  \t2. b" to "ab",
+            ">   \t1. a\n>   \t2. b" to "ab",
+            ">   \t- a\n>       3. b" to "ab",
+            "#\tH\n\tb" to "#Hb",
         )
 
         /** Scopes that span a construct or its prose. Their markers have scopes of their own. */

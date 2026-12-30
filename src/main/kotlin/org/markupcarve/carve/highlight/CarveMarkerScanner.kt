@@ -30,10 +30,9 @@ object CarveMarkerScanner {
     private val FENCE_CLOSE = LinePattern("""^\s*(`{3,})\s*$""", "`")
     // MARKER REQUIRES CONTENT: `#` and `#<space>` are prose, not headings
     // (markup-carve/carve#513). carve-rs renders both as `<p>#</p>`. The
-    // separator is a space or tab, never a newline, and never any other Unicode
-    // space: `#<space><NBSP>H` IS a heading, so the guard is a line-end
-    // lookahead rather than `\S`. After `=` it is a space only: `=<tab>H` is prose.
-    private val HEADING = LinePattern("""^[ \t]*(#{1,6}(?=[ \t])|={1,6}(?= ))(?![ \t]*$)""", "#=")
+    // separator is a space, never a tab, a newline or any other Unicode space.
+    // `#<space><NBSP>H` IS a heading, so the guard is a line-end lookahead rather than `\S`.
+    private val HEADING = LinePattern("""^[ \t]*(#{1,6}|={1,6})(?= )(?![ \t]*$)""", "#=")
     // A `>` marker takes a SPACE, or stands alone on its line. Not `>+`, and not
     // `\s`: verified against carve-rs, `>no space`, `>>x`, `>> x` and `>\tx` are
     // all paragraphs - nesting is written `> > x`, a space per marker, and a tab
@@ -204,8 +203,8 @@ object CarveMarkerScanner {
         // That is a heading, and a tab stands in front of it.
         var isHeading = false
         var tabbedHeading = false
-        // A comment without a closer hides the rest of its container, so headings below it are not reported.
-        var unclosedComment = false
+        // Column of the item or definition whose rest a comment without a closer hides, -1 for the document and MAX_VALUE for none.
+        var hiddenBelow = Int.MAX_VALUE
         // Line of the next `%%%` fence of a length, kept so that many openers do not each search the rest of the text.
         val commentCloses = HashMap<Int, Int>()
         fun commentClose(index: Int, length: Int): Int? {
@@ -238,8 +237,10 @@ object CarveMarkerScanner {
         // (markup-carve/carve#3445, CARVE-P9-031).
         val outer = ArrayList<Box>()
         val quoted = ArrayList<Box>()
-        // Column of the innermost item in the quote before this line.
+        // Column of the innermost item in the quote before this line, MAX_VALUE without one or where tabs make columns differ.
         var quotedMarker = Int.MAX_VALUE
+        var quotedTabs = false
+        fun hideRest(column: Int) { hiddenBelow = minOf(hiddenBelow, outer.lastOrNull { it.marker < column }?.marker ?: -1) }
         var prevDepth = 0
         var prevQuoteCols: Set<Int> = emptySet()
 
@@ -291,13 +292,14 @@ object CarveMarkerScanner {
             // Tabs count from the start of the line, also behind a quote mark.
             fun bodyColumn(at: Int) = column(line, bodyStart + at) - column(line, bodyStart)
             val bodyIndent = bodyColumn(body.indexOfFirst { it != ' ' && it != '\t' }.coerceAtLeast(0))
+            quotedTabs = (quotedTabs && (depth == 0 || depth == prevDepth)) || (depth > 0 && body.contains('\t'))
             fun inlineFrom(start: Int, continues: Boolean) =
                 inline(CarveGrammarText.InlineLine(lineStart + start, lineStart + line.length, continues))
             fun holderColumn() = if (index == attachedLine || index == quotedLine || region.host != null || (depth > 0 && depth != prevDepth)) -1
                 else (if (depth == 0) outer else quoted).lastOrNull()?.marker ?: -1
             fun captionBelow(quote: Int = 0) { captionLine = index + 1; captionOver = holderColumn(); captionQuote = quote }
             fun hideMarks(start: Int) {
-                if (caret != null || unclosedComment) return
+                if (caret != null || hiddenBelow != Int.MAX_VALUE) return
                 val text = line.substring(start)
                 val marks = CarveItemSyntax.items(text)
                 val hidden = unreadMarks(text, marks, depth > 0)
@@ -315,14 +317,15 @@ object CarveMarkerScanner {
                 val at = (start until line.length).firstOrNull { !line[it].isWhitespace() } ?: return
                 // Past a line with a tab the grammar has left the heading.
                 tabbedHeading = tabbedHeading || line.lastIndexOf('\t', at) >= 0
-                if (isHeading && !unclosedComment && (depth > 0 || prevDepth > 0 || tabbedHeading)) headingText(range(lineStart, at until line.length))
+                if (isHeading && hiddenBelow == Int.MAX_VALUE && (depth > 0 || prevDepth > 0 || tabbedHeading)) headingText(range(lineStart, at until line.length))
             }
             fun openHeadingAt(textAt: Int) {
                 isHeading = true
                 tabbedHeading = line.lastIndexOf('\t', textAt) >= 0
-                if (tabbedHeading && !unclosedComment && textAt < line.length) headingText(range(lineStart, textAt until line.length))
+                if (tabbedHeading && hiddenBelow == Int.MAX_VALUE && textAt < line.length) headingText(range(lineStart, textAt until line.length))
             }
 
+            if (line.isNotBlank() && indent(line) <= hiddenBelow) hiddenBelow = Int.MAX_VALUE
             // A comment fence ends a heading, also one without a closer.
             if (COMMENT_FENCE.containsMatchIn(body)) isHeading = false
             val openHeading = headingColumn
@@ -349,7 +352,7 @@ object CarveMarkerScanner {
                 val len = commentOpen.groupValues[1].length
                 val close = commentClose(index, len)
                 // Without a closer ahead the line is an ordinary `%%` comment.
-                if (close == null) unclosedComment = true
+                if (close == null) hideRest(indent(line))
                 else {
                     skipUntil = close
                     verbatim(lineStart..lines[close].second + lines[close].first.length)
@@ -631,7 +634,7 @@ object CarveMarkerScanner {
                 }
                 if (!paragraphOpen && quoteAt <= termColumn) termColumn = -1
                 if (depth != prevDepth) quoted.clear()
-                quotedMarker = quoted.lastOrNull()?.takeIf { it.list }?.marker ?: Int.MAX_VALUE
+                quotedMarker = quoted.lastOrNull()?.takeIf { it.list && !quotedTabs }?.marker ?: Int.MAX_VALUE
                 track(quoted, body, (paragraphOpen || (quotedHeading && plusAttaches)) && depth == prevDepth, !lazyBody, HashSet())
             }
             // An attached div also ends with its container.
@@ -696,7 +699,7 @@ object CarveMarkerScanner {
                 val beginsHere = proseDepth == 0 || (textAt > 0 && !lazyBody)
                 proseDepth = if (!paragraphOpen || quoteIsText) 0 else if (beginsHere) depth else proseDepth
                 // In an item's paragraph only a marker that may open a nested list interrupts (C2-B-015).
-                val textMark = if (textGoesOn && indent(body) > quotedMarker && !startsNestedList(body)) ORDERED.find(body)?.groups?.get(2)?.range else null
+                val textMark = if (textGoesOn && bodyIndent > quotedMarker && !startsNestedList(body)) ORDERED.find(body)?.groups?.get(2)?.range else null
                 textMark?.let { hide(range(lineStart + bodyStart, it), 'x') }
                 val goesOn = textGoesOn && (lazyBody || quoteIsText || !isItem(body) || textMark != null)
                 if (!goesOn && takesCaption(bodyText)) captionBelow()
@@ -704,7 +707,7 @@ object CarveMarkerScanner {
                 if (heading != null || itemHeading || paragraphOpen) inlineFrom(bodyStart + if (goesOn) 0 else textAt, goesOn)
                 headingColumn = if (heading != null) bodyIndent else if (itemHeading) bodyColumn(textAt)
                     else if (inHeading && paragraphOpen) openHeading else -1
-                if (heading != null || itemHeading) openHeadingAt(bodyStart + (heading?.range?.last ?: textAt)) else if (headingColumn >= 0) headingLine(bodyStart)
+                if (heading != null || itemHeading) openHeadingAt(bodyStart + (heading?.range?.last?.plus(1) ?: textAt)) else if (headingColumn >= 0) headingLine(bodyStart)
                 if (headingColumn >= 0) paragraphOpen = false
                 inList = if (paragraphOpen) listGoesOn else outer.lastOrNull()?.list == true
                 continue
@@ -719,7 +722,7 @@ object CarveMarkerScanner {
                 heading?.let {
                     spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.HEADING_MARKER)
                     inlineFrom(it.range.last + 1, false)
-                    openHeadingAt(it.range.last)
+                    openHeadingAt(it.range.last + 1)
                 }
                 if (heading == null) isHeading = false
                 if (term) inlineFrom(line.indexOf("::") + 2, false)
@@ -768,7 +771,7 @@ object CarveMarkerScanner {
                 if (!quotedList) region.inQuote = false
                 val textAt = itemTextStart(line)
                 val itemText = line.substring(textAt)
-                COMMENT_FENCE.find(itemText)?.let { if (commentClose(index, it.groupValues[1].length) == null) unclosedComment = true }
+                COMMENT_FENCE.find(itemText)?.let { if (commentClose(index, it.groupValues[1].length) == null) hideRest(Int.MAX_VALUE) }
                 val itemDiv = DIV.find(itemText)
                 if (itemDiv != null) divs.track(outer, itemText, itemDiv.groupValues[1].length)
                 val itemTerm = DESCRIPTION_TERM.containsMatchIn(itemText)
@@ -915,7 +918,7 @@ object CarveMarkerScanner {
 
     /**
      * The parts of an item line in front of its last marker, the box of an ordered item in front of another
-     * block, and attributes in front of a block or in a quote. The grammar reads none of them, so they are blanked for
+     * block, and attributes in front of a block other than a term or in a quote. The grammar reads none of them, so they are blanked for
      * it. The markers and boxes among them are colored here.
      */
     private fun unreadMarks(line: String, marks: List<CarveItemSyntax.Step>, quoted: Boolean): List<IntRange> {
@@ -928,7 +931,9 @@ object CarveMarkerScanner {
         if (before.isNotEmpty() && (last.isOrdered(line) || tabBehindAttrs || before.any { it.isOrdered(line) || it.state >= 0 })) {
             hidden += before.first().marker.first until last.marker.first
         }
-        for (mark in marks) {
+        // Without the attributes the grammar would misread a fence below a term.
+        val term = line.startsWith("::", last.next) && !line.startsWith(":::", last.next)
+        if (!term) for (mark in marks) {
             if (mark.attrs.isEmpty() || (!quoted && mark === last && !blockFollows)) continue
             hidden += mark.attrs
             if (mark.state >= 0) hidden += mark.state - 1..mark.state + 1
