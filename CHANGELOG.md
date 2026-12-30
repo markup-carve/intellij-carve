@@ -16,6 +16,7 @@ This release adds formatting shortcuts, paste conversion and link updates on ren
 - The editor colors every Carve construct in light and dark themes, including heading text, `:::` blocks, attributes, mentions, tags and includes, and leaves text such as `/usr/local/` plain. The colors have their own entries under **Settings | Editor | Color Scheme | Carve** (#416).
 - List, heading and quote markers get their color only where the preview shows a list, heading or quote. This covers `=` headings, items below a `+` line or a quote, `:::` blocks inside items, indented code fences, and fences and tables inside definitions (#387, #411, #413, #415).
 - A backtick without its partner, a `#` or `|` inside a paragraph, and `^` lines that caption nothing stay plain. Code spans that run over several lines, task boxes of numbered items and markers of nested items are colored (#419).
+- The text of an indented heading has the heading color, also inside list items (#420).
 - Tab and Shift+Tab nest items like `a. one` and `iv. two`, and items between `~~~` lines, which are text in Carve 0.2 (#419).
 - Very long attribute values, table rows and lines with thousands of list markers no longer remove a file's colors, and marker colors take less time to compute (#404, #414).
 - **Export to HTML** and the PDF export through a browser draw charts, and a chart that cannot be drawn shows its source. A `::: chart` block that also holds text keeps that text (#407).

@@ -248,28 +248,16 @@ class CarveMarkerLineBlockOpenerTest {
     }
 
     /*
-     * THE INDENTED CONTINUATION IS A DIFFERENT QUESTION and stays out of scope,
-     * recorded here so it is not mistaken for this family. `- a` then `  # h` on
-     * the NEXT line is a heading inside the item in the engine, and it takes no
-     * heading scope here - but `  # h` at the top of a document is a PARAGRAPH,
-     * because a top-level block opener must sit at column 0. This grammar has no
-     * container model to tell those two apart (the reason `#block-quotes` gives
-     * for matching the marker line whole), so anchoring the heading rule on ^ is
-     * the safe side of that trade rather than an oversight. A marker LINE needs
-     * no container model, which is what makes this family fixable and that one
-     * not.
+     * An indented heading is one at any depth (C2-B-001). Directly below the text of an item the same
+     * line is that text, which the grammar cannot see: CarveGrammarText hides the marker from it
+     * (CarveVisibleColorTest).
      */
     @Test
-    fun anIndentedContinuationLineIsNotCovered() {
-        val indented = scopesOf("- a\n  # heading\n", "heading")
-        assertFalse(
-            "an indented continuation now scopes as a heading - check `  # h` at the top of a " +
-                "document is still a paragraph before accepting it, got $indented",
-            indented.contains("markup.heading.carve"),
-        )
-
-        // C2-B-001 makes `  # heading` at document level a heading in 0.2, but container bodies
-        // reuse the document-level heading rule here, so this grammar keeps headings at column 0.
+    fun anIndentedHeadingIsCovered() {
+        for (source in listOf("  # heading\n", "- a\n\n  # heading\n", "- a\n\n  == heading\n", "1. a\n\n   # heading\n")) {
+            val scopes = scopesOf(source, "heading")
+            assertTrue("$source got $scopes", scopes.contains("markup.heading.carve"))
+        }
     }
 
     /*
