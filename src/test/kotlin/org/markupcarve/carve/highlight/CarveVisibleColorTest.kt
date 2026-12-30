@@ -208,6 +208,13 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "\$\$`a`\n^ c\n# b" to "",
             "{{ f.py @code }}\n^ c\n# b" to "",
             "a \$\$`a`\n^ c\n# b" to "a^c#b",
+            "> - | a |\n^ c\n# b" to "a",
+            "> > - | a |\n> ^ c\n> # b" to "a",
+            "- > ![a](/u)\n  > ^ c\n  > - b" to "b",
+            "- > ```\n  > a\n  > ```\n  > ^ c\n  > - b" to "ab",
+            "- > a\n  > ^ c" to "a^c",
+            "| a |\n> ^ c" to "a^c",
+            "{{ a.php @code-x }}\n^ c" to "^c",
             // A comment holds no code, and a code span no comment.
             "a %% `w\nb `ok` *c*" to "ab",
             "a {% `w\nx %} b `ok` *c*" to "ab",

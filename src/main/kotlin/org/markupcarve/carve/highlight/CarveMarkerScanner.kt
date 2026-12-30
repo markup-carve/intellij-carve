@@ -132,7 +132,7 @@ object CarveMarkerScanner {
     // An image, display math or a code include alone on its line takes a caption (C2-B-147).
     private val CAPTIONED_LINE = LinePattern(
         """^[ \t]*(?:!\[(?:[^\]\\\n]|\\.)*+\](?:\([^()\n]*\)|\[[^\]\n]*\])(?:$ATTR_BLOCK)?|""" +
-            """\$\$(`++)[^\n]*?(?<!`)\1(?!`)(?:$ATTR_BLOCK)?|\{\{ [^{}\n]*@code\b[^{}\n]*\}\})[ \t]*$""",
+            """\$\$(`++)(?>[^\n]*?(?<!`)\1(?!`))(?:$ATTR_BLOCK)?|\{\{ [^{}@\s][^{}\n]*? @code(?::[^\s{}]+)?(?: [^{}\n]*)?\}\})[ \t]*$""",
         "!${'$'}{",
     )
     private val FIGURE_DIV = LinePattern("""^[ \t]*(:{3,})[ \t]*figure\b""", ":")
@@ -212,6 +212,8 @@ object CarveMarkerScanner {
         var captionLine = -1
         // Column of the item or definition that holds that block. Its caption is indented deeper (C2-B-146).
         var captionOver = -1
+        // Quote depth of that block when the quote opened on the line of an item, 0 otherwise.
+        var captionQuote = 0
         // Colons of the open `::: figure`, 0 when none.
         var figureRun = 0
         // Index of a line that ends a fence without a closer; a `+` there attaches nothing.
@@ -296,9 +298,9 @@ object CarveMarkerScanner {
             val bodyStart = line.length - body.length
             fun inlineFrom(start: Int, continues: Boolean) =
                 inline(CarveGrammarText.InlineLine(lineStart + start, lineStart + line.length, continues))
-            fun holderColumn() = if (index == attachedLine || index == quotedLine || region.host != null) -1
+            fun holderColumn() = if (index == attachedLine || index == quotedLine || region.host != null || (depth > 0 && depth != prevDepth)) -1
                 else (if (depth == 0) outer else quoted).lastOrNull()?.marker ?: -1
-            fun captionBelow() { captionLine = index + 1; captionOver = holderColumn() }
+            fun captionBelow(quote: Int = 0) { captionLine = index + 1; captionOver = holderColumn(); captionQuote = quote }
             fun hideMarks(start: Int) {
                 if (caret != null) return
                 val text = line.substring(start)
@@ -388,7 +390,7 @@ object CarveMarkerScanner {
                     paragraphOpen = false
                     lastWasTable = false
                     if (depth == 0 && indent(line) <= termColumn && !DESCRIPTION.containsMatchIn(line)) termColumn = -1
-                    captionOver = holderColumn()
+                    captionOver = if (opened.depth == depth) holderColumn() else -1
                     val host = region.host.takeIf { index == attachedLine }
                     val hostParent = region.hostParent
                     region.clear()
@@ -434,8 +436,11 @@ object CarveMarkerScanner {
 
             // A quote takes a caption as well, on a line outside it.
             val captionMark = CAPTION.find(body)?.groups?.get(1)
-            val captionOwned = indent(body) > (if (index == captionLine) captionOver else holderColumn())
-            val caption = captionMark != null && captionOwned && (index == captionLine || (depth < prevDepth && !proseOpen))
+            val caption = captionMark != null && when {
+                depth < prevDepth -> !proseOpen && indent(body) > holderColumn()
+                depth > prevDepth -> index == captionLine && depth == captionQuote
+                else -> index == captionLine && indent(body) > captionOver
+            }
             if (caption) { paragraphOpen = false; proseOpen = false }
             else if (captionMark != null) hide(range(lineStart + bodyStart, captionMark.range), CarveGrammarText.TEXT)
             if (!paragraphOpen) { attachedProse = false; proseDepth = 0; besideList = false }
@@ -744,8 +749,9 @@ object CarveMarkerScanner {
                 if (itemDiv == null) inlineFrom(textAt, false)
                 if (itemHeading || itemTerm) headingColumn = column(line, textAt)
                 val itemQuote = QUOTE_PREFIX.find(itemText)
-                if (itemQuote != null || takesCaption(itemText)) captionBelow()
                 val quotedText = itemQuote?.let { itemText.substring(it.range.last + 1) }
+                if (quotedText != null && takesCaption(quotedText)) captionBelow(itemQuote.value.count { it == '>' })
+                else if (itemQuote != null || takesCaption(itemText)) captionBelow()
                 region.quotedTerm = quotedText != null && DESCRIPTION_TERM.containsMatchIn(quotedText)
                 paragraphOpen = !itemHeading && itemDiv == null && !itemTerm &&
                     !ATTRIBUTE_LINE.matches(itemText) && !TABLE_ROW.containsMatchIn(itemText) &&
