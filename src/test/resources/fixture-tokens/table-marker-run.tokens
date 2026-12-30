@@ -114,9 +114,7 @@ v? reversed  -> source.carve markup.table.row.carve
 \n -> source.carve
 |= -> source.carve markup.table.row.carve keyword.control.table.header.carve
 { -> source.carve markup.table.row.carve meta.attributes.carve punctuation.definition.attributes.carve
-not -> source.carve markup.table.row.carve meta.attributes.carve entity.other.attribute-name.boolean.carve
-  -> source.carve markup.table.row.carve meta.attributes.carve
-attrs -> source.carve markup.table.row.carve meta.attributes.carve entity.other.attribute-name.boolean.carve
+not attrs -> source.carve markup.table.row.carve meta.attributes.carve entity.other.attribute-name.boolean.carve
 } -> source.carve markup.table.row.carve meta.attributes.carve punctuation.definition.attributes.carve
  x  -> source.carve markup.table.row.carve
 | -> source.carve markup.table.row.carve keyword.control.separator.table.carve

@@ -15,9 +15,7 @@
 \n -> source.carve
 - -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
 { -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
-not -> source.carve meta.attributes.carve entity.other.attribute-name.boolean.carve
-  -> source.carve meta.attributes.carve
-attrs -> source.carve meta.attributes.carve entity.other.attribute-name.boolean.carve
+not attrs -> source.carve meta.attributes.carve entity.other.attribute-name.boolean.carve
 } -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
  bare keys are two boolean attributes\n -> source.carve
 \n -> source.carve

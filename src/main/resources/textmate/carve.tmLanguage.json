@@ -551,7 +551,7 @@
                   ]
                 }
               },
-              "end": "^(?![ \\t]+(?!\\*{3,}[ \\t]*$|`{3,}[^`\\n]*$|:{3,}(?:[\\w-]+)?(?: |$)|%{3,}(?: |$)|\\|[^\\n]*\\|[ \\t]*(?:\\{ *(?::(?:[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8})*)?|[.#][A-Za-z_][\\w-]*|[A-Za-z_][\\w-]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\s\"'{}]+)|[A-Za-z][\\w-]*)(?: +(?::(?:[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8})*)?|[.#][A-Za-z_][\\w-]*|[A-Za-z_][\\w-]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\s\"'{}]+)|[A-Za-z][\\w-]*))* *\\}[ \\t]*)?$)\\S)",
+              "end": "^(?![ \\t]+(?!\\*{3,}[ \\t]*$|`{3,}[^`\\n]*$|:{3,}(?:[\\w-]+)?(?: |$)|%{3,}(?: |$)|\\|[^\\n]*\\|[ \\t]*(?:\\{ *(?:[.#][-0-9A-Za-z_]+|:(?:[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*)?|[A-Za-z_][-0-9A-Za-z_]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\t \"'\\\\|}\\n]+)|[A-Za-z][-0-9A-Za-z_]*)(?: +(?:[.#][-0-9A-Za-z_]+|:(?:[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*)?|[A-Za-z_][-0-9A-Za-z_]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\t \"'\\\\|}\\n]+)|[A-Za-z][-0-9A-Za-z_]*))* *\\}[ \\t]*)?$)\\S)",
               "patterns": [
                 {
                   "name": "comment.line.percent.carve",
@@ -6114,7 +6114,7 @@
         {
           "comment": "Only a title and one attribute block may follow the destination, each after one space; with other text the line is a paragraph.",
           "name": "meta.link.reference.definition.carve",
-          "match": "^(\\[[^\\]]+\\]:) +(\\S+)(?: (\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'))?(?: (\\{ *(?::(?:[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8})*)?|[.#][A-Za-z_][\\w-]*|[A-Za-z_][\\w-]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\s\"'{}]+)|[A-Za-z][\\w-]*)(?: +(?::(?:[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8})*)?|[.#][A-Za-z_][\\w-]*|[A-Za-z_][\\w-]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\s\"'{}]+)|[A-Za-z][\\w-]*))* *\\}))?[ \\t]*$",
+          "match": "^(\\[[^\\]]+\\]:) +(\\S+)(?: (\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'))?(?: (\\{ *(?:[.#][-0-9A-Za-z_]+|:(?:[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*)?|[A-Za-z_][-0-9A-Za-z_]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\t \"'\\\\|}\\n]+)|[A-Za-z][-0-9A-Za-z_]*)(?: +(?:[.#][-0-9A-Za-z_]+|:(?:[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*)?|[A-Za-z_][-0-9A-Za-z_]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\t \"'\\\\|}\\n]+)|[A-Za-z][-0-9A-Za-z_]*))* *\\}))?[ \\t]*$",
           "captures": {
             "1": {
               "name": "entity.name.reference.link.carve"
@@ -6516,7 +6516,7 @@
     },
     "attribute-block": {
       "name": "meta.attributes.carve",
-      "match": "\\{\\s*(?::(?:[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8})*)?|[.#][A-Za-z_][\\w-]*|[A-Za-z_][\\w-]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\s\"'{}]+)|[A-Za-z][\\w-]*)(?:\\s+(?::(?:[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8})*)?|[.#][A-Za-z_][\\w-]*|[A-Za-z_][\\w-]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\s\"'{}]+)|[A-Za-z][\\w-]*))*\\s*\\}",
+      "match": "\\{\\s*(?:[.#][-0-9A-Za-z_]+|:(?:[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*)?|[A-Za-z_][-0-9A-Za-z_]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\t \"'\\\\|}\\n]+)|[A-Za-z][-0-9A-Za-z_]*)(?:\\s+(?:[.#][-0-9A-Za-z_]+|:(?:[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*)?|[A-Za-z_][-0-9A-Za-z_]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\t \"'\\\\|}\\n]+)|[A-Za-z][-0-9A-Za-z_]*))*\\s*\\}",
       "captures": {
         "0": {
           "patterns": [
@@ -6547,7 +6547,7 @@
         {
           "comment": "The language attribute (markup-carve/carve#1114) is the one item that opens with a colon. It goes FIRST: the key rule below admits a leading colon but needs an `=` after it, so `:fr` would otherwise fall through every rule and keep only the anonymous meta scope. The lookbehind is what keeps it an ITEM: an unquoted value may itself begin with a colon (`{key=:fr}`), and that colon starts at the same offset as the value rule's match, so without the boundary the first-listed language rule would claim it.",
           "name": "entity.other.attribute-name.language.carve",
-          "match": "(?<=[{\\s]):(?:[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8})*)?"
+          "match": "(?<=[{\\s]):(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)?"
         },
         {
           "name": "entity.other.attribute-name.id.carve",
@@ -6576,7 +6576,7 @@
         },
         {
           "name": "entity.other.attribute-name.boolean.carve",
-          "match": "(?<=[{\\s<>~^v?])[A-Za-z][\\w-]*(?=[\\s}]|$)"
+          "match": "(?<=[{\\s<>~^v?])[A-Za-z][\\w-]*(?:\\s+[A-Za-z][\\w-]*)*(?=[\\s}]|$)"
         },
         {
           "name": "punctuation.separator.key-value.carve",
@@ -6801,7 +6801,7 @@
           }
         },
         {
-          "comment": "An unpartnered run may close on a later line, which a line grammar cannot see. A run before a space is taken as text (C2-I-017) and one before a character as a span through the end of its paragraph. A blank line is the paragraph boundary (markup-carve/carve-grammars#320, markup-carve/intellij-carve#97).",
+          "comment": "An unpartnered run may close on a later line, which a line grammar cannot see. A run before a space is taken as text (C2-I-017) and one before a character as a span through the end of its paragraph. A blank line, a fence, a div, a thematic break and a table row end the paragraph (markup-carve/carve-grammars#320, markup-carve/intellij-carve#97).",
           "name": "markup.raw.inline.carve",
           "begin": "(?<![!$])(?:(?<!`)|(?<=\\`))(`+)(?!`)(?=\\S)",
           "beginCaptures": {
@@ -6809,7 +6809,7 @@
               "name": "keyword.control.raw.carve"
             }
           },
-          "end": "(?<!`)(\\1)(?!`)|^(?=[ \\t]*$)",
+          "end": "(?<!`)(\\1)(?!`)|^(?=[ \\t]*$|[ \\t>]*(?:`{3,}[^`\\n]*$|:{3,}(?:[\\w{ \\t-]|$)|\\*{3,}[ \\t]*$|\\|(?:[^|\\n]*+\\|)++(?<!\\\\\\|)(?: ?\\{[^{}\\n]*\\})?(?:[ \\t]+%%[^\\n]*)?[ \\t]*$))",
           "endCaptures": {
             "1": {
               "name": "keyword.control.raw.carve"
@@ -6925,7 +6925,7 @@
         {
           "name": "meta.extension.inline.carve",
           "comment": "A name never ends in `-` or `_`, and no extension opens right behind a colon unless that colon is escaped: `:a-[x]` and `std::vec[0]` are text (C2-I-094, C2-I-129).",
-          "match": "(?:(?<!:)|(?<=(?<!\\\\)\\\\:)|(?<=(?<!\\\\)\\\\\\\\\\\\:))(:)([A-Za-z_][A-Za-z0-9_-]*[A-Za-z0-9]|[A-Za-z])(\\[)([^\\]]*)(\\])((?:\\{ *\\}|\\{ *(?::(?:[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8})*)?|[.#][A-Za-z_][\\w-]*|[A-Za-z_][\\w-]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\s\"'{}]+)|[A-Za-z][\\w-]*)(?: +(?::(?:[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8})*)?|[.#][A-Za-z_][\\w-]*|[A-Za-z_][\\w-]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\s\"'{}]+)|[A-Za-z][\\w-]*))* *\\})*)",
+          "match": "(?:(?<!:)|(?<=(?<!\\\\)\\\\:)|(?<=(?<!\\\\)\\\\\\\\\\\\:))(:)([A-Za-z_][A-Za-z0-9_-]*[A-Za-z0-9]|[A-Za-z])(\\[)([^\\]]*)(\\])((?:\\{ *\\}|\\{ *(?:[.#][-0-9A-Za-z_]+|:(?:[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*)?|[A-Za-z_][-0-9A-Za-z_]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\t \"'\\\\|}\\n]+)|[A-Za-z][-0-9A-Za-z_]*)(?: +(?:[.#][-0-9A-Za-z_]+|:(?:[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*)?|[A-Za-z_][-0-9A-Za-z_]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\t \"'\\\\|}\\n]+)|[A-Za-z][-0-9A-Za-z_]*))* *\\})*)",
           "captures": {
             "1": {
               "name": "keyword.control.extension.carve"
@@ -6945,7 +6945,7 @@
             "6": {
               "patterns": [
                 {
-                  "include": "#attribute-block"
+                  "include": "#attribute-items"
                 }
               ]
             }
@@ -9156,7 +9156,7 @@
         },
         {
           "comment": "BRACED CELL ALIGNMENT (markup-carve/carve#5091 D3): the alignment symbols lead the cell's first attribute block, glued to the `=` or the pipe. Ordinary attributes may follow inside it (`|{> .num} 12 |`) or in a glued block (`|={>}{.c} B |`), and the cell text needs no space after it.",
-          "begin": "(?<=\\|)(=?)(\\{)((?:[<>~][\\^~v]?|\\?[\\^~v]))(?=(?:[ ]*(?::(?:[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8})*)?|[.#][A-Za-z_][\\w-]*|[A-Za-z_][\\w-]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\s\"'{}]+)|[A-Za-z][\\w-]*)(?:[ ]+(?::(?:[A-Za-z0-9]{1,8}(?:-[A-Za-z0-9]{1,8})*)?|[.#][A-Za-z_][\\w-]*|[A-Za-z_][\\w-]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\s\"'{}]+)|[A-Za-z][\\w-]*))*)?[ ]*\\})",
+          "begin": "(?<=\\|)(=?)(\\{)((?:[<>~][\\^~v]?|\\?[\\^~v]))(?=(?:[ ]*(?:[.#][-0-9A-Za-z_]+|:(?:[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*)?|[A-Za-z_][-0-9A-Za-z_]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\t \"'\\\\|}\\n]+)|[A-Za-z][-0-9A-Za-z_]*)(?:[ ]+(?:[.#][-0-9A-Za-z_]+|:(?:[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*)?|[A-Za-z_][-0-9A-Za-z_]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\t \"'\\\\|}\\n]+)|[A-Za-z][-0-9A-Za-z_]*))*)?[ ]*\\})",
           "beginCaptures": {
             "1": {
               "name": "keyword.control.table.header.carve"
@@ -11206,7 +11206,7 @@
               "name": "keyword.control.raw.carve"
             }
           },
-          "end": "(?:(?<!`)(\\1)(?!`)|^(?=[ \\t]*$))|(?=$)",
+          "end": "(?:(?<!`)(\\1)(?!`)|^(?=[ \\t]*$|[ \\t>]*(?:`{3,}[^`\\n]*$|:{3,}(?:[\\w{ \\t-]|$)|\\*{3,}[ \\t]*$|\\|(?:[^|\\n]*+\\|)++(?<!\\\\\\|)(?: ?\\{[^{}\\n]*\\})?(?:[ \\t]+%%[^\\n]*)?[ \\t]*$)))|(?=$)",
           "endCaptures": {
             "1": {
               "name": "keyword.control.raw.carve"

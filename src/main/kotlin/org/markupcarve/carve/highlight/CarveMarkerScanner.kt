@@ -117,7 +117,7 @@ object CarveMarkerScanner {
     // and validated glued attributes. C2-B-033 requires a literal space before padding.
     private val OWNER_STEP = StepPattern(
         """(?:([-*])(?:$ATTR_BLOCK)? [ \t]*(?:\[([ xX_/>!?-])\] [ \t]*)?|""" +
-            """($ORDERED_MARK|\.)(?:$ATTR_BLOCK)? [ \t]*(?:(?<=[^ ] |[A-Z]\.  )\[([ xX_/>!?-])\] [ \t]*)?|(>)(?: |$)|(:|\[\^[^\]\n]+\]:)[ \t]+)""",
+            """($ORDERED_MARK|\.)(?:$ATTR_BLOCK)? [ \t]*|(>)(?: |$)|(:|\[\^[^\]\n]+\]:)[ \t]+)""",
         { line, at -> line[at] in "-*>:[" || ORDERED_LEAD.accepts(line, at) },
     )
     private val CONTINUATION_ROW = LinePattern("""^\s*\+.*(?<!\\)\|""", "+")
@@ -147,6 +147,7 @@ object CarveMarkerScanner {
         """^(?:\[(?!\^)(?! *\])[^\]\n]+\]: +\S+(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?(?:[ \t]+$ATTR_BLOCK)?[ \t]*$|\*\[[^\]\n]+\]: [ \t]*\S)""",
         "[*",
     )
+    private val ITEM_TASK = StepPattern("""\[[ xX_/>!?-]\][ \t]+""") { line, at -> line[at] == '[' }
     private val ATTRIBUTE_LINE = LinePattern("""^[ \t]*$ATTR_BLOCK[ \t]*$""", "{")
 
     fun scan(text: String): List<Span> = scan(text, null)
@@ -760,16 +761,16 @@ object CarveMarkerScanner {
         val markers = ArrayList<Span>()
         while (opens && at in body.indices) {
             val step = OWNER_STEP.matchAt(body, at) ?: break
-            val quote = step.groups[5]
+            val quote = step.groups[4]
             if (quote != null) {
                 levels++
                 markers += Span(range(0, quote.range), CarveColors.QUOTE_MARKER)
-            } else if (step.groups[6] != null) {
+            } else if (step.groups[5] != null) {
                 if (!definition || markers.isNotEmpty()) break
             } else {
                 val marker = step.groups[1] ?: step.groups[3] ?: break
                 markers += Span(range(0, marker.range), CarveColors.LIST_MARKER)
-                (step.groups[2] ?: step.groups[4])?.let { markers += Span(range(0, it.range), CarveColors.task(it.value[0])) }
+                step.groups[2]?.let { markers += Span(range(0, it.range), CarveColors.task(it.value[0])) }
             }
             at = step.range.last + 1
         }
@@ -800,7 +801,8 @@ object CarveMarkerScanner {
             val step = OWNER_STEP.matchAt(line, at)?.takeIf { it.groups[1] != null || it.groups[3] != null } ?: break
             at = step.range.last + 1
         }
-        return at
+        // [OWNER_STEP] leaves the task box of an ordered item.
+        return ITEM_TASK.matchAt(line, at.coerceAtLeast(0))?.let { it.range.last + 1 } ?: at
     }
 
     /**
@@ -838,10 +840,10 @@ object CarveMarkerScanner {
         while (opens && i < text.length) {
             val m = OWNER_STEP.matchAt(text, i) ?: break
             // A footnote starts only at column 0.
-            if (at > 0 && m.groups[6]?.value?.startsWith("[^") == true) break
+            if (at > 0 && m.groups[5]?.value?.startsWith("[^") == true) break
             val next = m.range.last + 1
             val content = column(text, next, i, at)
-            if (m.groups[5] != null) {
+            if (m.groups[4] != null) {
                 if (first) prune(stack, text)
                 quotes += at
                 if (holder == null) holder = stack.lastOrNull()?.marker ?: -1
@@ -852,9 +854,7 @@ object CarveMarkerScanner {
                     val ended = stack.removeAt(stack.size - 1)
                     if (ended.marker == at && style?.continues(ended.style) == true) style = ended.style
                 }
-                // The text of a numbered item starts at its task box.
-                val start = m.groups[4]?.let { column(text, it.range.first - 1, i, at) } ?: content
-                stack += Box(at, start, m.groups[6] == null, m.groups[6]?.value?.startsWith("[^") == true,
+                stack += Box(at, content, m.groups[5] == null, m.groups[5]?.value?.startsWith("[^") == true,
                     style, holder ?: at)
             }
             first = false

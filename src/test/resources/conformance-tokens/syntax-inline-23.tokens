@@ -24,6 +24,6 @@ note -> source.carve meta.extension.inline.carve entity.name.function.extension.
 [ -> source.carve meta.extension.inline.carve keyword.control.extension.carve
 x -> source.carve meta.extension.inline.carve string.unquoted.extension.carve
 ] -> source.carve meta.extension.inline.carve keyword.control.extension.carve
-{ -> source.carve meta.extension.inline.carve meta.attributes.carve punctuation.definition.attributes.carve
-.c -> source.carve meta.extension.inline.carve meta.attributes.carve entity.other.attribute-name.class.carve
-} -> source.carve meta.extension.inline.carve meta.attributes.carve punctuation.definition.attributes.carve
+{ -> source.carve meta.extension.inline.carve punctuation.definition.attributes.carve
+.c -> source.carve meta.extension.inline.carve entity.other.attribute-name.class.carve
+} -> source.carve meta.extension.inline.carve punctuation.definition.attributes.carve

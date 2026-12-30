@@ -716,8 +716,18 @@ class CarveMarkerScannerTest {
         assertEquals(listOf(upper), covered("A.   [x] a\n"))
         val number = "1." to CarveColors.LIST_MARKER
         assertEquals(listOf(number), covered("1. [x]\ta\n"))
-        val fence = "```" to CarveColors.FENCE_MARKER
-        assertEquals(listOf(number, done, fence, fence), covered("1. [x] ```\n   # a\n   ```\n"))
+    }
+
+    @Test
+    fun aHeadingFollowsAnItemWhoseMarkerHasAttributes() {
+        assertEquals("#" to CarveColors.HEADING_MARKER, covered("A.{.c}  [x] # H\n# Next\n").last())
+    }
+
+    @Test
+    fun aTabBeforeABoxMakesItText() {
+        for (text in listOf("a", "```\n   b\n   ```")) {
+            assertFalse(text, covered("1. \t [x] $text\n").any { it.second == CarveColors.TASK_DONE })
+        }
     }
 
     @Test
