@@ -58,6 +58,13 @@ class CarveMarkerScannerTest {
     }
 
     @Test
+    fun proseWithALaterMarkerInAnItemIsNoCode() {
+        val source = "- p\n  2.{.a}{.b} ```js\n  text\n- next\n"
+        assertFalse(CarveMarkerScanner.inFence(source, source.indexOf("text")))
+        assertEquals(emptyList<IntRange>(), CarveMarkerScanner.verbatimRanges(source))
+    }
+
+    @Test
     fun equalsSignsInProseAreNoHeading() {
         for (text in listOf("==\n", "== \n", "==T\n", "=\tT\n", "======= T\n", "{= mark =}\n", "a\n= b\n- c\n")) {
             assertEquals(text, none, covered(text))

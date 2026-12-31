@@ -26,8 +26,11 @@ internal object CarveItemSyntax {
     const val INITIAL_MARK = """(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)(?:\)|(?<![A-Z])\.(?=(?:$GLUED_BRACES)*+ )|\.(?=(?:$GLUED_BRACES)*+  ))"""
     const val ORDERED_MARK = """(?:[0-9]+[.)]|$INITIAL_MARK)"""
 
+    /** A bare dot, which is text in front of another dot and a space (C2-B-043). */
+    const val BARE_DOT = """\.(?!(?:$ATTRS)?[ \t]+\. )"""
+
     private val STEP = StepPattern(
-        """(?:([-*]|$ORDERED_MARK|\.)((?:$ATTRS)?)( [ \t]*)|(>)(?: |$)|(:|\[\^[^\]\n]+\]:)[ \t]+)""",
+        """(?:([-*]|$ORDERED_MARK|$BARE_DOT)((?:$ATTRS)?)( [ \t]*)|(>)(?: |$)|(:|\[\^[^\]\n]+\]:)[ \t]+)""",
         { line, at -> line[at] in "-*>:[" || ORDERED_LEAD.accepts(line, at) },
     )
     private val BOX = StepPattern("""\[[ xX_/>!?-]\] [ \t]*(?=[^ \t])""") { line, at -> line[at] == '[' }

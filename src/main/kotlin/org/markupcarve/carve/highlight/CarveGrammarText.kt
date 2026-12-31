@@ -8,10 +8,10 @@ import com.intellij.openapi.util.TextRange
  * A copy of a document for the TextMate grammar, which reads one line at a time. Text that only looks like
  * markup across lines is neutralized in it. Offsets stay the same.
  *
- * [code] holds the code spans that run over lines, whose colors the copy cannot give, and [headings] the lines of
- * headings that the grammar does not reach.
+ * [code] holds the code spans that run over lines, whose colors the copy cannot give, and [headings] the text of
+ * the headings, which the grammar does not always reach.
  */
-internal class CarveGrammarText(val text: String, val code: List<CarveMarkerScanner.Span>, val headings: List<CarveMarkerScanner.Span>) {
+internal class CarveGrammarText(val text: String, val code: List<CarveMarkerScanner.Span>, val headings: List<TextRange>) {
 
     /** One line of inline content: `[start, end)`, and whether it goes on with the content of the line above. */
     data class InlineLine(val start: Int, val end: Int, val continues: Boolean)
@@ -31,7 +31,7 @@ internal class CarveGrammarText(val text: String, val code: List<CarveMarkerScan
     private class Builder(private val source: String) {
         private val out = StringBuilder(source)
         private val code = ArrayList<CarveMarkerScanner.Span>()
-        private val headings = ArrayList<CarveMarkerScanner.Span>()
+        private val headings = ArrayList<TextRange>()
         private val content = ArrayList<InlineLine>()
         private var changed = false
 
@@ -45,11 +45,15 @@ internal class CarveGrammarText(val text: String, val code: List<CarveMarkerScan
         /** Hides a marker that is text, or that the scanner colors itself, so the grammar reads what follows it. */
         fun hide(range: TextRange, char: Char) = (range.startOffset until range.endOffset).forEach { if (source[it] != '\t') mask(it, char) }
 
-        fun heading(range: TextRange) { headings += CarveMarkerScanner.Span(range, CarveColors.HEADING_TEXT) }
+        /** Keeps the text of a heading line. One that the grammar would [miss] needs the copy, also without a change. */
+        fun heading(range: TextRange, miss: Boolean) {
+            headings += range
+            changed = changed || miss
+        }
 
         fun build(): CarveGrammarText? {
             pairRuns()
-            return if (changed || headings.isNotEmpty()) CarveGrammarText(out.toString(), code, headings) else null
+            return if (changed) CarveGrammarText(out.toString(), code, headings) else null
         }
 
         private fun nextLine(end: Int) = source.indexOf('\n', end) + 1

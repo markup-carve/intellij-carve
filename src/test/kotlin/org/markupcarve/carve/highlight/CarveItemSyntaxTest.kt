@@ -124,9 +124,9 @@ class CarveItemSyntaxTest {
     /** Heading lines that the grammar cannot tell from text come from the scanner. */
     @Test
     fun headingLinesInQuotesAndBehindTabs() {
-        fun headings(text: String) = CarveGrammarText.of(text)?.headings.orEmpty().map { text.substring(it.range.startOffset, it.range.endOffset) }
-        assertEquals(listOf("2. b"), headings("> # H\n>   2. b\n> c\n"))
-        assertEquals(listOf("b", "c"), headings("# H\n\tb\n  c\nd\n"))
+        fun headings(text: String) = CarveGrammarText.of(text)?.headings.orEmpty().map { text.substring(it.startOffset, it.endOffset) }
+        assertEquals(listOf(" H", "2. b"), headings("> # H\n>   2. b\n> c\n"))
+        assertEquals(listOf(" H", "b", "c"), headings("# H\n\tb\n  c\nd\n"))
         assertEquals(emptyList<String>(), headings("# H\n  b\nd\n"))
         assertEquals(emptyList<String>(), headings("> # H\n>  %%%\n>  b\n"))
         assertEquals(emptyList<String>(), headings("# H\n%%%\n\tb\n"))

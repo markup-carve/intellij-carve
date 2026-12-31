@@ -124,6 +124,19 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
         assertEquals(wrong.joinToString("\n") { it.replace("\n", "\\n") }, 0, wrong.size)
     }
 
+    fun testLinesThatTheGrammarMissesInAHeadingKeepTheColorsOfTheirMarkup() {
+        fun headingText(source: String): String {
+            val markers = CarveHighlightScanner.scanWithMarkers(source, highlighter, CarveMarkerScanner.scan(source)).markers
+            val spans = markers.filter { it.key == CarveColors.HEADING_TEXT }
+            return source.filterIndexed { index, char -> !char.isWhitespace() && spans.any { it.range.contains(index) } }
+        }
+        assertEquals("Hc", headingText("> # H\n>   %% comment\n>   c"))
+        assertEquals("Hac", headingText("> # H\n>   a %% comment\n>   c"))
+        assertEquals("Hc", headingText("\t# H %% note\n\t c"))
+        assertEquals("Hab", headingText("> # H\n>   a *c* `d` b"))
+        assertEquals("Ha", headingText(":: T\n: # H\n   a *c* %% d"))
+    }
+
     private companion object {
         /** A source and what of it stays plain text. */
         val CONSTRUCTS = listOf(
@@ -412,6 +425,45 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "# H\n\tb\n  c" to "",
             "> - \t# H\n>       c" to "c",
             "| a \\\\| b |" to "ab",
+            // A later marker in the paragraph of an item opens no fence (C2-B-015).
+            "- p\n  2. ```js\n  text\n- next" to "p2.```jstextnext",
+            "> - p\n>   2. ```js\n>   text\n> - next" to "p2.```jstextnext",
+            "- p\n  1. ```\n     # a\n- next" to "p#anext",
+            "- p\n2. ```\n   # a\n- next" to "p#anext",
+            "- p\n\n  2. ```\n     # a\n- next" to "p#anext",
+            // A bare dot in front of another one is text (C2-B-043).
+            ". . . and" to "...and",
+            "> . . b" to "..b",
+            ". a\n. b" to "ab",
+            // A comment on the line of a marker ends at its closer, or with its item.
+            "- %%%\n  hidden\n  %%%\n  -{.a}{.b} # H" to "",
+            "- %%%\n  - x\n  %%%\n- c" to "c",
+            "- %%%\n  hidden\n- b\n  %%%\n  -{.a}{.b} # H" to "b",
+            // The heading of a definition or a footnote goes on over deeper lines.
+            ":: Term\n: # H\n   2. b" to "",
+            ":: Term\n: # H\n   more *b*\n  p" to "p",
+            ":: Term\n: # H\n  - b" to "b",
+            "[^f]: # H\n       2. b\n\np" to "p",
+            // A definition or an item without paragraph text ends at a heading or a marker below it.
+            ":: T\n: # H\n# K\n- c" to "c",
+            ":: T\n: # H\n     2. b\n## K /i/\n  m" to "",
+            ":: T\n: %% x\n# K\n- c" to "c",
+            ":: T\n: | a |\n# K\n- c" to "ac",
+            "[^f]: > # H\n# K" to ">#H",
+            ":: T\n: > x\n# K" to ">x#K",
+            "- > %% x\n  2. a" to "a",
+            "{.c}{#i}\n# H" to "",
+            // Headings below markers that the grammar does not see.
+            "1. [x] 1. a\n   b\n1. = H" to "ab",
+            "- [x] 1. a\n  b\n  - = H\n      c" to "ab",
+            "* 1. a\n  - b\n    *{#x .b} c\n      - d\n        *e*" to "abcd",
+            // A marker that is text in a quote opens neither an item nor a heading.
+            "> - a\n>  3. b\n>  4. c" to "a3.b4.c",
+            "> - a\n>  3. # H\n>      more" to "a3.#Hmore",
+            "> - a\n>  3. b\n>  - c" to "a3.bc",
+            "> - a\n>\n>  3. b\n>  4. c" to "abc",
+            "> - a\n>  3. b\tz\n>  4. c" to "a3.bz4.c",
+            "> - a\tq\n>  3. b" to "aq3.b",
             // Attributes in front of a term, and tabs that separate nothing.
             "-{.a} :: t\n```\n- x\n```\n\npara *b*" to "::t-xpara",
             "> - 1. a\n>  \t2. b" to "ab",

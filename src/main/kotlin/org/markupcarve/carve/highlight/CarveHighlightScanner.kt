@@ -46,6 +46,9 @@ object CarveHighlightScanner {
         val readable = CarveGrammarText.of(text) ?: return lex(text, highlighter) { _, _, _ -> }
         val colors = arrayOfNulls<List<TextAttributesKey>>(text.length)
         val result = lex(readable.text, highlighter) { start, end, token -> colors.fill(keysOf(highlighter, token), start, end) }
+        // Markup in a heading keeps its own color.
+        val headingText = listOf(CarveColors.HEADING_TEXT)
+        for (range in readable.headings) for (at in range.startOffset until range.endOffset) if (colors[at].isNullOrEmpty()) colors[at] = headingText
         val markers = ArrayList(result.markers)
         val plain = ArrayList<TextRange>()
         val colored = BooleanArray(text.length)
@@ -67,7 +70,7 @@ object CarveHighlightScanner {
             }
         }
         markers += own.markers.filter { hidden(it.range.startOffset) && !colored[it.range.startOffset] }
-        return ScanResult(result.highlights, markers + readable.code + readable.headings, plain)
+        return ScanResult(result.highlights, markers + readable.code, plain)
     }
 
     private fun keysOf(highlighter: SyntaxHighlighter, token: IElementType?): List<TextAttributesKey> =
