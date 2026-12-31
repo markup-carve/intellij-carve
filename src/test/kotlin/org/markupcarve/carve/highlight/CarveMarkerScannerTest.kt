@@ -856,10 +856,20 @@ class CarveMarkerScannerTest {
     @Test
     fun anAttributeBlockWithNoContentAfterItIsNotAMarker() {
         // MARKER REQUIRES CONTENT applies past the block too: `1.{#x}` alone is a
-        // paragraph (#54), and two glued blocks are a paragraph even with content.
+        // paragraph (#54), also behind two blocks.
         assertEquals(emptyList<Pair<String, TextAttributesKey>>(), covered("1.{#x}\n"))
         assertEquals(emptyList<Pair<String, TextAttributesKey>>(), covered("-{#x}\n"))
-        assertEquals(emptyList<Pair<String, TextAttributesKey>>(), covered("1.{#x}{.y} item\n"))
+        assertEquals(emptyList<Pair<String, TextAttributesKey>>(), covered("1.{#x}{.y}\n"))
+        assertEquals(listOf("1." to CarveColors.LIST_MARKER), covered("1.{#x}{.y} item\n"))
+        assertEquals(listOf("-" to CarveColors.LIST_MARKER), covered("-{#x}{.y} item\n"))
+        assertEquals(listOf("A." to CarveColors.LIST_MARKER), covered("A.{#x}{.y}  item\n"))
+        assertEquals(emptyList<Pair<String, TextAttributesKey>>(), covered("1.{#x}{} item\n"))
+        // The space behind the blocks is a literal one, as behind a bare marker (C2-B-033).
+        for (line in listOf("-{.a}", "-{#x}{.y}", "*{#x}{.y}", "1.{.a}", "1.{#x}{.y}", "a){#x}{.y}", ".{#x}{.y}")) {
+            assertEquals(line, emptyList<Pair<String, TextAttributesKey>>(), covered("$line\titem\n"))
+        }
+        assertEquals(listOf("-" to CarveColors.LIST_MARKER), covered("- -{#x}{.y}\titem\n"))
+        assertEquals(listOf("-" to CarveColors.LIST_MARKER), covered("-{#x}{.y} \titem\n"))
     }
 
     /**

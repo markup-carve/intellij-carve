@@ -67,7 +67,7 @@ object CarveHighlightScanner {
             }
         }
         markers += own.markers.filter { hidden(it.range.startOffset) && !colored[it.range.startOffset] }
-        return ScanResult(result.highlights, markers + readable.code, plain)
+        return ScanResult(result.highlights, markers + readable.code + readable.headings, plain)
     }
 
     private fun keysOf(highlighter: SyntaxHighlighter, token: IElementType?): List<TextAttributesKey> =

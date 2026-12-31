@@ -100,6 +100,11 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
         return source.filterIndexed { index, char -> !visible[index] && !char.isWhitespace() }
     }
 
+    fun testAHeadingBehindAnOverPaddedBoxOfANestedItemIsText() {
+        val plain = plainText("- -  [x] # H\n          body", schemes.first().second)
+        assertTrue(plain, plain.endsWith("#Hbody"))
+    }
+
     fun testEveryMarkerOfAConstructIsColored() {
         val wrong = CONSTRUCTS.flatMap { (source, text) ->
             schemes.mapNotNull { (name, scheme) ->
@@ -266,6 +271,105 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "- - a\n\n    # b" to "a",
             "- a\n  - b\n    # c" to "ab#c",
             "- a\n  - b\n\n    c # d" to "abc#d",
+            // The same after any padding, below markers of every kind.
+            "- a\n  - b\n\n    ##   H\n      continuation" to "ab",
+            "- - a\n\n    =    H *b*\n      c" to "a",
+            "1. a\n   1. b\n\n      #      H\n        c" to "ab",
+            // A line left of a fence ends it, also when the line holds `= ` or `# `.
+            "- a\n  - b\n\n    ```\n  *x* = y\n  t" to "ab=yt",
+            "- a\n  - b\n\n    ```\n  *x* # y\n  t" to "ab#yt",
+            "1. a\n   1. b\n\n      ```\n   *x* = y\n   t" to "ab=yt",
+            "- - a\n\n    ```\n  *x* = y\n  t" to "a=yt",
+            // Text that only resembles a list marker goes on with the heading (C2-B-015, C2-B-033, C2-B-040).
+            "# H\n  J. R. R. Tolkien" to "",
+            "- a\n\n  # H\n    J. R. R. Tolkien" to "a",
+            "- a\n\n  # H\n    -{+x+} c" to "a",
+            "- a\n\n  # H\n    1.{#x}" to "a",
+            "- a\n\n  # H\n    - " to "a",
+            "- a\n\n  # H\n    2. c" to "a",
+            "- a\n\n  # H\n    iv. c" to "a",
+            // A list marker ends the heading of an item, also with an attribute block.
+            "- a\n\n  # H\n    .{#x} item" to "aitem",
+            "- a\n\n  # H\n    . item" to "aitem",
+            "- a\n\n  # H\n    1.{#x} item" to "aitem",
+            "- a\n\n  # H\n    A.{#x}  item" to "aitem",
+            "- a\n\n  # H\n    -{k=\"a}b\"} item" to "aitem",
+            // An item directly below a heading, whose own item starts at another number.
+            "# H\n- 2024. It was good" to "Itwasgood",
+            "- a\n\n  # H\n  - x) e" to "ae",
+            "# H\n1. B)  " to "B)",
+            "# H\n- 1. " to "1.",
+            "2. - [ ] " to "[]",
+            "> 2.{#x} - " to "-",
+            // Attribute blocks in a row.
+            "- a\n\n  # H\n    -{.a}{.b} item" to "aitem",
+            "# H\n .{.a}{.b} x\n  z" to "",
+            "- a\n\n  # H\n    .{.a}{.b} item" to "aitem",
+            "-{.a}{.b} item" to "item",
+            "1.{.a}{.b}{.c} item" to "item",
+            "A.{.a}{.b}  item" to "item",
+            "- -{.a}{.b} item" to "item",
+            "-{.a}{.b} [x] item" to "[]item",
+            "-{.a}{} item" to "-{}item",
+            "-{.a}{.b}" to "-",
+            // Lines deeper than a heading on the line of a marker are its text (C2-B-154).
+            "- # H\n    2. foo\n  - [x] item" to "item",
+            "- # H\n   12. # K" to "",
+            "- # H\n    more *b*\n\n  p" to "p",
+            "- # H\n  p" to "p",
+            "1. # H\n   p" to "p",
+            "1. # H\n    c" to "",
+            "-   = H\n     c\n    p" to "p",
+            "- [ ] # H\n       c\n      p" to "p",
+            "- - - # H\n\t\tc" to "",
+            "- - - # H\n\tp" to "p",
+            "- # H\n    c\n    - item" to "item",
+            "- ${" ".repeat(253)}# H\n${" ".repeat(256)}c\n${" ".repeat(255)}p" to "p",
+            "- ${" ".repeat(300)}# H" to "",
+            "- a\n  - - # H\n    -  -  " to "a-",
+            "- a\n\n  - - # H\n    # K\n   p" to "ap",
+            "- a\n  - # H\n      c\n\n    p" to "ap",
+            // Every block that ends a paragraph ends the heading, however its line goes on.
+            "- # H\n   %%%comment\n   hidden\n   %%%\n   body" to "body",
+            "- # H\n   | a |{.b}{.c}\n   after" to "aafter",
+            "- # H\n   | a | {.b}{.c} %% n\n   after" to "aafter",
+            "- # H\n   | a | %% note\n   after" to "aafter",
+            "- # H\n   | a \\\\|\n   after" to "aafter",
+            "- # H\n   :::box\t\n   body" to "body",
+            "# H\n %%%comment\n hidden\n %%%\n body" to "body",
+            "# H\n | a |{.b}{.c}\n after" to "aafter",
+            "# H\n | a | {.b}{.c} %% n\n after" to "aafter",
+            "# H\n | a | %% note\n after" to "aafter",
+            "# H\n | a \\\\|\n after" to "aafter",
+            "# H\n :::box\t\n body" to "body",
+            "1. # H\n    %%%%x\n    hidden\n    %%%%\n    body" to "body",
+            // Lines that only resemble a table row or a div go on with the heading.
+            "- # H\n   | a |  {.b}\n   after" to "",
+            "- # H\n   | a \\|\n   after" to "",
+            "- # H\n   | a \\\\\\|\n   after" to "",
+            "- # H\n   :::\tbox\n   body" to "",
+            "# H\n | a |  {.b}\n after" to "",
+            "# H\n | a \\|\n after" to "",
+            "# H\n :::\tbox\n body" to "",
+            // A box behind more than the space of its marker is text, and so is the heading behind it (C2-B-046).
+            "-  [x] # H\n        body" to "[x]#Hbody",
+            "-  - [x] # H\n          body" to "",
+            // A tab does not separate a marker from its text, also behind attribute blocks (C2-B-033).
+            "-{.a}{.b}\titem" to "-item",
+            "1.{#a}{.b}\titem" to "1.item",
+            "-{.a}\titem" to "-item",
+            "-{.a}{.b} \titem" to "item",
+            "- a\n*{.a}\titem\n- b\n\nd" to "a*itembd",
+            "*{}\titem" to "*{}item",
+            "*{.a}\titem*x\n- b" to "*item*x-b",
+            "p\n*{.a}\titem\n\nq" to "p*itemq",
+            "*{.a}\t*b* c" to "*c",
+            "*{.a}\t`*`" to "*",
+            // Headings behind other markers inside nested items.
+            "- a\n  - b\n\n    > # H *h*" to "ab",
+            "- - a\n\n    > >   # H" to "a",
+            "- a\n  - b\n\n    - #  H h" to "ab",
+            "1.   =   H h" to "",
             // Task boxes, and markers of items in items.
             "1. [x] # H" to "",
             "A.  [x] = H" to "",
@@ -294,6 +398,26 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "| a | {.c}{k=v} %% x" to "a",
             "| {a} b | {.c}" to "{a}b",
             "a `b\n:::!\nc` d" to "ad",
+            // The same syntax behind attribute blocks: later values, boxes, tabs and blocks (C2-B-015, C2-B-046, C2-I-029).
+            "- # H\n   2.{.a}{.b} ```js\n   x\n- next" to "next",
+            "-{.a}{.b}  [x] - next" to "[x]-next",
+            "-{.a}{\t.b} item" to "-item",
+            "1.{.a}{.b\t.c} item" to "1.item",
+            "-{.a}{k=\"x\ty\"} item" to "item",
+            "-{.a}{.b} # H" to "",
+            "1.{.a}{.b} [x] # H" to "",
+            "> -{.a}{.b} item" to "item",
+            "> - a\n>  3.{.k} b" to "a3.b",
+            "> # H\n>   2. b" to "",
+            "# H\n\tb\n  c" to "",
+            "> - \t# H\n>       c" to "c",
+            "| a \\\\| b |" to "ab",
+            // Attributes in front of a term, and tabs that separate nothing.
+            "-{.a} :: t\n```\n- x\n```\n\npara *b*" to "::t-xpara",
+            "> - 1. a\n>  \t2. b" to "ab",
+            ">   \t1. a\n>   \t2. b" to "ab",
+            ">   \t- a\n>       3. b" to "ab",
+            "#\tH\n\tb" to "#Hb",
         )
 
         /** Scopes that span a construct or its prose. Their markers have scopes of their own. */
