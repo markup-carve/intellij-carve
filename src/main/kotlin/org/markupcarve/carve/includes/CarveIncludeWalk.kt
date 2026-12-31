@@ -91,7 +91,7 @@ object CarveIncludeWalk {
      * still contributes its directive.
      */
     private val UNRESOLVED_MESSAGE =
-        Regex("""^Include "(.+)" (?:could not be resolved|was refused: .+|was not expanded: .+)\.$""")
+        Regex("""^Include "(.+)" (?:could not be resolved|was refused: .+|was not expanded: .+)\.(?: \(in .+\))?$""")
 
     /** A miss, the server's own denial, and the 0.2 resolver causes (C2-N-061). */
     private val UNRESOLVED_CODES = setOf(

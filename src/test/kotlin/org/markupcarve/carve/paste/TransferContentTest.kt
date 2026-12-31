@@ -73,6 +73,54 @@ class TransferContentTest {
     }
 
     @Test
+    fun browserCopyLosesItsComputedStyles() {
+        // The attributes are what Chrome writes when a page is copied.
+        val style = "style=\"color: rgb(31, 35, 40); font-family: Arial; font-weight: 400; white-space: normal;\""
+        assertEquals("only a few words", paste("<meta charset='utf-8'><span $style>only a few words</span>", "", ""))
+        assertEquals(
+            "Some *bold* text, a [link](https://example.com/){.lnk}\n\n- one\n\n|={>} A |\n| 1 |",
+            paste(
+                "<meta charset='utf-8'><p $style>Some <strong $style>bold</strong> text, a " +
+                    "<a href=\"https://example.com/\" class=\"lnk\" $style>link</a></p><ul $style><li>one</li></ul>" +
+                    "<table $style><tr><th style=\"text-align: right;\">A</th></tr><tr><td>1</td></tr></table>",
+                "", "",
+            ),
+        )
+    }
+
+    @Test
+    fun googleDocsCopyKeepsOnlyItsRealFormatting() {
+        val html = "<meta charset=\"utf-8\"><b style=\"font-weight:normal;\" id=\"docs-internal-guid-1a\">" +
+            "<h1 dir=\"ltr\"><span style=\"font-weight:400\">Title</span></h1><p dir=\"ltr\">" +
+            "<span style=\"font-weight:400\">Plain </span><span style=\"font-weight:700\">bold</span>" +
+            "<span style=\"font-weight:700\"> </span><span style=\"font-style:italic\">more</span></p>" +
+            "<ul><li dir=\"ltr\" aria-level=\"1\"><p dir=\"ltr\" role=\"presentation\">item</p></li></ul></b><br>"
+        assertEquals("= Title\n\nPlain *bold* /more/\n\n- item", paste(html, "", "").replace(Regex("\n{3,}"), "\n\n").trim())
+    }
+
+    @Test
+    fun codeCopiedFromAnEditorStaysText() {
+        fun read(html: String) = TransferContent.read(object : Transferable {
+            override fun getTransferDataFlavors() = arrayOf(DataFlavor.fragmentHtmlFlavor, DataFlavor.stringFlavor)
+            override fun isDataFlavorSupported(flavor: DataFlavor) = flavor in transferDataFlavors
+            override fun getTransferData(flavor: DataFlavor) = if (flavor == DataFlavor.stringFlavor) "f()" else html
+        })
+        assertNull(
+            read(
+                "<meta charset='utf-8'><div style=\"color: #d4d4d4;font-family: 'Fira Code', monospace;white-space: pre;\">" +
+                    "<div><span style=\"color: #dcdcaa;\">f</span>()</div></div>",
+            ),
+        )
+        assertNull(
+            read(
+                "<html><head><meta http-equiv=\"content-type\" content=\"text/html; charset=UTF-8\"></head><body>" +
+                    "<pre style=\"background-color:#2b2b2b;color:#a9b7c6;\"><span>f</span>()</pre></body></html>",
+            ),
+        )
+        assertEquals("```\nf()\n```", requireNotNull(read("<pre style=\"color: rgb(0, 0, 0);\">f()</pre>")).convert(parent, "i"))
+    }
+
+    @Test
     fun tabIndentedTextStaysText() {
         for (text in listOf("\tfoo()", "\tif (a)\n\treturn b\n", "\ta\tb\n\tc\td")) {
             assertNull(text, TransferContent.read(StringSelection(text)))

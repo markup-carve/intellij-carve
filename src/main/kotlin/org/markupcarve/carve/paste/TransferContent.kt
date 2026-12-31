@@ -4,7 +4,6 @@ import com.intellij.codeInsight.editorActions.TextBlockTransferable
 import com.intellij.openapi.editor.CaretStateTransferableData
 import com.intellij.openapi.util.TextRange
 import org.markupcarve.carve.CarveConverter
-import org.markupcarve.carve.CarveImportFormat
 import java.awt.Image
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.Transferable
@@ -28,7 +27,7 @@ internal sealed interface TransferContent {
         private var edges = emptyList<CarveConverter.EdgeSpan>()
 
         override fun convert(parent: Path, folder: String): String? {
-            val carve = CarveConverter.importToCarve(html, CarveImportFormat.HTML).getOrNull()
+            val carve = CarveConverter.pasteToCarve(html).getOrNull()
                 ?.removeSuffix("\n")?.takeIf { it.isNotBlank() } ?: return null
             // The importer separates top-level blocks by a blank line; a definition alone may render nothing.
             block = "\n\n" in carve || !INLINE.matches(CarveConverter.toHtml(carve).trim())
@@ -88,6 +87,13 @@ internal sealed interface TransferContent {
         /** In characters, like the IDE's own paste size check; larger clipboards keep the default paste. */
         const val LIMIT = 1 shl 20
 
+        /** Source code copied from VS Code or another JetBrains IDE: colored text, not a rich document. */
+        private val EDITOR_COPY = Regex(
+            """^(?:\s|<!--.*?-->|<head>.*?</head>|</?(?:html|body|meta)\b[^>]*>)*""" +
+                """<(?:div\b[^>]*\bstyle="[^"]*\bwhite-space:\s*pre\s*[;"]|pre\s+style="background-color:#)""",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+        )
+
         private val extensions = setOf("png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif")
 
         fun imageFile(file: File): PictureFile? =
@@ -134,7 +140,7 @@ internal sealed interface TransferContent {
                 if (length > LIMIT) return null
                 String(buffer, 0, length)
             }
-            return if (html.isBlank()) null else Html(plain, html)
+            return if (html.isBlank() || EDITOR_COPY.containsMatchIn(html)) null else Html(plain, html)
         }
 
         private fun cells(plain: String, hasImage: Boolean): Cells? {

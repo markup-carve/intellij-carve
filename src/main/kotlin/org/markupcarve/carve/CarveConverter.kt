@@ -41,6 +41,7 @@ object CarveConverter {
     private val markdownRenderSource by lazy { Source.newBuilder("js", RENDER_MARKDOWN_JS, "carve-render.js").build() }
     private val edgeSpansSource by lazy { Source.newBuilder("js", EDGE_SPANS_JS, "carve-edge-spans.js").build() }
     private val formatCheckSource by lazy { Source.newBuilder("js", FORMAT_CHECK_JS, "carve-format-check.js").build() }
+    private val pasteSource by lazy { Source.newBuilder("js", PASTE_JS, "carve-paste.js").build() }
     private val importOptionsSource by lazy {
         Source.newBuilder("js", "(function (from) { return { from: from }; })", "carve-import-options.js").build()
     }
@@ -181,7 +182,12 @@ object CarveConverter {
      * Fails instead of returning an error page, so a broken conversion never
      * lands in a `.crv` file.
      */
-    fun importToCarve(source: String, format: CarveImportFormat): Result<String> {
+    fun importToCarve(source: String, format: CarveImportFormat): Result<String> = import(source, format, null)
+
+    /** Imports clipboard HTML without the computed styles that browsers write into every copied element. */
+    fun pasteToCarve(html: String): Result<String> = import(html, CarveImportFormat.HTML, pasteSource)
+
+    private fun import(source: String, format: CarveImportFormat, script: Source?): Result<String> {
         return try {
             val runtime = runtime
             val bundleSource = runtime.bundleSource
@@ -192,6 +198,7 @@ object CarveConverter {
                     val engine = context.getBindings("js").getMember("carve")
                     val importers = engine?.getMember("importers")
                         ?: return Result.failure(IllegalStateException("'carve.importers' not found in bundle."))
+                    if (script != null) return Result.success(context.eval(script).execute(engine, source).asString())
                     val options = context.eval(importOptionsSource).execute(format.from)
                     // importDocument writes canonical Carve source already.
                     val result = importers.getMember("importDocument").execute(source, options)
@@ -308,6 +315,55 @@ object CarveConverter {
     """.trimIndent()
 
     /** `(source) -> [{ start, end, braced }]`: the writer braces a span that stands between two letters. */
+    private const val PASTE_JS = """
+        (function (carve, html) {
+          // Google Docs wraps a copy in a <b> that is not bold.
+          var docs = /<b\b[^>]*\bid="docs-internal-guid[^>]*>/i;
+          if (docs.test(html)) html = html.replace(docs, '<div style="x:y">').replace(/<\/b>/gi, '</div>');
+          var marks = { strong: /font-weight\s*:\s*(?:bold|[6-9]00)\b/i, emphasis: /font-style\s*:\s*italic\b/i,
+            strike: /text-decoration(?:-line)?\s*:[^;]*\bline-through\b/i };
+          function bare(node) {
+            return Object.keys(node).every(function (key) { return key === 'type' || key === 'children'; });
+          }
+          function clean(node, outer) {
+            var style = '';
+            var attrs = node.attrs;
+            if (attrs && attrs.keyValues) {
+              attrs.keyValues = attrs.keyValues.filter(function (pair) {
+                if (pair[0] === 'style') style = pair[1];
+                return ['style', 'role', 'tabindex', 'aria-level'].indexOf(pair[0]) < 0;
+              });
+              if (!attrs.keyValues.length) delete attrs.keyValues;
+              if (!Object.keys(attrs).length) delete node.attrs;
+            }
+            if (node.dir === 'ltr' || node.dir === 'auto') delete node.dir;
+            var add = node.type === 'span' ? Object.keys(marks).filter(function (type) {
+              return marks[type].test(style) && outer.indexOf(type) < 0;
+            }) : [];
+            var inner = outer.concat(node.type, add);
+            Object.keys(node).forEach(function (key) {
+              var list = node[key];
+              if (!Array.isArray(list) || key === 'extensions') return;
+              var out = [];
+              list.forEach(function (child) {
+                if (!child || typeof child !== 'object' || !child.type) { out.push(child); return; }
+                clean(child, inner).forEach(function (item) {
+                  var last = out[out.length - 1];
+                  if (item.type === 'text' && last && last.type === 'text' && !item.attrs && !last.attrs) last.value += item.value;
+                  else out.push(item);
+                });
+              });
+              node[key] = out;
+            });
+            var nodes = (node.type === 'span' || node.type === 'div' && style) && bare(node) ? node.children : [node];
+            var blank = nodes.every(function (item) { return item.type === 'text' && !item.value.trim(); });
+            if (!blank) add.forEach(function (type) { nodes = [{ type: type, children: nodes }]; });
+            return nodes;
+          }
+          return carve.writeWithDiagnostics(clean(carve.importers.importDocument(html, { from: 'html' }).tree, [])[0]).source;
+        })
+    """
+
     private val EDGE_SPANS_JS = """
         (function (source) {
           var tree = carve.parse(source);

@@ -38,7 +38,7 @@ This release adds formatting shortcuts, paste conversion and link updates on ren
 
 - Format selected text as bold, italic, underline, strikethrough, highlight, inline code or a link from the selection toolbar or the context menu. Ctrl+B and Ctrl+I work on a selection (#393).
 - Moving or renaming a file or folder updates the links, images and includes that point to it, and the relative links inside a moved document. This needs LSP4IJ 0.30.3 or newer (#394).
-- Pasted HTML becomes Carve, also inside a word, spreadsheet cells become a table, and pasted or dropped images are saved beside the document (#386, #408).
+- Pasted HTML becomes Carve, also inside a word, spreadsheet cells become a table, and pasted or dropped images are saved beside the document. The fonts and colors that browsers add to a copy are left out, and code copied from another editor stays text (#386, #408).
 - Switch each file between editor, preview and both, stack the panes, and zoom the preview (#385, #397).
 - **Show Backlinks** and **Show Document Graph** list the links between your documents and open them at their source. Both need LSP4IJ (#384, #391).
 - Carve code blocks in the preview are colored by carve-grammars 0.2.11: headings, list markers, tables and includes follow the engine, and lines with many list markers or attribute blocks stay fast (#396).
