@@ -124,6 +124,30 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
         assertEquals(wrong.joinToString("\n") { it.replace("\n", "\\n") }, 0, wrong.size)
     }
 
+    // The grammar stays in the scopes of these samples below their closing fence, and those must not show.
+    fun testTextBelowACarveSampleKeepsItsOwnColors() {
+        val samples = listOf(
+            "````carve\n- ```\n x\n````", "````carve\n  ```\n\n````", "```carve\n- foo\n  - [ ] task\n  +\n  > q\n```",
+            "```carve\n- a\n  ::: box\n   :: sub\n: def\n```", "```carve\n- - a\n    :: m\n  : l\n```",
+        )
+        val wrong = samples.flatMap { sample ->
+            schemes.mapNotNull { (name, scheme) ->
+                plainText("$sample\n\nprose *b* `c`\n\n# H\n\n- item\n", scheme).takeUnless { it.endsWith("proseitem") }
+                    ?.let { "$name: ${sample.replace("\n", "\\n")}: plain is `$it`" }
+            }
+        }
+        assertEquals(wrong.joinToString("\n"), 0, wrong.size)
+    }
+
+    fun testManyFencesDoNotTakeTheColorsOfTheTextBelow() {
+        val fences = listOf("```js\nfunction f(v) {\n  return v;\n}\n```", "```php\n<?php\necho 1;\n```", "- `a\n  b`\n\n```php\n<?php\necho 1;\n```")
+        val wrong = fences.flatMap { fence ->
+            val source = "$fence\n\n".repeat(120) + "prose *b* /i/\n"
+            schemes.mapNotNull { (name, scheme) -> plainText(source, scheme).takeUnless { it.endsWith("prose") }?.let { "$name: $fence: ${it.takeLast(20)}" } }
+        }
+        assertEquals(wrong.joinToString("\n"), 0, wrong.size)
+    }
+
     fun testLinesThatTheGrammarMissesInAHeadingKeepTheColorsOfTheirMarkup() {
         fun headingText(source: String): String {
             val markers = CarveHighlightScanner.scanWithMarkers(source, highlighter, CarveMarkerScanner.scan(source)).markers
@@ -455,6 +479,7 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "[^f]: > # H\n# K" to ">#H",
             ":: T\n: > x\n# K" to ">x#K",
             "- > %% x\n  2. a" to "a",
+            "run `a` first or `b`{=html} now" to "runfirstornow",
             "- [^a]: # v\n  2. x" to ":#v2.x",
             "[^x]:# H\n# K" to ":#H#K",
             "[^x]:\t# H\n# K" to "#H#K",

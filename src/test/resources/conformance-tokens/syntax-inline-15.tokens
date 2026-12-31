@@ -1,6 +1,13 @@
-` -> source.carve markup.raw.inline.passthrough.carve keyword.control.raw.carve
-<br>`{=html .c} and [s]{=html} and $`x -> source.carve markup.raw.inline.passthrough.carve markup.raw.inline.content.carve
-` -> source.carve markup.raw.inline.passthrough.carve keyword.control.raw.carve
-{= -> source.carve markup.raw.inline.passthrough.carve keyword.control.raw.format.begin.carve
-html -> source.carve markup.raw.inline.passthrough.carve entity.name.type.format.carve
-} -> source.carve markup.raw.inline.passthrough.carve keyword.control.raw.format.end.carve
+` -> source.carve markup.raw.inline.carve keyword.control.raw.carve
+<br> -> source.carve markup.raw.inline.carve markup.raw.inline.content.carve
+` -> source.carve markup.raw.inline.carve keyword.control.raw.carve
+{=html .c} and  -> source.carve
+[ -> source.carve meta.span.inline.carve keyword.control.span.begin.carve
+s -> source.carve meta.span.inline.carve string.other.span.carve
+] -> source.carve meta.span.inline.carve keyword.control.span.end.carve
+{=html} and  -> source.carve
+$ -> source.carve markup.other.math.inline.carve keyword.control.math.carve
+` -> source.carve markup.other.math.inline.carve keyword.control.raw.carve
+x -> source.carve markup.other.math.inline.carve markup.other.math.content.carve
+` -> source.carve markup.other.math.inline.carve keyword.control.raw.carve
+{=html} -> source.carve

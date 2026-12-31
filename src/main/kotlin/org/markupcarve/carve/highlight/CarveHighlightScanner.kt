@@ -43,9 +43,14 @@ object CarveHighlightScanner {
     internal fun scanWithMarkers(
         text: String, highlighter: SyntaxHighlighter, painted: List<CarveMarkerScanner.Span> = emptyList(),
     ): ScanResult {
-        val readable = CarveGrammarText.of(text) ?: return lex(text, highlighter) { _, _, _ -> }
+        val readable = CarveGrammarText.read(text)
+        if (!readable.changed) {
+            var deep = false
+            val plain = lex(text, highlighter, readable.fresh, { deep = true; false }) { _, _, _ -> }
+            if (!deep) return plain
+        }
         val colors = arrayOfNulls<List<TextAttributesKey>>(text.length)
-        val result = lex(readable.text, highlighter) { start, end, token -> colors.fill(keysOf(highlighter, token), start, end) }
+        val result = lex(readable.text, highlighter, readable.fresh, { true }) { start, end, token -> colors.fill(keysOf(highlighter, token), start, end) }
         // Markup in a heading keeps its own color.
         val headingText = listOf(CarveColors.HEADING_TEXT)
         for (range in readable.headings) for (at in range.startOffset until range.endOffset) if (colors[at].isNullOrEmpty()) colors[at] = headingText
@@ -76,13 +81,27 @@ object CarveHighlightScanner {
     private fun keysOf(highlighter: SyntaxHighlighter, token: IElementType?): List<TextAttributesKey> =
         if (token == null) emptyList() else highlighter.getTokenHighlights(token).toList()
 
-    private fun lex(text: String, highlighter: SyntaxHighlighter, visit: (Int, Int, IElementType?) -> Unit): ScanResult {
+    /**
+     * The IDE's lexer may keep some scopes of a fence behind its closer. They have no color themselves, but they add up,
+     * and in more than 100 of them no scope has one. At a line in [fresh] that is in too many, [restart] decides
+     * whether it starts again.
+     */
+    private fun lex(
+        text: String, highlighter: SyntaxHighlighter, fresh: List<Int> = emptyList(), restart: () -> Boolean = { false }, visit: (Int, Int, IElementType?) -> Unit,
+    ): ScanResult {
         val ranges = ArrayList<TextRange>()
         val markers = ArrayList<CarveMarkerScanner.Span>()
         val lexer = highlighter.highlightingLexer
         lexer.start(text)
+        var next = 0
         while (lexer.tokenType != null) {
             ProgressManager.checkCanceled()
+            while (next < fresh.size && fresh[next] < lexer.tokenStart) next++
+            if (next < fresh.size && fresh[next] == lexer.tokenStart) {
+                next++
+                val scopes = generateSequence((lexer.tokenType as? TextMateElementType)?.scope) { it.parent }
+                if (scopes.drop(MAX_SCOPES).any() && restart()) lexer.start(text, lexer.tokenStart, text.length, 0)
+            }
             val token = lexer.tokenType
             visit(lexer.tokenStart, lexer.tokenEnd, token)
             if (token is TextMateElementType && !token.scope.containsPrefix("comment.")) {
@@ -162,6 +181,8 @@ object CarveHighlightScanner {
         "punctuation.definition.snippet" to CarveColors.SNIPPET,
         "variable.other.snippet" to CarveColors.SNIPPET,
     )
+    // Leaves room for the scopes of the text itself.
+    private const val MAX_SCOPES = 50
     private const val HIGHLIGHT_SCOPE = "markup.changed.carve"
     private const val HIGHLIGHT_DELIMITER_SCOPE = "keyword.control.highlight.carve"
 }

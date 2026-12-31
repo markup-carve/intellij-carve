@@ -9,9 +9,12 @@ import com.intellij.openapi.util.TextRange
  * markup across lines is neutralized in it. Offsets stay the same.
  *
  * [code] holds the code spans that run over lines, whose colors the copy cannot give, and [headings] the text of
- * the headings, which the grammar does not always reach.
+ * the headings, which the grammar does not always reach. [fresh] holds the starts of lines behind a fence that no
+ * block above holds, and [changed] whether the grammar needs the copy.
  */
-internal class CarveGrammarText(val text: String, val code: List<CarveMarkerScanner.Span>, val headings: List<TextRange>) {
+internal class CarveGrammarText(
+    val text: String, val code: List<CarveMarkerScanner.Span>, val headings: List<TextRange>, val fresh: List<Int>, val changed: Boolean,
+) {
 
     /** One line of inline content: `[start, end)`, and whether it goes on with the content of the line above. */
     data class InlineLine(val start: Int, val end: Int, val continues: Boolean)
@@ -21,9 +24,11 @@ internal class CarveGrammarText(val text: String, val code: List<CarveMarkerScan
         private const val CODE = 'x'
 
         /** The copy of [source], or null when the grammar can read it as it stands. */
-        fun of(source: String): CarveGrammarText? {
+        fun of(source: String): CarveGrammarText? = read(source).takeIf { it.changed }
+
+        fun read(source: String): CarveGrammarText {
             val builder = Builder(source)
-            CarveMarkerScanner.inlineLines(source, builder::add, builder::hide, builder::heading)
+            CarveMarkerScanner.inlineLines(source, builder::add, builder::hide, builder::heading, builder.fresh::add)
             return builder.build()
         }
     }
@@ -32,6 +37,7 @@ internal class CarveGrammarText(val text: String, val code: List<CarveMarkerScan
         private val out = StringBuilder(source)
         private val code = ArrayList<CarveMarkerScanner.Span>()
         private val headings = ArrayList<TextRange>()
+        val fresh = ArrayList<Int>()
         private val content = ArrayList<InlineLine>()
         private var changed = false
 
@@ -51,9 +57,9 @@ internal class CarveGrammarText(val text: String, val code: List<CarveMarkerScan
             changed = changed || miss
         }
 
-        fun build(): CarveGrammarText? {
+        fun build(): CarveGrammarText {
             pairRuns()
-            return if (changed) CarveGrammarText(out.toString(), code, headings) else null
+            return CarveGrammarText(if (changed) out.toString() else source, code, headings, fresh, changed)
         }
 
         private fun nextLine(end: Int) = source.indexOf('\n', end) + 1

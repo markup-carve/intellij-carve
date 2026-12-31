@@ -1127,4 +1127,19 @@ class CarveMarkerScannerTest {
         assertTrue(scan(deep).size >= 8_000)
         assertTrue((System.nanoTime() - started) / 1_000_000 < 10_000)
     }
+
+    @Test
+    fun aBlockAloneOnItsLineLeavesNoParagraphOpen() {
+        for (block in listOf("{{ a.crv }}", "{{ a.js @code:js }}", "{{ ${'$'}v }}", "{${'$'}v}: 1", "::youtube[id]", "::youtube[id]{width=1}")) {
+            for ((next, key) in listOf("# H" to CarveColors.HEADING_MARKER, "- a" to CarveColors.LIST_MARKER)) {
+                val source = "$block\n$next"
+                assertEquals(source, listOf(key), CarveMarkerScanner.scan(source).filter { it.range.startOffset > block.length }.map { it.key })
+                val inText = "text\n$source"
+                assertEquals(inText, emptyList<Any>(), CarveMarkerScanner.scan(inText).filter { it.range.startOffset > block.length + 5 })
+            }
+        }
+        for (text in listOf("::_[a]", "::a-[b]", "{${'$'}v #x}: 1")) {
+            assertEquals(text, emptyList<Any>(), CarveMarkerScanner.scan("$text\n# H"))
+        }
+    }
 }

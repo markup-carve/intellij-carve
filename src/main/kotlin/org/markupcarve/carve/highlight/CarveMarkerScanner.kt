@@ -117,10 +117,15 @@ object CarveMarkerScanner {
     private val DESCRIPTION = LinePattern("""^[ \t]*:[ \t]""", ":")
     // Descriptions and footnotes, whose text is a paragraph.
     private val DEFINITION = LinePattern("""^[ \t]*(?::[ \t]|\[\^[^\]\n]+\]:)""", ":[")
-    // A link reference or an abbreviation is no paragraph, except in a div.
+    // An include, a snippet or a `::name[]` alone on its line is a block of its own.
+    private val STANDALONE = LinePattern(
+        """^[ \t]*(?:\{\{ [^\s{}]+(?: @code(?::[^\s{}]+)?)? \}\}|::(?=[-0-9_]*[A-Za-z])[A-Za-z_](?:[-0-9A-Za-z_]*[0-9A-Za-z_])?\[[^\]\n]*\](?:$ATTRS)?)[ \t]*$""", "{:",
+    )
+    // A link reference, an abbreviation or a snippet definition is no paragraph, except in a div.
     private val REFERENCE = LinePattern(
-        """^(?:\[(?!\^)(?! *\])[^\]\n]+\]: +\S+(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?(?:[ \t]+$ATTR_BLOCK)?[ \t]*$|\*\[[^\]\n]+\]: [ \t]*\S)""",
-        "[*",
+        """^(?:\[(?!\^)(?! *\])[^\]\n]+\]: +\S+(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?(?:[ \t]+$ATTR_BLOCK)?[ \t]*$|\*\[[^\]\n]+\]: [ \t]*\S|""" +
+            """\{\$[A-Za-z_][-0-9A-Za-z_]*(?: [.:][^\s{}]+)*\}(?:\{[.#][^{}\n]*\})?: +(?!\|[ \t]*$)\S)""",
+        "[*{",
     )
     private val ATTRIBUTE_LINE = LinePattern("""^[ \t]*$ATTRS[ \t]*$""", "{")
 
@@ -145,11 +150,13 @@ object CarveMarkerScanner {
      * the markers that the grammar must not see, with what it reads instead: a space for those in front of the last one on
      * an item's line, and text for a `^` that captions nothing. [heading] gets the text of each heading line, and whether
      * the grammar cannot tell it from other text: further lines in a quote, those that a tab indents, and definitions.
+     * [fresh] gets the start of the first line behind a fence that nothing above holds.
      */
     internal fun inlineLines(
         text: String, inline: (CarveGrammarText.InlineLine) -> Unit, hide: (TextRange, Char) -> Unit, heading: (TextRange, Boolean) -> Unit,
+        fresh: (Int) -> Unit,
     ) {
-        scan(text, null, inline = inline, hide = hide, headingText = heading)
+        scan(text, null, inline = inline, hide = hide, headingText = heading, fresh = fresh)
     }
 
     /** Offsets of the block marker that a line of paragraph text starts with, which is text there. */
@@ -172,12 +179,14 @@ object CarveMarkerScanner {
         inline: (CarveGrammarText.InlineLine) -> Unit = {},
         hide: (TextRange, Char) -> Unit = { _, _ -> },
         headingText: (TextRange, Boolean) -> Unit = { _, _ -> },
+        fresh: (Int) -> Unit = {},
     ): List<Span> {
         val spans = ArrayList<Span>()
         val lines = splitKeepingOffsets(text)
         var fence: Fence? = null
         // Index of the line that closes the open `%%%` block; -1 when none.
         var skipUntil = -1
+        var fenceAbove = false
         // Block context, so a marker that cannot interrupt a paragraph stays prose:
         // `para` then `- not a list` is one paragraph in carve-js.
         var paragraphOpen = false
@@ -268,6 +277,7 @@ object CarveMarkerScanner {
 
             val active = fence
             if (active != null) {
+                fenceAbove = true
                 val offset = active.bodyOffset(line, depth)
                 if (offset != null) {
                     if (caret != null && caret <= lineStart + line.length) fenced()
@@ -290,6 +300,13 @@ object CarveMarkerScanner {
                 if (!LONE_PLUS.matches(line)) prune(outer, line)
                 if (depth != prevDepth) quoted.clear()
                 inList = outer.lastOrNull()?.list == true
+            }
+            // A caption, a description or a `+` needs the block above, and `---` would open front matter.
+            if (fenceAbove && line.isNotBlank() && line[0] !in " \t^:+" && !line.startsWith("---") &&
+                (lines[index - 1].first.isBlank() || (outer.isEmpty() && prevDepth == 0))
+            ) {
+                fresh(lineStart)
+                fenceAbove = false
             }
 
             val body = if (prefix != null) line.substring(prefix.range.last + 1) else line
@@ -724,7 +741,7 @@ object CarveMarkerScanner {
                 val itemHeading = body.substring(0, textAt).isNotBlank() && !lazyBody && HEADING.containsMatchIn(bodyText)
                 quotedHeading = itemHeading
                 val bodyIsText = body.isNotBlank() && heading == null && !itemHeading && DIV.find(bodyText) == null && !bodyTerm &&
-                    !THEMATIC_BREAK.matches(bodyText) && (paragraphOpen || !(ATTRIBUTE_LINE.matches(bodyText) || COMMENT_LINE.containsMatchIn(bodyText)))
+                    !THEMATIC_BREAK.matches(bodyText) && (paragraphOpen || !(ATTRIBUTE_LINE.matches(bodyText) || STANDALONE.matches(bodyText) || COMMENT_LINE.containsMatchIn(bodyText)))
                 paragraphOpen = quoteIsText || bodyIsText ||
                     (lazyBody && DIV.find(body) == null && !THEMATIC_BREAK.matches(body))
                 val beginsHere = proseDepth == 0 || (textAt > 0 && !lazyBody)
@@ -830,6 +847,7 @@ object CarveMarkerScanner {
                 if (line[0] == '*') { headingColumn = 0; isHeading = false }
                 continue
             }
+            val standalone = !paragraphOpen && STANDALONE.matches(line)
             // A `+` right below an item's heading, table or attributes still belongs to the item.
             val plusInItem = lonePlus != null && (openHeading >= 0 || plusAttaches) && !plusBelowTerm && !line[0].isWhitespace() &&
                 followerAttaches(lines, index + 1, 0, indent(line), listOk = true)
@@ -842,7 +860,7 @@ object CarveMarkerScanner {
             val defines = definition != null && !proseDefinition
             inlineFrom(if (defines) definition!!.range.last + 1 else 0, textGoesOn && !defines)
             if (!textGoesOn && CAPTIONED_LINE.matches(line)) captionBelow()
-            paragraphOpen = !inHeading
+            paragraphOpen = !inHeading && !standalone
             if (index == attachedLine) attachedProse = true
             if (definition != null && !proseDefinition) {
                 // A definition may hold a list, or a div, which leaves no paragraph open.
@@ -948,7 +966,7 @@ object CarveMarkerScanner {
         while (true) at = CarveItemSyntax.stepAt(text, at)?.takeIf { it.kind != Kind.DEFINITION }?.next ?: break
         val block = text.substring(at)
         return !(HEADING.containsMatchIn(block) || DIV.containsMatchIn(block) || DESCRIPTION_TERM.containsMatchIn(block) ||
-            ATTRIBUTE_LINE.matches(block) || TABLE_ROW.containsMatchIn(block) || THEMATIC_BREAK.matches(block) || COMMENT_LINE.containsMatchIn(block))
+            ATTRIBUTE_LINE.matches(block) || STANDALONE.matches(block) || TABLE_ROW.containsMatchIn(block) || THEMATIC_BREAK.matches(block) || COMMENT_LINE.containsMatchIn(block))
     }
 
     /** Whether [text], the first line of a block, takes a caption on the line below. */
