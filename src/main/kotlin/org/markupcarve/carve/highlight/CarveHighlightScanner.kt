@@ -50,7 +50,11 @@ object CarveHighlightScanner {
             if (!deep) return plain
         }
         val colors = arrayOfNulls<List<TextAttributesKey>>(text.length)
-        val result = lex(readable.text, highlighter, readable.fresh, { true }) { start, end, token -> colors.fill(keysOf(highlighter, token), start, end) }
+        // The IDE weighs every rule against every scope each time, and the same few scopes come back all the time.
+        val known = HashMap<IElementType, List<TextAttributesKey>>()
+        fun keys(token: IElementType?) =
+            if (token == null || isDeep(token, COLORLESS_SCOPES)) emptyList() else known.getOrPut(token) { highlighter.getTokenHighlights(token).toList() }
+        val result = lex(readable.text, highlighter, readable.fresh, { true }) { start, end, token -> colors.fill(keys(token), start, end) }
         // Markup in a heading keeps its own color.
         val headingText = listOf(CarveColors.HEADING_TEXT)
         for (range in readable.headings) for (at in range.startOffset until range.endOffset) if (colors[at].isNullOrEmpty()) colors[at] = headingText
@@ -61,7 +65,7 @@ object CarveHighlightScanner {
         // Attributes between hidden markers keep the color of the editor's own lex.
         fun hidden(at: Int) = readable.text[at] == ' ' && text[at] != ' '
         val own = lex(text, highlighter) { start, end, token ->
-            val shown = keysOf(highlighter, token)
+            val shown = keys(token)
             var from = start
             while (from < end) {
                 val wanted = colors[from].orEmpty()
@@ -77,9 +81,6 @@ object CarveHighlightScanner {
         markers += own.markers.filter { hidden(it.range.startOffset) && !colored[it.range.startOffset] }
         return ScanResult(result.highlights, markers + readable.code, plain)
     }
-
-    private fun keysOf(highlighter: SyntaxHighlighter, token: IElementType?): List<TextAttributesKey> =
-        if (token == null || isDeep(token, COLORLESS_SCOPES)) emptyList() else highlighter.getTokenHighlights(token).toList()
 
     private fun isDeep(token: IElementType?, scopes: Int): Boolean {
         var current: TextMateScope? = (token as? TextMateElementType)?.scope
@@ -187,7 +188,7 @@ object CarveHighlightScanner {
     )
     // Leaves room for the scopes of the text itself.
     private const val MAX_SCOPES = 50
-    // Asking the IDE for the colors of thousands of scopes takes long, and there are none.
+    // Comparing thousands of scopes takes long and may overflow the stack, and they have no color.
     private const val COLORLESS_SCOPES = 120
     private const val HIGHLIGHT_SCOPE = "markup.changed.carve"
     private const val HIGHLIGHT_DELIMITER_SCOPE = "keyword.control.highlight.carve"
