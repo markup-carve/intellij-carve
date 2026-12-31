@@ -1130,7 +1130,12 @@ class CarveMarkerScannerTest {
 
     @Test
     fun aBlockAloneOnItsLineLeavesNoParagraphOpen() {
-        for (block in listOf("{{ a.crv }}", "{{ a.js @code:js }}", "{{ ${'$'}v }}", "{${'$'}v}: 1", "::youtube[id]", "::youtube[id]{width=1}")) {
+        val d = '$'
+        val blocks = listOf(
+            "{{ a.crv }}", "{{ a.js @code:js @lines:1-2 }}", "{{ \"a b.crv\"#s }}", "{{ ${d}v }}", "{{  ${d}v  }}", "{${d}v}: 1", "{${d}2 .a :en}{.c}: 1",
+            "::youtube[id]", "::youtube[id]{width=1}", "::a[b[c]]", "::a[`]`]", "::a[x`y]", "{${d}v${" .a".repeat(10_000)}}: 1",
+        )
+        for (block in blocks) {
             for ((next, key) in listOf("# H" to CarveColors.HEADING_MARKER, "- a" to CarveColors.LIST_MARKER)) {
                 val source = "$block\n$next"
                 assertEquals(source, listOf(key), CarveMarkerScanner.scan(source).filter { it.range.startOffset > block.length }.map { it.key })
@@ -1138,7 +1143,7 @@ class CarveMarkerScannerTest {
                 assertEquals(inText, emptyList<Any>(), CarveMarkerScanner.scan(inText).filter { it.range.startOffset > block.length + 5 })
             }
         }
-        for (text in listOf("::_[a]", "::a-[b]", "{${'$'}v #x}: 1")) {
+        for (text in listOf("{{ a.crv }} text", "{{ a.crv }}{{ b.crv }}", "::youtube[id] text", "{${d}v} text")) {
             assertEquals(text, emptyList<Any>(), CarveMarkerScanner.scan("$text\n# H"))
         }
     }

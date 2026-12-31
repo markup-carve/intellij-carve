@@ -117,14 +117,12 @@ object CarveMarkerScanner {
     private val DESCRIPTION = LinePattern("""^[ \t]*:[ \t]""", ":")
     // Descriptions and footnotes, whose text is a paragraph.
     private val DEFINITION = LinePattern("""^[ \t]*(?::[ \t]|\[\^[^\]\n]+\]:)""", ":[")
-    // An include, a snippet or a `::name[]` alone on its line is a block of its own.
-    private val STANDALONE = LinePattern(
-        """^[ \t]*(?:\{\{ [^\s{}]+(?: @code(?::[^\s{}]+)?)? \}\}|::(?=[-0-9_]*[A-Za-z])[A-Za-z_](?:[-0-9A-Za-z_]*[0-9A-Za-z_])?\[[^\]\n]*\](?:$ATTRS)?)[ \t]*$""", "{:",
-    )
+    // An include, a snippet or a `::name[]` alone on its line is a block of its own. Their inside is not checked.
+    private val STANDALONE = LinePattern("""^[ \t]*(?:\{\{ [^{}\n]*+\}\}|::[A-Za-z_][-0-9A-Za-z_]*+\[.*\](?:$ATTRS)?)[ \t]*$""", "{:")
     // A link reference, an abbreviation or a snippet definition is no paragraph, except in a div.
     private val REFERENCE = LinePattern(
         """^(?:\[(?!\^)(?! *\])[^\]\n]+\]: +\S+(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?(?:[ \t]+$ATTR_BLOCK)?[ \t]*$|\*\[[^\]\n]+\]: [ \t]*\S|""" +
-            """\{\$[A-Za-z_][-0-9A-Za-z_]*(?: [.:][^\s{}]+)*\}(?:\{[.#][^{}\n]*\})?: +(?!\|[ \t]*$)\S)""",
+            """\{\$[^{}\n]++\}(?:\{[^{}\n]*+\})?+: +\S)""",
         "[*{",
     )
     private val ATTRIBUTE_LINE = LinePattern("""^[ \t]*$ATTRS[ \t]*$""", "{")
