@@ -28,6 +28,7 @@ This release adds formatting shortcuts, paste conversion and link updates on ren
 - When a conversion fails, **Export to HTML**, **Export to Markdown** and the PDF export show the error and leave an existing file alone (#405).
 - The carve-php renderer works with carve-php 0.2 and with large documents, and the preview of a saved file uses it unless the document has includes (#406, #408).
 - **Export Self-Contained Carve** and **Copy as a Single Document** refuse to merge files when the result would render differently, for example when two files define the same footnote. They list every include that did not expand, with the reason (#403).
+- **Export Bundle (Document and Its Includes)** no longer leaves missing files out of its report on a slow computer (#396).
 - Bare web addresses keep closing parentheses and `#fragments` that belong to them (#411).
 - Text styles work on items that start with a bare dot, scroll sync no longer jumps to footnotes at the end of the page, and includes no longer get a "no resolver" warning when the language server is off (#404).
 - With LSP4IJ, go to definition, find references and rename follow included files and numbered cross-references the way they render (#394).
