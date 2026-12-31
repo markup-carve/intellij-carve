@@ -23,7 +23,7 @@ This release adds formatting shortcuts, paste conversion and link updates on ren
 - Headings below a list keep their color, and the text of an indented heading has the heading color, also inside nested list items (#420, #421, #422).
 - Lines below a heading in an item, a quote or a description have the colors of the preview, and so do list markers with several attribute blocks and the blocks behind them (#423).
 - Tab and Shift+Tab nest items like `a. one` and `iv. two`, and items between `~~~` lines, which are text in Carve 0.2 (#419).
-- Very long attribute values, table rows and lines with thousands of list markers no longer remove a file's colors, and marker colors take less time to compute (#404, #414).
+- Very long attribute values, table rows and lines with thousands of list markers no longer remove a file's colors (#404, #414). The more exact colors take longer to compute in long files. Most of that work runs in the background.
 - **Export to HTML** and the PDF export through a browser draw charts, and a chart that cannot be drawn shows its source. A `::: chart` block that also holds text keeps that text (#407).
 - When a conversion fails, **Export to HTML**, **Export to Markdown** and the PDF export show the error and leave an existing file alone (#405).
 - The carve-php renderer works with carve-php 0.2 and with large documents, and the preview of a saved file uses it unless the document has includes (#406, #408).
