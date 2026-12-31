@@ -9,13 +9,13 @@
     <p><b>Requires a 2025.1 or newer JetBrains IDE.</b></p>
 
     <h3>Write</h3>
-    <p>Open a <code>.crv</code> file for syntax highlighting, matching brackets, comments, and live templates. Add the optional LSP4IJ plugin and Node.js 20+ for completion, folding, navigation, rename, and formatting.</p>
+    <p>Open a <code>.crv</code> file for syntax highlighting, matching brackets, comments, and live templates. Add the optional LSP4IJ plugin and Node.js 20.19+ for completion, folding, navigation, rename, and formatting.</p>
 
     <h3>Preview</h3>
     <p>Edit beside a live HTML preview that follows the IDE theme. Open project-local links in the IDE, and preview tables, admonitions, diagrams, math, and other Carve extensions without a network connection.</p>
 
     <h3>Check</h3>
-    <p>See inline diagnostics for Carve files up to 50 KB without Node.js. With LSP4IJ and Node.js 20+, get diagnostics on larger files and quick fixes for common markup mistakes.</p>
+    <p>See inline diagnostics for Carve files up to 50 KB without Node.js. With LSP4IJ and Node.js 20.19+, get diagnostics on larger files and quick fixes for common markup mistakes.</p>
 
     <h3>Export and import</h3>
     <p>Export to HTML and to Markdown, or create a PDF with crv2pdf or an installed Chromium browser. Bundle or flatten documents with includes. Import Markdown or HTML files as Carve.</p>

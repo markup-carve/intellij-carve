@@ -19,7 +19,7 @@ Write, preview, check, and export Carve documents in JetBrains IDEs. The plugin 
 ## Install
 
 Install [Carve from JetBrains Marketplace](https://plugins.jetbrains.com/plugin/32204-carve). Install LSP4IJ to enable language server features.
-The language server needs Node.js 20 or newer. It uses the executable set under **Settings | Tools | Carve**, then the IDE's configured local Node.js interpreter when JavaScript support is installed, then `node` on `PATH`.
+The language server needs Node.js 20.19 or newer. It uses the executable set under **Settings | Tools | Carve**, then the IDE's configured local Node.js interpreter when JavaScript support is installed, then `node` on `PATH`.
 
 ## Usage
 

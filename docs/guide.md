@@ -86,11 +86,11 @@ The block itself still runs to its own closer - only the coloring stops early.
   templates without it. Install LSP4IJ (from the Marketplace) to enable the
   language-server features below. Installing Carve from the Marketplace offers to
   install LSP4IJ alongside it.
-- **Node.js** 20 or newer, set in **Settings | Tools | Carve**, configured as the IDE's
+- **Node.js** 20.19 or newer, set in **Settings | Tools | Carve**, configured as the IDE's
   local Node.js interpreter (when JavaScript support is installed), or on your `PATH`, for
   the language-server features (diagnostics, completion, folding, outline, code
   actions) — these also require LSP4IJ. Syntax highlighting, preview, and in-process diagnostics for files up to 50 KB
-  work without Node.js or LSP4IJ; if Node.js is missing or older than 20, the plugin
+  work without Node.js or LSP4IJ; if Node.js is missing or older than 20.19, the plugin
   shows a notification and the LSP features stay disabled instead of failing.
 
 ## Installation
@@ -178,7 +178,7 @@ Configurable via **Settings → Tools → Carve**:
   PHP and `composer require markup-carve/carve-php` in your project; uses
   `vendor/bin/carve` when present. Without that command it calls the library
   directly, which works with carve-php 0.1 and with 0.2.1 or newer, but not
-  with 0.2.0. When the preview resolves includes, a
+  with 0.2.0. carve-php 0.2.4 needs the PHP extensions `ctype` and `mbstring`. When the preview resolves includes, a
   document that has any is still drawn by carve-js, because carve-php cannot
   resolve the includes of unsaved text.
 
