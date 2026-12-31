@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 This release adds formatting shortcuts, paste conversion and link updates on rename to the Carve editor, and the editor colors every Carve construct the way the preview renders it.
 
+### Breaking
+
+- The preview, the exports and **Copy as a Single Document** read at most 1,000 includes per document, refused ones counted too. Later ones stay as written. Split a larger document (#396).
+
 ### Fixes
 
 - The editor colors every Carve construct in light and dark themes, including heading text, `:::` blocks, attributes, mentions, tags and includes, and leaves text such as `/usr/local/` plain. The colors have their own entries under **Settings | Editor | Color Scheme | Carve** (#416).
@@ -34,7 +38,8 @@ This release adds formatting shortcuts, paste conversion and link updates on ren
 - Pasted HTML becomes Carve, also inside a word, spreadsheet cells become a table, and pasted or dropped images are saved beside the document (#386, #408).
 - Switch each file between editor, preview and both, stack the panes, and zoom the preview (#385, #397).
 - **Show Backlinks** and **Show Document Graph** list the links between your documents and open them at their source. Both need LSP4IJ (#384, #391).
-- Carve code blocks in the preview are colored by carve-grammars 0.2.10: headings, list markers, tables and includes follow the engine, and lines with many list markers or attribute blocks stay fast (#396).
+- Carve code blocks in the preview are colored by carve-grammars 0.2.11: headings, list markers, tables and includes follow the engine, and lines with many list markers or attribute blocks stay fast (#396).
+- The preview, the exports and **Import as Carve** use carve-js 0.2.5, which also fixes a denial of service in the HTML parser ([GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84)) (#396).
 - The bundled language server is carve-lsp 0.2.5 and needs Node.js 20.19 or newer. On an older version the plugin names the version it found, and the language server stays off (#396).
 - The plugin description says that the plugin is free and what works offline (#383, #399).
 
