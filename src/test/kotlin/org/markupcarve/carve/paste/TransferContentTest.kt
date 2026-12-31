@@ -108,7 +108,7 @@ class TransferContentTest {
 
     @Test
     fun lineBreaksInsidePastedCodeStay() {
-        assertEquals("```\na\nb\n```\n\ntext", paste("<pre style=\"color: red\">a<br>b</pre><p>text</p>", "", ""))
+        assertEquals("```\na\nb\n```\n\ntext", paste("<pre style=\"color: red\">a<br title=\"x > y\">b</pre><p>text</p>", "", ""))
     }
 
     @Test
