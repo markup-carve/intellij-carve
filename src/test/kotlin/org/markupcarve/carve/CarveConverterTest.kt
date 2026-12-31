@@ -1,5 +1,6 @@
 package org.markupcarve.carve
 
+import org.graalvm.polyglot.Context
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
@@ -203,13 +204,18 @@ class CarveConverterTest {
     }
 
     @Test
-    fun testLongTextRendersAndImportsWithoutAHostTextEncoder() {
-        // GraalJS has no TextEncoder. The engine asks the bundle's polyfill from 128 characters on, in chunks of 4096.
-        for (length in listOf(127, 128, 4096, 4097)) {
-            for (last in listOf("a", "é", "€", "😀")) {
-                val text = "a".repeat(length - last.length) + last
-                assertEquals("<p>$text</p>", CarveConverter.renderHtml(text).getOrThrow().trim())
-                assertEquals("$text\n", CarveConverter.importToCarve("<p>$text</p>", CarveImportFormat.HTML).getOrThrow())
+    fun testTheFormatterRunsOnTheBundledTextEncoder() {
+        // GraalJS has no TextEncoder. The formatter asks the bundle's polyfill from 128 characters on, in chunks of 4096.
+        val bundle = requireNotNull(CarveJsRuntime().bundleSource)
+        Context.newBuilder("js").engine(CarveConverter.sharedEngineForTest()).build().use { context ->
+            assertTrue(context.eval("js", "typeof TextEncoder === 'undefined'").asBoolean())
+            context.eval(bundle)
+            val format = context.eval("js", "carve.format")
+            for (length in listOf(126, 127, 128, 4095, 4096, 4097)) {
+                for (last in listOf("a", "é", "€", "😀")) {
+                    val text = "a".repeat(length - last.length) + last + "\n"
+                    assertEquals("$length characters before the newline", text, format.execute(text).asString())
+                }
             }
         }
     }
