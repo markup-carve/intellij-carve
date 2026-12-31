@@ -7,9 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-31
+
+This release adds formatting shortcuts, paste conversion and link updates on rename to the Carve editor, and the colors in the editor are much closer to what the preview renders.
+
+### Breaking
+
+- The preview, the exports and **Copy as a Single Document** read at most 1,000 includes per document, refused ones counted too. Later ones stay as written. Split a larger document (#396).
+
 ### Fixes
 
-- List markers below a `+` line or a block quote take their color where the engine reads an item, and stay plain where the line is text (#412).
+- The editor colors Carve in light and dark themes, including heading text, `:::` blocks, attributes, mentions, tags and includes, and leaves text such as `/usr/local/` plain. The colors have their own entries under **Settings | Editor | Color Scheme | Carve** (#416).
+- List, heading and quote markers get their color only where the preview shows a list, heading or quote. This covers `=` headings, items below a `+` line or a quote, `:::` blocks inside items, indented code fences, and fences and tables inside definitions (#387, #411, #413, #415).
+- A backtick without its partner, a `#` or `|` inside a paragraph, and `^` lines that caption nothing stay plain. Code spans that run over several lines, task boxes of numbered items and markers of nested items are colored (#419).
+- Headings below a list keep their color, and the text of an indented heading has the heading color, also inside nested list items (#420, #421, #422).
+- Lines below a heading in an item, a quote or a description have the colors of the preview, and so do list markers with several attribute blocks and the blocks behind them (#423).
+- Tab and Shift+Tab nest items like `a. one` and `iv. two`, and items between `~~~` lines, which are text in Carve 0.2 (#419).
+- Very long attribute values, table rows and lines with thousands of list markers no longer remove a file's colors (#404, #414). The more exact colors take longer to compute in long files. Most of that work runs in the background.
+- **Export to HTML** and the PDF export through a browser draw charts, and a chart that cannot be drawn shows its source. A `::: chart` block that also holds text keeps that text (#407).
+- When a conversion fails, **Export to HTML**, **Export to Markdown** and the PDF export show the error and leave an existing file alone (#405).
+- The carve-php renderer works with carve-php 0.2 and with large documents, and the preview of a saved file uses it unless the document has includes (#406, #408).
+- **Export Self-Contained Carve** and **Copy as a Single Document** refuse to merge files when the result would render differently, for example when two files define the same footnote. They list every include that did not expand, with the reason (#403).
+- **Export Bundle (Document and Its Includes)** no longer leaves missing files out of its report on a slow computer (#396).
+- Bare web addresses keep closing parentheses and `#fragments` that belong to them (#411).
+- Text styles work on items that start with a bare dot, scroll sync no longer jumps to footnotes at the end of the page, and includes no longer get a "no resolver" warning when the language server is off (#404).
+- With LSP4IJ, go to definition, find references and rename follow included files and numbered cross-references the way they render (#394).
+- In the preview, `::: steps` counts from the number its list starts at instead of 1. The preview now uses the carve-css 0.2.3 styles (#396).
+
+### Improvements
+
+- Format selected text as bold, italic, underline, strikethrough, highlight, inline code or a link from the selection toolbar or the context menu. Ctrl+B and Ctrl+I work on a selection (#393).
+- Moving or renaming a file or folder updates the links, images and includes that point to it, and the relative links inside a moved document. This needs LSP4IJ 0.30.3 or newer (#394).
+- Pasted HTML becomes Carve, also inside a word, spreadsheet cells become a table, and pasted or dropped images are saved beside the document. The fonts and colors that browsers add to a copy are left out, and code copied from another editor stays text (#386, #408).
+- Switch each file between editor, preview and both, stack the panes, and zoom the preview (#385, #397).
+- **Show Backlinks** and **Show Document Graph** list the links between your documents and open them at their source. Both need LSP4IJ (#384, #391).
+- Carve code blocks in the preview are colored by carve-grammars 0.2.11: headings, list markers, tables and includes follow the engine, and lines with many list markers or attribute blocks stay fast (#396).
+- The preview, the exports and **Import as Carve** use carve-js 0.2.5, which also fixes a denial of service in the HTML parser ([GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84)) (#396).
+- The bundled language server is carve-lsp 0.2.5 and needs Node.js 20.19 or newer. On an older version the plugin names the version it found, and the language server stays off (#396).
+- The plugin description says that the plugin is free and what works offline (#383, #399).
+
+**Full Changelog**: https://github.com/markup-carve/intellij-carve/compare/0.2.3...0.2.4
 
 ## [0.2.3] - 2026-12-19
 

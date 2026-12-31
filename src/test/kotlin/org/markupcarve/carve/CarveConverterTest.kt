@@ -1,5 +1,6 @@
 package org.markupcarve.carve
 
+import org.graalvm.polyglot.Context
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
@@ -200,5 +201,22 @@ class CarveConverterTest {
         assertTrue("raw span should not reach the page: $html", !html.contains("<img"))
         assertTrue("raw block shows as source: $html", html.contains("&lt;script&gt;"))
         assertTrue("raw span shows as source: $html", html.contains("&lt;img"))
+    }
+
+    @Test
+    fun testTheFormatterRunsOnTheBundledTextEncoder() {
+        // GraalJS has no TextEncoder. The formatter asks the bundle's polyfill from 128 characters on, in chunks of 4096.
+        val bundle = requireNotNull(CarveJsRuntime().bundleSource)
+        Context.newBuilder("js").engine(CarveConverter.sharedEngineForTest()).build().use { context ->
+            assertTrue(context.eval("js", "typeof TextEncoder === 'undefined'").asBoolean())
+            context.eval(bundle)
+            val format = context.eval("js", "carve.format")
+            for (length in listOf(126, 127, 128, 4095, 4096, 4097)) {
+                for (last in listOf("a", "é", "€", "😀")) {
+                    val text = "a".repeat(length - last.length) + last + "\n"
+                    assertEquals("$length characters before the newline", text, format.execute(text).asString())
+                }
+            }
+        }
     }
 }

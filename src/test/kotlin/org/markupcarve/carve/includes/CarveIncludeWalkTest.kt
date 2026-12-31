@@ -141,6 +141,15 @@ class CarveIncludeWalkTest {
     }
 
     @Test
+    fun namesAMissInsideAnIncludedFileOnce() {
+        val (root, document) = fixture()
+        Files.writeString(root.resolve("sub/child.crv"), "{{ gone.crv }}\n")
+        val unread = walk(root, document).dependencies.filterNot { it.resolved }.map { it.id }
+        assertEquals(setOf("missing.crv", "../outside/secret.crv", "gone.crv"), unread.toSet())
+        assertEquals("$unread", 3, unread.size)
+    }
+
+    @Test
     fun leavesADirectiveInAFencedBlockAlone() {
         val (root, document) = fixture()
         val walked = walk(root, document)

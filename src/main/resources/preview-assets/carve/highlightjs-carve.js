@@ -1,45 +1,22 @@
 /** Carve 0.2 highlight.js grammar. */
 
-function adaptGrammar(grammar, hljs) {
-    let paragraphCacheSource;
-    const paragraphCache = new Map();
-    const metadataClosers = new Set();
-    function ensureSource(source) {
-        if (source === paragraphCacheSource) return;
-        paragraphCacheSource = source;
-        paragraphCache.clear();
-        metadataClosers.clear();
-    }
-    function inParagraph(source, offset) {
-        ensureSource(source);
-        let end = offset;
-        const visited = [];
-        let result = false;
-        while (end > 0) {
-            if (paragraphCache.has(end)) {
-                result = paragraphCache.get(end);
-                break;
-            }
-            visited.push(end);
-            if (source[end - 1] === '\n') {
-                end--;
-                if (source[end - 1] === '\r') end--;
-            } else if (source[end - 1] === '\r') end--;
-            const start = Math.max(source.lastIndexOf('\n', end - 1), source.lastIndexOf('\r', end - 1)) + 1;
-            const line = source.slice(start, end).trim();
-            if (!line) break;
-            if (/^%%(?!%)(?![ \t]*#(?:region|endregion)\b)/.test(line)
-                || /^(?:#{1,6}|={1,6}) +\S/.test(line)) {
-                end = start;
-                continue;
-            }
-            result = !/^\*{3,}$|^`{3,}|^\|.*\||^%%[ \t]*#(?:region|endregion)\b|^%{3,}/.test(line)
-                && !metadataClosers.has(start);
-            break;
-        }
-        for (const position of visited) paragraphCache.set(position, result);
-        return result;
-    }
+const ATTRIBUTE_PART = '(?:[.#][\\w-]+|:(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)?|[A-Za-z][\\w-]*|[A-Za-z_][\\w-]*=(?:"(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'|[^ \\t\\r\\n"\'}|\\\\]+))';
+const ATTRIBUTE_BLOCKS = '(?:\\{ *' + ATTRIBUTE_PART + '(?: +' + ATTRIBUTE_PART + ')* *\\})';
+
+function adaptGrammar(grammar, hljs, shared) {
+    const INCLUDE_OPTIONS = '(?: *@[A-Za-z_][\\w-]*(?::(?:"(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'|[^ \\t}@"\'][^ \\t}@]*))?)*';
+    const INCLUDE_LINE = RegExp('^\\{\\{ +(?:"(?:[^"\\\\]|\\\\.)+"|“[^”]+”|[^#@} "“][^#@} "“]*)' + INCLUDE_OPTIONS + '(?: *#[A-Za-z0-9_][\\w-]*' + INCLUDE_OPTIONS + ')? +\\}\\}$');
+    // Not `trim`: other white space is content. A regular expression for the end would be quadratic.
+    const strip = (line) => {
+        let end = line.length;
+        while (end > 0 && (line[end - 1] === ' ' || line[end - 1] === '\t')) end--;
+        return line.slice(0, end).replace(/^\uFEFF?[ \t]*/, '');
+    };
+    shared.isInclude = (line) => INCLUDE_LINE.test(strip(line));
+    // An include of its own, not paragraph text.
+    shared.standaloneInclude = (source, start, line) => shared.isInclude(line) && !shared.inParagraph(source, start);
+    shared.inParagraph = (source, start) => shared.blockScan(source).textLines.has(start);
+    shared.definitionAllowed = (source, start) => shared.blockScan(source).definitions.has(start);
     const visited = new WeakSet();
     const excluded = (mode) => {
         const source = mode?.begin?.source || '';
@@ -94,238 +71,12 @@ function adaptGrammar(grammar, hljs) {
         }
     }
     adapt(grammar);
-    // Record only delimiters the grammar actually used to close metadata.
-    // A literal `---` in prose must not interrupt a following paragraph.
-    for (const mode of grammar.contains) {
-        if (mode?.className !== 'meta' || !mode.begin?.source.includes('---')) continue;
-        const closer = mode.starts ?? mode;
-        const prior = closer['on:end'];
-        closer['on:end'] = (match, response) => {
-            ensureSource(match.input);
-            metadataClosers.add(match.index);
-            prior?.(match, response);
-        };
-    }
     const hashHeading = grammar.contains.find(mode => mode?.className === 'section' && mode.begin?.source.includes('#{1,6}'));
-    const markerLineHeading = hashHeading['on:begin'];
-    hashHeading['on:begin'] = (match, response) => {
-        markerLineHeading(match, response);
-        if (match.index > 0 && !/[\r\n]/.test(match.input[match.index - 1])) return;
-        match.rule.scope = inParagraph(match.input, match.index) ? undefined : 'section';
-    };
     const horizontalRule = grammar.contains.find(mode => mode?.begin?.source?.includes('-{3,}|\\*{3,}|_{3,}'));
     grammar.contains = grammar.contains.filter(mode => mode !== horizontalRule);
     const lineStart = '^(?<![^\\r\\n])(?:(?<![\\s\\S])\\uFEFF)?[ \\t]*';
     // A div body shares the mode: a thematic break is stars only (C2-B-159).
     if (horizontalRule) horizontalRule.begin = new RegExp(lineStart + '\\*{3,}[ \\t]*$(?![^\\r\\n])');
-    // C2-B-081: a definition stands at column 0 outside every container and
-    // is text below a paragraph line.
-    // The line a definition run is read under (C2-B-081). Comment-only and
-    // attribute lines are passed over; a term line, with the description and
-    // indented lines of its entry, is no paragraph text, so the paragraph check
-    // reads above the entry: `:: t` then `[a]: /u` holds a definition, as do
-    // `> :: t` and `- :: t`.
-    const DEFINITION_SKIP = /^\uFEFF?(?:[ \t]*%%(?!%)(?![ \t]*#(?:region|endregion)\b)|\{[^\r\n]*\}[ \t]*$)/;
-    const DEFINITION_MARKER = '(?:[-*+]|\\d{1,9}[.)]|(?:[a-z]|[ivxlcdm]+)[.)]|(?:[A-Z]|[IVXLCDM]+)\\)|(?:[A-Z]|[IVXLCDM]+)\\.(?= {2}))';
-    const DEFINITION_TASK = '(?:[ \\t]+\\[[ xX\\-_>\\/!?]\\])?';
-    const DEFINITION_TERM_LINE = RegExp('^\\uFEFF?[ \\t]*(?:(?:>|' + DEFINITION_MARKER + DEFINITION_TASK + ')[ \\t]+)*:: +\\S');
-    const DEFINITION_DESCRIPTION_LINE = /^\uFEFF?[ \t]*(?:>[ \t]*)*: +\S/;
-    const DEFINITION_HEADING_START = /^\uFEFF?(?:#{1,6}|={1,6}) +\S/;
-    const DEFINITION_HEADING_LINE = /^\uFEFF?(?:[ \t]*>)*[ \t]+(?:#{1,6}|={1,6}) +\S/;
-    // A list marker line: group 1 its prefix up to the marker, groups 2-4 an ordinal.
-    const DEFINITION_ITEM = '^(\\uFEFF?(?:[ \\t]*>)*[ \\t]*)(?:[-*+]|(\\d{1,9}|[a-z]|[ivxlcdm]+)[.)]|([A-Z]|[IVXLCDM]+)\\)|([A-Z]|[IVXLCDM]+)\\.(?= {2}))';
-    const DEFINITION_MARKER_LINE = RegExp(DEFINITION_ITEM + '[ \\t]+\\S');
-    // A marker line whose item opens with a term (group 5), a heading or a
-    // comment-only line: no paragraph text.
-    const DEFINITION_MARKER_BLOCK_LINE = RegExp(DEFINITION_ITEM + DEFINITION_TASK + '[ \\t]+(?:' + DEFINITION_MARKER + DEFINITION_TASK
-        + '[ \\t]+)*(?:(::) +\\S|(?:#{1,6}|={1,6}) +\\S|%%(?!%)(?![ \\t]*#(?:region|endregion)\\b))');
-    // The column of `line[index]`, a tab advancing to the next multiple of four.
-    const definitionColumn = (line, index) => {
-        let column = 0;
-        for (let i = 0; i < index; i++) column = line[i] === '\t' ? column + 4 - column % 4 : column + 1;
-        return column;
-    };
-    let definitionItemSource = null;
-    const definitionItemVerdicts = new Map();
-    function definitionReadAbove(source, start) {
-        const lineBefore = (at) => {
-            const end = source[at - 1] === '\n' && source[at - 2] === '\r' ? at - 2 : at - 1;
-            let previous = end;
-            while (previous > 0 && source[previous - 1] !== '\n' && source[previous - 1] !== '\r') previous--;
-            return [previous, source.slice(previous, end)];
-        };
-        // The marker line holding the marker line read as `item` at `at` as a
-        // sibling or child: the nearest unindented line above, at the same
-        // quote depth. A nested ordered marker must be a first one, the only
-        // kind that interrupts a paragraph.
-        function parentItem(at, item) {
-            // Columns count from the last quote marker.
-            const column = item[1].replace(/^.*>/, '').length;
-            const ordinal = item[2] ?? item[3] ?? item[4];
-            let indent = Infinity;
-            for (let above = at; above > 0;) {
-                const [previous, text] = lineBefore(above);
-                const marker = DEFINITION_MARKER_LINE.exec(text);
-                // Lines short of the marker's content column left its item.
-                if (marker && indent < definitionColumn(text, marker[0].length - 1)) return null;
-                if (marker) {
-                    if (marker[1].split('>').length !== item[1].split('>').length) return null;
-                    const markerColumn = marker[1].replace(/^.*>/, '').length;
-                    if (column >= markerColumn) {
-                        return column === markerColumn || ordinal === undefined || /^(?:0*1|[aAiI])$/.test(ordinal) ? [previous, marker] : null;
-                    }
-                    // A deeper marker in an item further up is that item's
-                    // content; one in no item is a sibling.
-                    if (!parentItem(previous, marker)) return [previous, marker];
-                } else if (!/^[ \t]+\S/.test(text)) return null;
-                else indent = Math.min(indent, definitionColumn(text, text.search(/\S/)));
-                above = previous;
-            }
-            return null;
-        }
-        // Whether that marker line opens an item: its list holds it, and the
-        // list's first item is no lazy text of a paragraph above (`p` over
-        // `- a` over `  - :: t`). Verdicts are kept per input, so a long
-        // list is read once.
-        const opensItemUnder = (at, item) => {
-            if (definitionItemSource !== source) {
-                definitionItemSource = source;
-                definitionItemVerdicts.clear();
-            }
-            const chain = [];
-            let verdict = false;
-            for (let parent = parentItem(at, item); parent; parent = parentItem(...parent)) {
-                const [start] = parent;
-                if (definitionItemVerdicts.has(start)) {
-                    verdict = definitionItemVerdicts.get(start);
-                    break;
-                }
-                chain.push(start);
-                if (!inParagraph(source, start)) {
-                    verdict = true;
-                    break;
-                }
-            }
-            for (const start of chain) definitionItemVerdicts.set(start, verdict);
-            return verdict;
-        };
-        read: for (;;) {
-            let top = start;
-            while (top > 0) {
-                const [previous, line] = lineBefore(top);
-                if (!DEFINITION_SKIP.test(line)) break;
-                top = previous;
-            }
-            let entry = top;
-            let term = false;
-            // The least indent of the lines between the run and its nearest
-            // term, and whether one of them opens a list item.
-            let indent = Infinity;
-            let nested = false;
-            // The topmost term line, and whether a description sits above it:
-            // a description no term holds is paragraph text.
-            let termStart = -1;
-            let orphan = false;
-            // The least indent of the lines between that term and the next
-            // one up, which holds them only when they reach past its `::`.
-            let between = Infinity;
-            let description = Infinity;
-            while (entry > 0) {
-                const [previous, line] = lineBefore(entry);
-                const item = DEFINITION_MARKER_BLOCK_LINE.exec(line);
-                // A heading or comment-only line opening an item right above: the
-                // run stands under an item.
-                if (!term && item && item[5] === undefined && indent === Infinity) {
-                    if (opensItemUnder(previous, item)) return 0;
-                    // Otherwise the line holds the run as the lines above would.
-                    start = previous;
-                    continue read;
-                }
-                if (!term && indent === Infinity && !item && DEFINITION_HEADING_LINE.test(line)) {
-                    // An indented heading, a block of the item above, reads the same.
-                    start = previous;
-                    continue read;
-                }
-                if (DEFINITION_TERM_LINE.test(line)) {
-                    // A term holds only the lines indented past its `::`; a line
-                    // short of it, a description too, is no part of it (#990).
-                    // Under a term on a marker line, an indented marker that
-                    // can interrupt it opens a nested list instead. An indented
-                    // term that holds neither may sit in an enclosing one.
-                    if (!term && (indent <= definitionColumn(line, line.indexOf('::')) || (nested && item?.[5]))) {
-                        if (!/^[ \t]+\S/.test(line)) return top;
-                        indent = Math.min(indent, definitionColumn(line, line.search(/\S/)));
-                        entry = previous;
-                        continue;
-                    }
-                    const colons = definitionColumn(line, line.indexOf('::'));
-                    if (term && (between <= colons || description < colons)) return termStart;
-                    term = true;
-                    termStart = previous;
-                    orphan = false;
-                    between = Infinity;
-                    description = Infinity;
-                    // A term on a marker line opens an item: under item content
-                    // the item stands, so nothing above holds the run (#990).
-                    if (item?.[5] && opensItemUnder(previous, item)) return 0;
-                    // A marker line right under a description is its lazy text.
-                    if (item?.[5] && previous > 0 && DEFINITION_DESCRIPTION_LINE.test(lineBefore(previous)[1])) return previous;
-                } else if (term && DEFINITION_DESCRIPTION_LINE.test(line)) {
-                    orphan = true;
-                    description = Math.min(description, definitionColumn(line, line.search(/\S/)));
-                } else if (term && (DEFINITION_HEADING_LINE.test(line) || DEFINITION_SKIP.test(line))) {
-                    // A heading or comment between two terms is a block: the
-                    // run reads as it would right under it.
-                    start = previous;
-                    continue read;
-                } else if (!/^[ \t]+\S/.test(line)) {
-                    // Indented lines no term holds are paragraph text, unless
-                    // they continue a heading.
-                    if (DEFINITION_HEADING_START.test(line)) orphan = false;
-                    else if (term && between !== Infinity) return termStart;
-                    break;
-                } else if (term && !item && !/^[ \t]*>/.test(line)) between = Math.min(between, definitionColumn(line, line.search(/\S/)));
-                else {
-                    indent = Math.min(indent, definitionColumn(line, line.search(/\S/)));
-                    const marker = DEFINITION_MARKER_LINE.exec(line);
-                    const ordinal = marker && (marker[2] ?? marker[3] ?? marker[4]);
-                    if (marker && (ordinal === undefined || /^(?:0*1|[aAiI])$/.test(ordinal))) nested = true;
-                }
-                entry = previous;
-            }
-            if (term && between !== Infinity && entry === 0) return termStart;
-            return orphan ? termStart : term ? entry : top;
-        }
-    }
-    // Every line of a definition run shares its first line's verdict, kept per
-    // input: walking back over the run from each line was quadratic (#989).
-    let definitionSource = null;
-    const definitionVerdicts = new Map();
-    function definitionAllowed(source, offset) {
-        if (source !== definitionSource) {
-            definitionSource = source;
-            definitionVerdicts.clear();
-        }
-        const run = [];
-        let start = offset;
-        let allowed;
-        for (;;) {
-            if (definitionVerdicts.has(start)) {
-                allowed = definitionVerdicts.get(start);
-                break;
-            }
-            run.push(start);
-            const end = source[start - 1] === '\n' && source[start - 2] === '\r' ? start - 2 : start - 1;
-            const previous = Math.max(source.lastIndexOf('\n', end - 1), source.lastIndexOf('\r', end - 1)) + 1;
-            if (start === 0 || !/^\uFEFF?(?:\[[^\]\r\n]+\]:|\*\[[A-Za-z0-9]+\]:)/.test(source.slice(previous, end))) {
-                allowed = !inParagraph(source, definitionReadAbove(source, start));
-                break;
-            }
-            start = previous;
-        }
-        for (const line of run) definitionVerdicts.set(line, allowed);
-        return allowed;
-    }
     // Definition modes carry `definition: true` where they are declared.
     const isDefinition = mode => mode?.definition === true;
     const seen = new WeakSet();
@@ -346,7 +97,7 @@ function adaptGrammar(grammar, hljs) {
         if (!mode.begin.source.startsWith('^(?<![^\\r\\n])')) return false;
         const originalBegin = mode['on:begin'];
         mode['on:begin'] = (match, response) => {
-            if (/^\uFEFF?[ \t]/.test(match.input.slice(match.index)) || !definitionAllowed(match.input, match.index)) {
+            if (/^\uFEFF?[ \t]/.test(match.input.slice(match.index)) || !shared.definitionAllowed(match.input, match.index)) {
                 response.ignoreMatch();
                 return;
             }
@@ -358,11 +109,26 @@ function adaptGrammar(grammar, hljs) {
         if (!isDefinition(mode)) dropNestedDefinitions(mode);
     }
     // C2-B-040: an uppercase marker with a dot needs two spaces, a lowercase one needs one.
-    const letterMarker = '(?:(?:[a-z]|[ivxlcdm]{2,9})\\.(?= \\S)|(?:[A-Z]|[IVXLCDM]{2,9})\\.(?= {2}\\S))';
+    const letterMarker = '(?:(?:[a-z]|[ivxlcdm]{2,9})\\.(?=' + ATTRIBUTE_BLOCKS + '? \\S)|(?:[A-Z]|[IVXLCDM]{2,9})\\.(?=' + ATTRIBUTE_BLOCKS + '? {2}\\S))';
+    const listMarker = grammar.contains.find((mode) => mode?.className === 'bullet' && mode['on:begin']);
+    const letterBullet = { className: 'bullet', begin: new RegExp(lineStart + letterMarker), 'on:begin': listMarker['on:begin'] };
+    const equalsHeading = { ...hashHeading, begin: new RegExp(lineStart + '={1,6} +(?=\\S)') };
+    // Divs and definition entries hold a block list of their own.
+    const headed = new Set([grammar.contains]);
+    (function addBlockOpeners(mode) {
+        if (!mode || typeof mode !== 'object' || headed.has(mode)) return;
+        headed.add(mode);
+        const list = mode.contains;
+        if (Array.isArray(list) && !headed.has(list)) {
+            headed.add(list);
+            if (list.includes(hashHeading)) list.unshift(letterBullet, equalsHeading);
+        }
+        for (const child of [].concat(list ?? [], mode.variants ?? [], mode.starts ?? [])) addBlockOpeners(child);
+    })({ contains: [...grammar.contains] });
     grammar.contains.unshift(
         { className: 'comment', begin: new RegExp(lineStart + '%%[ \\t]*#(?:region[ \\t]+[A-Za-z_][A-Za-z_0-9-]*|endregion(?:[ \\t]+[A-Za-z_][A-Za-z_0-9-]*)?)[ \\t]*$') },
-        { className: 'bullet', begin: new RegExp(lineStart + letterMarker) },
-        { ...hashHeading, begin: new RegExp(lineStart + '={1,6} +(?=\\S)') },
+        letterBullet,
+        equalsHeading,
         { className: 'meta', begin: new RegExp(lineStart + '\\*{3,}[ \\t]*$') },
     );
     guardLeadingLookbehinds(grammar);
@@ -464,6 +230,141 @@ function crlfLineEnds(grammar) {
             else if (crlfSource(value.source) !== value.source) node[key] = new RegExp(crlfSource(value.source), value.flags);
         }
     })(grammar);
+}
+
+/*
+ * C2-B-172, C2-B-173: a `^` cell joins the cell above it in the same table head
+ * or body, unless a `<` joined that one to its neighbor. The reader returns the
+ * row of the line at `start`, or null. Its `joined` holds the offsets of the `^`
+ * marks that join and its `pipes` those that start or end a cell. Keep this function identical in prism/carve.js and highlightjs/carve.js.
+ */
+function spanRowReader() {
+    const block = '\\{(?:"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'|[^{}"\'])*\\}';
+    // An unquoted value may hold an opening brace, and it ends at a blank, a quote, a pipe or the closing brace.
+    const rowBlock = '\\{(?:"(?:\\\\[^]|[^"\\\\])*"|\'(?:\\\\[^]|[^\'\\\\])*\'|=[^ \\t"\'}|\\\\]*(?=[ \\t"\'}])|[^{}"\'=|])*\\}';
+    const marker = '(?:[-*]|\\d+[.)]|(?:[A-Za-z]|[ivxlcdm]{2,}|[IVXLCDM]{2,})[.)]|\\.)(?:' + block + '|(?!' + block + ')\\{[^{}]*\\})?(?= )(?: +\\[[ xX\\-_>\\/!?]\\](?= ))?';
+    const rowPrefix = RegExp('^\\uFEFF?[ \\t]*(?:(?:>|' + marker + ')[ \\t]*)*(?=[|+])');
+    const markers = RegExp(marker, 'g');
+    const comment = /^\uFEFF?[ \t]*(?:>[ \t]*)*%%(?!%)(?![ \t]*#(?:region|endregion)\b)/;
+    const cellHead = RegExp('^(=(?=[ \\t{|<>?~]|$))?(?:' + rowBlock + ')*');
+    const rowEnd = RegExp('^[ \\t]*(?:' + rowBlock + '[ \\t]*)*(?:%%[^|]*)?$');
+    const attribute = '(?:[.#][\\w-]+|:[\\w-]*|[A-Za-z_][\\w-]*(?:=(?:"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'|[^\\s"\'{}|\\\\]+))?)';
+    const attributes = RegExp('^(\\uFEFF?[ \\t]*(?:>[ \\t]*)*)((?:(?:' + marker + '|:) +)*)(?:\\{ *' + attribute + '(?:[ \\t]+' + attribute + ')* *\\})+[ \\t]*$');
+    // Text above the attribute lines takes them into its paragraph, also behind lines that interrupt none.
+    const opensBlock = /^\uFEFF?[ \t]*(?:>[ \t]*)*(?:$|:::|`{3,}|~{3,}|%{3,}|\*{3,}[ \t]*$|%%[ \t]*#(?:region|endregion)\b|\+[ \t]*$|\|.*\|[ \t]*(?:\{[^{}]*\}[ \t]*)*$)/;
+    const interruptsNone = /^\uFEFF?[ \t]*(?:>[ \t]*)*(?:(?:#{1,6}|={1,6}|::) +\S|\*\[[^\]]+\]: +\S|\[(?!\^)[^\]]+\]: +\S|\{\$[^}]*\}: +\S|\{\{ .*\}\}[ \t]*$)/;
+    const readRow = (line, start) => {
+        const prefix = rowPrefix.exec(line);
+        if (!prefix) return null;
+        const first = prefix[0].length;
+        const items = [...prefix[0].matchAll(markers)];
+        const cells = [];
+        const pipes = new Set([start + first]);
+        let from = first + 1;
+        for (const { 0: part, index: offset } of line.slice(first).matchAll(/\\[^]|(`+)(?!`)(?:[^]*?[^`])?\1(?!`)|`+|\|/g)) {
+            const index = first + offset;
+            if (part !== '|' || !offset) continue;
+            const text = line.slice(from, index);
+            const [head, header] = cellHead.exec(text);
+            const content = text.slice(head.length).trim();
+            cells.push({ header, content, at: start + from + text.indexOf(content, head.length) });
+            pipes.add(start + index);
+            from = index + 1;
+            // A pipe in a value of the row's attributes ends no cell.
+            if (/[ \t{%]/.test(line[from] ?? ' ') && rowEnd.test(line.slice(from))) break;
+        }
+        if (!cells.length || !rowEnd.test(line.slice(from))) return null;
+        return {
+            cells, pipes, first, quotes: prefix[0].replace(markers, '').split('>').length, continues: line[first] === '+',
+            item: items.at(-1)?.index ?? -1, opensItem: items.length > 0, joined: new Set(), open: [],
+        };
+    };
+    // The number of head rows that the attribute lines above the table declare (C2-B-186, C2-B-210).
+    const headRows = (text, start, quotes) => {
+        const runs = [];
+        let passed = false;
+        for (let end = start; end > 0;) {
+            end -= text[end - 1] === '\n' && text[end - 2] === '\r' ? 2 : 1;
+            let at = end;
+            while (at > 0 && text[at - 1] !== '\n' && text[at - 1] !== '\r') at--;
+            const line = text.slice(at, end);
+            end = at;
+            if (comment.test(line)) continue;
+            if (interruptsNone.test(line)) {
+                if (!runs.length) return undefined;
+                passed = true;
+                continue;
+            }
+            const attrs = attributes.exec(line);
+            if (passed && attrs) continue;
+            if (!attrs || attrs[1].split('>').length !== quotes) {
+                if (!opensBlock.test(line)) return undefined;
+                break;
+            }
+            runs.unshift(line.slice(attrs[1].length + attrs[2].length));
+            if (attrs[2]) break;
+        }
+        const items = runs.join('').match(/(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s{}"'])+/g) ?? [];
+        const count = /^header-rows(?:=(["']?)(\d*)\1)?$/.exec(items.filter((item) => /^header-rows(?:=|$)/.test(item)).pop() ?? '');
+        return count ? Number(count[2] || 1) : undefined;
+    };
+    const join = (row, above, text, start) => {
+        if (above && (above.text || row.opensItem || row.quotes !== above.quotes || row.first <= above.item)) above = null;
+        if (above) row.item = above.item;
+        if (row.continues) {
+            // Without a row above it the line is paragraph text.
+            row.text = !above;
+            row.head = above?.head;
+            row.index = above?.index ?? 0;
+            row.headRows = above?.headRows;
+            // Shared with the row above, as a copy per line would grow with the square of the table.
+            row.open = above?.open ?? [];
+            row.cells.forEach((cell, i) => { row.open[i] ??= true; });
+            return;
+        }
+        row.index = above ? above.index + 1 : 0;
+        row.headRows = above ? above.headRows : row.opensItem ? undefined : headRows(text, start, row.quotes);
+        // A mark that joins adds no cell to the row (C2-B-174).
+        const joins = ({ content }, i) => (content === '^' && above?.open[i]) || (content === '<' && i > 0);
+        row.head = row.headRows === undefined
+            ? (!above || above.head) && row.cells.some((cell) => cell.header) && row.cells.every((cell, i) => cell.header || joins(cell, i))
+            : row.index < row.headRows;
+        row.cells.forEach(({ content, at }, i) => {
+            row.open[i] = true;
+            if (content === '^' && above?.open[i] && above.head === row.head) row.joined.add(at);
+            else if (content === '<' && i > 0 && !row.joined.has(row.cells[i - 1].at)) row.open[i - 1] = row.open[i] = false;
+        });
+    };
+    let source;
+    const rows = new Map();
+    return (text, start) => {
+        if (text !== source) {
+            source = text;
+            rows.clear();
+        }
+        const pending = [];
+        let row = null;
+        for (let at = start; ;) {
+            if (rows.has(at)) {
+                row = rows.get(at);
+                break;
+            }
+            let end = at;
+            while (end < text.length && text[end] !== '\n' && text[end] !== '\r') end++;
+            const line = text.slice(at, end);
+            const read = readRow(line, at);
+            if (read) pending.push([at, read]);
+            if (at === 0 || read?.opensItem || (!read && !(pending.length && comment.test(line)))) break;
+            at -= text[at - 1] === '\n' && text[at - 2] === '\r' ? 2 : 1;
+            while (at > 0 && text[at - 1] !== '\n' && text[at - 1] !== '\r') at--;
+        }
+        for (const [at, next] of pending.reverse()) {
+            join(next, row, text, at);
+            rows.set(at, next);
+            row = next;
+        }
+        return row;
+    };
 }
 
 /*
@@ -620,15 +521,20 @@ function startFinder(sources, flags) {
  */
 const NEVER = /(?!)/;
 /*
- * A matcher joins every rule into one alternation and tries each alternative
- * at each position it scans, a few microseconds a position (carve-grammars#1002).
- * A scan now stops only where some rule can start. At a line start, where most
- * rules are anchored, and inside a quote, which has several inline tokens per
- * line, it runs a matcher of just the rules that can start there. Elsewhere it
- * runs the full matcher at that one position. Either way the match keeps the
- * full matcher's group numbers and rule.
+ * A matcher joins every rule into one alternation of up to 290,000 characters,
+ * which V8 takes seconds to compile, once per mode (carve-grammars#1247), and
+ * tries each alternative at each position it scans (carve-grammars#1002). A
+ * scan now stops only where some rule can start, and tries there just the rules
+ * that can, in order, each with its own regex. Modes share those regexes.
  */
-function matchByStarts(built, rules, index, allPositions = false) {
+const ruleRegexes = new Map();
+function ruleRegex(source, flags) {
+    const key = flags + '/' + source;
+    let regex = ruleRegexes.get(key);
+    if (!regex) ruleRegexes.set(key, regex = new RegExp(source, flags));
+    return regex;
+}
+function matchByStarts(built, rules, index) {
     const own = rules.slice(index);
     const sources = own.map(([rule]) => (rule === NEVER ? null : typeof rule === 'string' ? rule : rule.source));
     const starts = sources.map((source) => (source === null ? [] : matchStarts(source)));
@@ -652,13 +558,10 @@ function matchByStarts(built, rules, index, allPositions = false) {
     };
     const offsets = Object.keys(built.matchIndexes).map(Number).sort((x, y) => x - y);
     if (offsets.length !== own.length) return false;
-    // Each rule's group count, its own group included.
-    const widths = new Map(offsets.map((offset, i) => [offset, (offsets[i + 1] ?? offset + new RegExp((sources[i] ?? '(?!)') + '|').exec('').length) - offset]));
     const isLineEnd = (code) => code === 10 || code === 13 || code === 0x2028 || code === 0x2029;
-    const matchers = new Map();
-    const subsets = new Map();
-    const visits = new Map();
-    function matcherAt(text, at) {
+    const candidates = new Map();
+    // The rules that can start at a position, each with its own sticky regex.
+    function candidatesAt(text, at) {
         const code = at >= text.length ? -1 : unicode ? text.codePointAt(at) : text.charCodeAt(at);
         let state = (at === 0 || isLineEnd(text.charCodeAt(at - 1)) ? 1 : 0) | (code === -1 || isLineEnd(code) ? 2 : 0);
         for (let n = 0; n < contextTests.length; n++) {
@@ -666,128 +569,81 @@ function matchByStarts(built, rules, index, allPositions = false) {
             if (contextTests[n].test(text)) state |= 4 << n;
         }
         const key = (code + 1) * 2 ** (2 + contexts.length) + state;
-        let matcher = matchers.get(key);
-        if (matcher === undefined) {
+        let list = candidates.get(key);
+        if (list === undefined) {
             const char = code === -1 ? '' : String.fromCodePoint(code);
-            const only = starts.map((list) => list.some((start) => fits(start, char, state)));
-            const subset = only.map(Number).join('');
-            if (!only.includes(true)) matcher = null;
-            else if (subsets.has(subset)) matcher = subsets.get(subset);
-            else if (subsets.size >= 64) return sticky;
-            else if ((visits.get(subset) ?? 0) < 2) {
-                // A start seen once or twice is not worth compiling a matcher for.
-                visits.set(subset, (visits.get(subset) ?? 0) + 1);
-                return sticky;
-            } else {
-                const multi = new built.constructor();
-                const moves = new Map();
-                own.forEach(([rule, opts], i) => {
-                    if (!only[i]) return;
-                    moves.set(multi.matchAt, [built.matchIndexes[offsets[i]], widths.get(offsets[i])]);
-                    multi.addRule(rule, { ...opts });
-                });
-                multi.compile();
-                matcher = { re: new RegExp(multi.matcherRe.source, flags + 'y'), moves };
-                subsets.set(subset, matcher);
-            }
-            matchers.set(key, matcher);
+            list = [];
+            starts.forEach((rule, i) => {
+                if (rule.some((start) => fits(start, char, state))) list.push([ruleRegex(sources[i], flags + 'y'), built.matchIndexes[offsets[i]]]);
+            });
+            candidates.set(key, list);
         }
-        return matcher;
+        return list;
     }
-    const sticky = new RegExp(built.matcherRe.source, flags + 'y');
     // Returns what MultiRegex.exec returns: the match from the rule's own group on.
-    const full = built.matcherRe;
-    // The match from the rule's own group on, as MultiRegex.exec returns it;
-    // the later rules' groups, all unset, are left off.
-    const trim = (match, data, group, width) => {
-        const found = match.slice(group, group + width);
-        found.index = match.index;
-        found.input = match.input;
-        found.groups = match.groups;
-        return Object.assign(found, data);
-    };
-    const firstGroup = (match) => {
-        let group = 1;
-        while (match[group] === undefined) group++;
-        return group;
-    };
     built.exec = function (text) {
         let from = this.lastIndex;
-        // Missed starts in a row, each next to the one before.
-        let run = 0;
         for (; ; from++) {
             if (finder) {
-                // Where every position is a start and none matches (a long run
-                // of one marker), one scan of the full matcher is cheaper.
-                const re = run === 8 ? full : finder;
-                re.lastIndex = from;
-                const found = re.exec(text);
+                finder.lastIndex = from;
+                const found = finder.exec(text);
                 if (!found) return null;
-                if (re === full) {
-                    const group = firstGroup(found);
-                    return trim(found, this.matchIndexes[group], group, widths.get(group));
-                }
-                run = found.index === from ? run + 1 : 1;
                 from = found.index;
             }
-            if (from !== 0 && !isLineEnd(text.charCodeAt(from - 1))) {
-                sticky.lastIndex = from;
-                const match = sticky.exec(text);
-                if (match) {
-                    const group = firstGroup(match);
-                    return trim(match, this.matchIndexes[group], group, widths.get(group));
-                }
-            } else {
-                const matcher = matcherAt(text, from);
-                const re = matcher === sticky ? sticky : matcher?.re;
-                if (re) {
-                    re.lastIndex = from;
-                    const match = re.exec(text);
-                    if (match) {
-                        const group = firstGroup(match);
-                        const [data, width] = matcher === sticky ? [this.matchIndexes[group], widths.get(group)] : matcher.moves.get(group);
-                        return trim(match, data, group, width);
-                    }
-                }
+            for (const [re, data] of candidatesAt(text, from)) {
+                re.lastIndex = from;
+                const match = re.exec(text);
+                if (match) return Object.assign(match, data);
             }
             if (!finder || from >= text.length) return null;
         }
     };
-    if (allPositions) {
-        // Keep the ordinary matcher loop unchanged for modes without inline
-        // quote spans; only quotes use a candidate subset after each token.
-        built.exec = function (text) {
-            let from = this.lastIndex;
-            let run = 0;
-            for (; ; from++) {
-                if (finder) {
-                    const re = run === 8 ? full : finder;
-                    re.lastIndex = from;
-                    const found = re.exec(text);
-                    if (!found) return null;
-                    if (re === full) {
-                        const group = firstGroup(found);
-                        return trim(found, this.matchIndexes[group], group, widths.get(group));
-                    }
-                    run = found.index === from ? run + 1 : 1;
-                    from = found.index;
-                }
-                const matcher = matcherAt(text, from);
-                const re = matcher === sticky ? sticky : matcher?.re;
-                if (re) {
-                    re.lastIndex = from;
-                    const match = re.exec(text);
-                    if (match) {
-                        const group = firstGroup(match);
-                        const [data, width] = matcher === sticky ? [this.matchIndexes[group], widths.get(group)] : matcher.moves.get(group);
-                        return trim(match, data, group, width);
-                    }
-                }
-                if (!finder || from >= text.length) return null;
-            }
+    return true;
+}
+/*
+ * A lone CR is not a line end (C2-B-010), but `^`, `$` and `.` of a JS regex
+ * read it as one. The rules and their callbacks see the text with each lone CR
+ * replaced by a control character that the text does not hold; what is emitted
+ * and what an embedded language reads keeps the CR. Texts without one are not copied.
+ */
+const loneCRTexts = [];
+let loneCRText = null;
+function readLoneCRs(raw) {
+    if (loneCRText?.raw === raw) return loneCRText;
+    // Several texts at once: a fence that holds Carve is read in the middle of its document,
+    // and highlight.js nests such fences no deeper than this holds.
+    const known = loneCRTexts.findIndex((text) => text.raw === raw);
+    loneCRText = known === -1 ? { raw, masked: raw, mark: '' } : loneCRTexts.splice(known, 1)[0];
+    if (known === -1 && /\r(?!\n)/.test(raw)) {
+        loneCRText.mark = '\x01\x02\x03\x04\x05\x06\x07\x0E\x0F\x10\x11\x12\x13\x14\x15\x16\x17'.split('').find((mark) => !raw.includes(mark)) ?? '';
+        if (loneCRText.mark) loneCRText.masked = raw.replace(/\r(?!\n)/g, loneCRText.mark);
+    }
+    loneCRTexts.unshift(loneCRText);
+    loneCRTexts.length = Math.min(loneCRTexts.length, 8);
+    return loneCRText;
+}
+function maskLoneCRs(mode, matcher) {
+    const exec = matcher.exec;
+    matcher.exec = function (source) {
+        const text = readLoneCRs(source);
+        const found = exec.call(this, text.masked);
+        if (!found || !text.mark || !found.some((group) => group?.includes(text.mark))) return found;
+        const match = Object.assign([], found, { input: source, masked: found });
+        for (let i = 0; i < match.length; i++) match[i] = match[i]?.replaceAll(text.mark, '\r');
+        return match;
+    };
+    // highlight.js hands an end regex the rest of the text the matcher just read.
+    const end = mode.endRe;
+    if (end instanceof RegExp && !Object.hasOwn(end, 'exec')) {
+        end.exec = function (rest) {
+            const masked = loneCRText?.mark ? loneCRText.masked.slice(loneCRText.masked.length - rest.length) : rest;
+            return RegExp.prototype.exec.call(this, masked);
         };
     }
-    return true;
+    for (const key of ['on:begin', 'on:end']) {
+        const callback = mode[key];
+        if (callback) mode[key] = (match, response) => callback(match.masked ?? match, response);
+    }
 }
 function isolateResumeMatchers(mode) {
     let matcher;
@@ -808,7 +664,7 @@ function isolateResumeMatchers(mode) {
                     const built = build.call(this, index);
                     // exec keeps a resumed match only at the resumed position, so a
                     // resumed scan stops there instead of reading on (carve-grammars#1002).
-                    if (built.matcherRe && !matchByStarts(built, this.rules, index, mode.scope === 'quote') && index !== 0) built.matcherRe = new RegExp(built.matcherRe.source, built.matcherRe.flags + 'y');
+                    if (built.matcherRe && !matchByStarts(built, this.rules, index) && index !== 0) built.matcherRe = new RegExp(built.matcherRe.source, built.matcherRe.flags + 'y');
                     return built;
                 } finally {
                     this.rules = rules;
@@ -828,8 +684,791 @@ function isolateResumeMatchers(mode) {
                 }
                 return result;
             };
+            maskLoneCRs(mode, value);
         },
     });
+}
+
+/*
+ * Keep this function identical in prism/carve.js and highlightjs/carve.js.
+ *
+ * WHICH LIST MARKERS OPEN AN ITEM, AND WHERE EACH FENCE ENDS. Both turn on every open
+ * container above it, so the document is read once, forward, with a container stack as in the
+ * engine's block pass (C2-B-008 to C2-B-058, C2-B-240 to C2-B-252). The result holds the offset
+ * of each marker that opens an item, of its attribute block and of its task box.
+ */
+function blockScanner(attributeBlock, isIncludeLine) {
+    const ATTRIBUTES = '(?:' + attributeBlock + ')*';
+    const CONTENT = '(?=[ \\t]*[^ \\t])';
+    const LABEL = '(?=[^\\]]*[^ \\t\\]])(?:[^\\[\\]\\\\]|\\\\.)*\\]: ';
+    const TITLE = '(?:"(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\')';
+    const shape = (source) => new RegExp(source, 'y');
+    const BULLET = shape('([-*])(' + ATTRIBUTES + ') ' + CONTENT);
+    const ORDERED = shape('([0-9]{1,9}|[A-Za-z]'
+        + '|(?=[ivxlcdm]{2,9}[.)])m{0,3}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})'
+        + '|(?=[IVXLCDM]{2,9}[.)])M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})'
+        + ')?([.)])(' + ATTRIBUTES + ') ' + CONTENT);
+    const TASK_BOX_MARK = shape('\\[[ xX_/!>?-]\\] ' + CONTENT);
+    const ELLIPSIS = shape('[ \\t]*\\. ');
+    const QUOTE = shape('>(?: |$)');
+    const TERM = shape('::(?!:) ' + CONTENT);
+    const DESCRIPTION = shape(':(?!:) ' + CONTENT);
+    const HEADING = shape('(?:#{1,6}(?!#)|={1,6}(?!=)) ' + CONTENT);
+    const CODE_FENCE = shape('(`{3,})[^`]*$');
+    const COMMENT_FENCE = shape('%{3,}');
+    const DIV_FENCE = shape('(:{3,})(?=[ A-Za-z0-9_-]|[ \\t]*$)[ \\t]*(.?)');
+    const FIGURE = shape(':{3,} *figure(?![A-Za-z0-9_-])');
+    const BREAK = shape('\\*{3,}[ \\t]*$');
+    const LINE_COMMENT = shape('%%(?!%)');
+    const REGION_MARKER = shape('%%[ \\t]*#(?:region|endregion)(?![A-Za-z0-9_-])');
+    const CAPTION = shape('\\^ ' + CONTENT);
+    const FOOTNOTE = shape('\\[\\^' + LABEL + CONTENT);
+    const ABBREVIATION = shape('\\*\\[[A-Za-z0-9]+\\]: ' + CONTENT);
+    const LINK = shape('\\[(?!\\^)' + LABEL + ' *[^ \\t]+( ' + TITLE + ')?( ' + attributeBlock + ')?[ \\t]*$');
+    const LINK_TITLE = shape(TITLE + '( ' + attributeBlock + ')?[ \\t]*$');
+    const ATTRIBUTE_LINE = shape('(?:' + attributeBlock + ')+[ \\t]*$');
+    const ID_IN_ATTRIBUTES = shape('(?:[^"\'#]|' + TITLE + '|(?<![{ \\t])#)*(?<=[{ \\t])#');
+    const LEAF_NAME = shape('::[A-Za-z][A-Za-z0-9_-]*(?=\\[)');
+    const LEAF_TAIL = shape(ATTRIBUTES + '[ \\t]*$');
+    const SNIPPET_PART = '(?:\\.[A-Za-z0-9_-]+|:(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)?|[A-Za-z_][A-Za-z0-9_-]*=(?:"(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'|[^\\s"\'}|\\\\]+)|[A-Za-z][A-Za-z0-9_-]*)';
+    const SNIPPET_PARTS = SNIPPET_PART + '(?: +' + SNIPPET_PART + ')* *';
+    // A snippet has no id (C2-B-236).
+    const SNIPPET = shape('\\{\\$[A-Za-z0-9_][A-Za-z0-9_-]*(?: +' + SNIPPET_PARTS + ')?\\}(?:\\{ *' + SNIPPET_PARTS + '\\})*: ' + CONTENT);
+    const SNIPPET_USE = shape('\\{\\{ +\\$[A-Za-z0-9_-]+ +\\}\\}[ \\t]*$');
+    const METADATA = shape('--- ?[A-Za-z0-9]*[ \\t]*$');
+    const TYPED_METADATA = shape('--- ?[A-Za-z0-9]+[ \\t]*$');
+    const IMAGE_START = shape('!(?=\\[)');
+    const IMAGE_REFERENCE = shape('\\[[^\\]]*\\]');
+    const IMAGE_TITLE = shape(' ' + TITLE + ' *\\)');
+    const INCLUDE_PATH = /^\{\{ +(?:"(?:\\.|[^"\\])*"|“[^”]*”|[^ @#]*)/;
+    const QUOTED_VALUES = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g;
+    const DISPLAY_MATH = shape('\\$\\$(`+)(?!`)(?:(?!\\1).)+\\1' + ATTRIBUTES + '[ \\t]*$');
+    const ROW_TAIL = shape('( ?' + attributeBlock + ATTRIBUTES + ')?(?:[ \\t]+%%.*|[ \\t]*)$');
+    const PLUS_ONLY = shape('\\+[ \\t]*$');
+    const MAX_DEPTH = 200;
+    const LIST_END_BLANKS = 3;
+    const TEXT_LEAVES = new Set(['paragraph', 'heading', 'term', 'caption']);
+    const FENCED_LEAVES = new Set(['code', 'comment', 'verse', 'metadata']);
+    const INDENTED = new Set(['item', 'description', 'footnote']);
+    const holdsIndented = (container) => INDENTED.has(container.kind);
+
+    class BlockScan {
+        constructor(text) {
+            this.text = text;
+            this.marks = new Set();
+            this.fences = [];
+            this.textLines = new Set();
+            this.definitions = new Set();
+            this.headings = [];
+            this.stack = [{ kind: 'document', column: 0, content: 0, style: '' }];
+            // The open paragraph, label, fence, table or definition.
+            this.leaf = null;
+            this.blanks = 0;
+            // The blank lines at the end of the open fence.
+            this.heldBlanks = 0;
+            // The stack depth where a caption or the pending attribute lines apply.
+            this.captionDepth = -1;
+            this.attributesDepth = -1;
+            this.attributeLines = [];
+            // Whether those lines hold an id.
+            this.idAbove = false;
+            // What a `+` attached.
+            this.region = null;
+        }
+
+        readLine(start) {
+            const feed = this.text.indexOf('\n', start);
+            const end = feed === -1 ? this.text.length : feed;
+            this.start = start;
+            this.line = this.text.slice(start, feed > start && this.text[feed - 1] === '\r' ? feed - 1 : end);
+            this.next = end + 1;
+            // Whether column 0 of the line is column 0 of the document: not behind an attached block's host.
+            this.atMargin = true;
+            this.inQuote = false;
+        }
+        test(regex, at = this.pos) {
+            regex.lastIndex = at;
+            return regex.exec(this.line);
+        }
+        atEnd() { return this.pos >= this.line.length; }
+        indent() { return this.column - this.origin; }
+        top() { return this.stack[this.stack.length - 1]; }
+        advance(to) {
+            for (; this.pos < to; this.pos++) {
+                if (this.line[this.pos] === '\t') this.column += 4 - (this.column % 4);
+                // A character outside the BMP is one column.
+                else if (!/[\uDC00-\uDFFF]/.test(this.line[this.pos])) this.column++;
+            }
+        }
+        skipIndent() {
+            while (this.line[this.pos] === ' ' || this.line[this.pos] === '\t') this.advance(this.pos + 1);
+        }
+
+        run() {
+            for (let start = 0; start < this.text.length; start = this.next) {
+                this.readLine(start);
+                const from = start === 0 && this.line[0] === '\uFEFF' ? 1 : 0;
+                if (start === 0 && this.test(METADATA, from)) this.leaf = { kind: 'metadata' };
+                else if (this.region) this.regionLine();
+                else this.scanLine(this.matchLine(from));
+            }
+            this.dropAttributes();
+            return { marks: this.marks, fences: this.fences, textLines: this.textLines, definitions: this.definitions, headings: this.headings };
+        }
+
+        // How many stack entries the line carries (C2-B-008, C2-B-025).
+        matchLine(from = 0) {
+            this.pos = from;
+            this.column = 0;
+            this.origin = 0;
+            this.margin = from;
+            return this.matchFrom(1);
+        }
+        matchAttached() {
+            this.pos = 0;
+            this.column = this.region.column;
+            this.origin = this.region.origin;
+            return this.matchFrom(this.region.host + 1);
+        }
+        matchFrom(index) {
+            this.skipIndent();
+            for (; index < this.stack.length; index++) {
+                const container = this.stack[index];
+                if (container.kind === 'quote') {
+                    if (!this.test(QUOTE)) break;
+                    this.passQuote();
+                } else if (holdsIndented(container) && !this.atEnd() && this.indent() <= container.column) break;
+            }
+            return index;
+        }
+        passQuote() {
+            this.inQuote = true;
+            this.marks.add(this.start + this.pos);
+            this.advance(this.pos + 1);
+            this.origin = this.column;
+            this.skipIndent();
+        }
+
+        scanLine(matched) {
+            if (this.continuesDefinition() || this.commentLine(matched)) return;
+            if (this.leaf && !TEXT_LEAVES.has(this.leaf.kind)) {
+                if (this.bodyLine(matched) || this.attachesBelow()) return;
+                matched = this.closeBody(matched);
+            } else if (this.attachesBelow()) return;
+            if (this.atEnd()) this.blankLine(matched);
+            else if (this.leaf) this.textLine(matched);
+            else if (!this.opensMetadata(matched)) this.openLine(matched, this.captionsBlock(matched));
+        }
+        // A line below open text continues it or ends it.
+        textLine(matched) {
+            const { leaf } = this;
+            const paragraph = leaf.kind === 'paragraph';
+            const captions = paragraph ? this.captionsParagraph(matched) : false;
+            const goesOn = paragraph || this.continuesLabel(matched);
+            if (goesOn && !captions && !this.interrupts(matched)) {
+                leaf.lines++;
+                this.textLines.add(this.start);
+                return;
+            }
+            this.leaf = null;
+            this.openLine(matched, goesOn ? captions : this.captionsBlock(matched));
+        }
+        blankLine(matched) {
+            this.closeTo(matched);
+            this.blanks++;
+            this.captionDepth = -1;
+            this.dropAttributes();
+        }
+        // Attribute lines in an item that reach no block are text. Outside of one they keep
+        // their color: the block may still follow.
+        dropAttributes() {
+            this.attributeLines.forEach((start) => this.textLines.add(start));
+            this.attributeLines = [];
+            this.attributesDepth = -1;
+        }
+        // C2-B-137, C2-B-138: a comment line is no line for the blocks, but a region marker line is.
+        commentLine(matched) {
+            if ((this.leaf && FENCED_LEAVES.has(this.leaf.kind)) || !this.test(LINE_COMMENT)) return false;
+            if (this.test(REGION_MARKER)) {
+                this.closeLeaf();
+                this.closeUnowned(matched);
+                this.captionDepth = -1;
+                this.blanks = 0;
+            } else if (this.leaf) this.textLines.add(this.start);
+            return true;
+        }
+        // C2-B-083, C2-B-084: indented lines below a definition may continue it.
+        continuesDefinition() {
+            const kind = this.leaf?.kind;
+            if (kind !== 'link' && kind !== 'abbreviation') return false;
+            if (this.atMargin && this.pos > 0 && !this.atEnd() && !this.test(LINE_COMMENT)) {
+                if (kind === 'abbreviation') {
+                    if (!this.interrupts(1)) return true;
+                } else {
+                    const title = this.leaf.title && this.test(LINK_TITLE);
+                    if (title && !title[1]) {
+                        this.leaf.title = false;
+                        return true;
+                    }
+                    if (title || this.test(ATTRIBUTE_LINE)) {
+                        this.leaf = null;
+                        return true;
+                    }
+                }
+            }
+            this.leaf = null;
+            return false;
+        }
+
+        // Whether the open fence or table takes the line.
+        bodyLine(matched) {
+            const owned = matched === this.stack.length;
+            if (this.leaf.kind === 'table') return !this.atEnd() && owned && this.isRow();
+            if (owned || this.closesComment()) {
+                this.fencedLine();
+                return true;
+            }
+            if (this.atEnd()) return false;
+            return (this.leaf.kind === 'verse' && this.continuesVerse(matched)) || this.endsBodyAsComment(matched);
+        }
+        fencedLine() {
+            const { leaf } = this;
+            if (leaf.run && /[^ \t]/.test(this.line)) leaf.run.end = this.start + this.line.length;
+            if (this.atEnd() && leaf.kind !== 'metadata') {
+                this.heldBlanks++;
+                return;
+            }
+            this.heldBlanks = 0;
+            if (leaf.kind === 'metadata' ? /^---[ \t]*$/.test(this.line) : this.bareRun(leaf.char) >= leaf.length) {
+                if (leaf.run) leaf.run.closed = true;
+                this.leaf = null;
+                this.captionDepth = leaf.kind === 'code' && !leaf.raw ? this.stack.length : -1;
+                this.blanks = 0;
+            } else if (leaf.kind === 'verse') this.verseLine();
+        }
+        // The length of the run of `char` that is all the line holds from the cursor on.
+        bareRun(char) {
+            let end = this.pos;
+            while (this.line[end] === char) end++;
+            return this.test(/[ \t]*$/y, end) ? end - this.pos : 0;
+        }
+        // C2-B-123: a comment block in a verse ends no stanza.
+        verseLine() {
+            const { leaf } = this;
+            if (leaf.comment > 0) {
+                if (this.bareRun('%') >= leaf.comment) leaf.comment = 0;
+                return;
+            }
+            leaf.comment = this.test(COMMENT_FENCE)?.[0].length ?? 0;
+            if (leaf.comment > 0) leaf.commentColumn = this.indent();
+            else leaf.stanza = true;
+        }
+        closesComment() {
+            const length = this.leaf.kind === 'comment' ? this.leaf.length : this.leaf.comment ?? 0;
+            return length > 0 && this.bareRun('%') >= length;
+        }
+        continuesVerse(matched) {
+            if (this.heldBlanks > 0 || !this.leaf.stanza || this.test(REGION_MARKER) || this.interrupts(matched)) return false;
+            return this.test(LINE_COMMENT) !== null || !(this.test(HEADING) || this.test(QUOTE) || this.test(ATTRIBUTE_LINE) || this.isDefinition());
+        }
+        // C2-B-137, C2-B-138: a comment line that the fence's container does not own closes that container alone.
+        endsBodyAsComment(matched) {
+            if (!this.isComment()) return false;
+            let index = this.stack.length - 1;
+            while (index > matched && !holdsIndented(this.stack[index]) && this.stack[index].kind !== 'quote') index--;
+            const quoted = this.stack[index].kind === 'quote';
+            this.closeTo(['list', 'descriptions'].includes(this.stack[index - 1].kind) ? index - 1 : index);
+            if (quoted) this.captionDepth = this.stack.length;
+            return true;
+        }
+        closeBody(matched) {
+            const fenced = this.leaf.kind !== 'table';
+            this.closeLeaf();
+            if (!fenced || this.atEnd() || this.captionsBlock(matched)) return matched;
+            this.closeUnowned(matched);
+            return this.stack.length;
+        }
+        closeLeaf() {
+            if (this.leaf?.kind === 'table') this.captionDepth = this.stack.length;
+            if (this.heldBlanks > 0) this.blanks = this.heldBlanks;
+            this.heldBlanks = 0;
+            this.leaf = null;
+        }
+        closeTo(depth) {
+            this.closeLeaf();
+            this.stack.length = Math.min(depth, this.stack.length);
+        }
+        // C2-B-026: below a marker the list of an item stays open.
+        closeUnowned(matched) {
+            if (matched < this.stack.length) this.closeTo(this.stack[matched].kind !== 'item' || this.marker() ? matched : matched - 1);
+            if (this.top().kind === 'descriptions' && !this.keepsDescriptions(this.top())) this.closeTo(this.stack.length - 1);
+        }
+        keepsDescriptions(list) {
+            return this.indent() === list.column && this.isDescriptionMark() && this.blanks < LIST_END_BLANKS;
+        }
+
+        isComment() { return this.test(LINE_COMMENT) !== null && !this.test(REGION_MARKER); }
+        isDescriptionMark() { return (this.test(TERM) ?? this.test(DESCRIPTION)) !== null; }
+        isDefinition() { return (this.test(FOOTNOTE) ?? this.test(LINK) ?? this.test(ABBREVIATION)) !== null; }
+        isRow() { return this.closesRow('|') || this.closesRow('+'); }
+        // The list marker at the cursor. `opens`: it may start a list in a paragraph (C2-B-015).
+        marker(sibling) {
+            const bullet = this.test(BULLET);
+            if (bullet) return { style: bullet[1], opens: true, attributes: bullet[2] && this.pos + 1, end: this.pos + bullet[0].length };
+            const ordered = this.test(ORDERED);
+            if (!ordered) return null;
+            const [found, value = '', delimiter, attributes] = ordered;
+            const end = this.pos + found.length;
+            // C2-B-036, C2-B-040, C2-B-043.
+            const wide = delimiter === '.' && /^[A-Z]/.test(value);
+            const isText = value === '' ? delimiter === ')' || this.test(ELLIPSIS, end) : wide && this.line[end] !== ' ';
+            if (isText) return null;
+            return {
+                style: this.orderedStyle(value, delimiter, sibling), opens: /^(?:|0*1|[aiAI])$/.test(value),
+                attributes: attributes && this.pos + value.length + 1, end: wide ? end + 1 : end,
+            };
+        }
+        // C2-B-038, C2-B-039: an open list decides how its next letter reads.
+        orderedStyle(value, delimiter, sibling) {
+            if (!/^[A-Za-z]/.test(value)) return '1' + delimiter;
+            const base = (/^[A-Z]/.test(value) ? 'A' : 'a') + delimiter;
+            if (sibling && this.blanks < LIST_END_BLANKS) {
+                if (sibling.style === base + 'roman' && /^[ivxlcdm]/i.test(value)) return sibling.style;
+                if (sibling.style === base + 'letter' && value.length === 1) return sibling.style;
+            }
+            return base + (value.length === 1 && !/i/i.test(value) ? 'letter' : 'roman');
+        }
+        continuesList(list) { return list?.kind === 'list' && this.marker(list)?.style === list.style; }
+
+        // Whether the line ends the open text (C2-B-014 to C2-B-024).
+        interrupts(matched) {
+            if (this.test(CODE_FENCE) || this.test(COMMENT_FENCE) || this.test(BREAK)) return true;
+            if (this.test(DIV_FENCE)) return this.stack.length <= MAX_DEPTH;
+            if (this.line[this.pos] === '|') return this.closesRow('|');
+            if (this.isDescriptionMark()) return this.isSiblingMark(matched);
+            if (matched === 1 && this.stack[1]?.kind === 'footnote' && this.isAtMargin() && this.isDefinition()) return true;
+            const marker = this.marker();
+            return marker !== null && this.markerInterrupts(matched, marker.opens);
+        }
+        isAtMargin() { return this.atMargin && this.pos === this.margin; }
+        isSiblingMark(matched) {
+            const inside = matched === this.stack.length;
+            const container = inside ? this.top() : this.stack[matched];
+            return container.kind === (inside ? 'descriptions' : 'description') && this.indent() === container.column;
+        }
+        markerInterrupts(matched, opens) {
+            const { stack } = this;
+            if (matched === stack.length) return opens && this.nestedMarkerInterrupts();
+            const container = stack[matched];
+            // At the cap only a sibling fits (C2-B-190).
+            if (stack.length >= MAX_DEPTH && !(stack.length === MAX_DEPTH && this.continuesList(stack[matched - 1]))) return false;
+            const outer = stack[matched - 2];
+            if (container.kind === 'quote') return opens && holdsIndented(stack[matched - 1]);
+            if (container.kind === 'item') return this.indent() <= container.column || holdsIndented(outer);
+            if (!holdsIndented(container)) return false;
+            return this.holdsList(matched) || (opens && container.kind === 'description' && this.indent() < container.column && holdsIndented(outer));
+        }
+        nestedMarkerInterrupts() {
+            const { stack } = this;
+            if (holdsIndented(this.top())) return stack.length < MAX_DEPTH;
+            if (this.top().kind !== 'descriptions' || this.indent() === this.top().column) return false;
+            return this.indent() > this.top().column ? holdsIndented(stack[stack.length - 2]) : stack.some(holdsIndented);
+        }
+        // Whether a list is open in the container at `index`, outside every quote in it (C2-B-020).
+        holdsList(index) {
+            const inner = this.stack.slice(index + 1).find(({ kind }) => kind === 'quote' || kind === 'list');
+            return inner?.kind === 'list';
+        }
+        // C2-B-234.
+        continuesLabel(matched) { return matched === this.stack.length && this.indent() > this.leaf.column; }
+        captionsParagraph(matched) {
+            if (!this.test(CAPTION)) return false;
+            return matched < this.stack.length ? this.stack[matched].kind === 'quote' : this.leaf.lines === 1 && this.leaf.captioned;
+        }
+        captionsBlock(matched) {
+            if (!this.test(CAPTION)) return false;
+            return matched < this.stack.length ? this.stack[matched].kind === 'quote' : this.captionDepth === this.stack.length;
+        }
+        // C2-B-166, C2-B-175: whether the line is a row that starts with `first`. The last pipe outside code and the row's attributes closes it.
+        closesRow(first) {
+            const { line } = this;
+            if (line[this.pos] !== first) return false;
+            const last = this.lastPipe(line.length);
+            if (first !== '|') return last !== -1 && this.test(/[ \t]*$/y, last + 1) !== null;
+            if (last !== -1 && this.test(ROW_TAIL, last + 1)) return true;
+            const pipes = /\|(?= ?\{)/g;
+            pipes.lastIndex = this.pos + 1;
+            for (let pipe = pipes.exec(line); pipe; pipe = pipes.exec(line)) {
+                const at = pipe.index;
+                const attributes = this.test(ROW_TAIL, at + 1)?.[1] ?? '';
+                if (attributes !== '' && at + attributes.length >= last && this.lastPipe(at + 1) === at) return true;
+            }
+            return false;
+        }
+        // The last pipe before `end` outside code, or -1.
+        lastPipe(end) {
+            const line = this.line.slice(0, end);
+            const lastRuns = this.lastRuns(line);
+            let last = -1;
+            let code = 0;
+            const parts = /\\[^`]?|`+|\|/g;
+            parts.lastIndex = this.pos + 1;
+            for (let part = parts.exec(line); part; part = parts.exec(line)) {
+                const [found] = part;
+                if (found[0] === '`') {
+                    if (code > 0) code = found.length === code ? 0 : code;
+                    else if (lastRuns.get(found.length) > part.index) code = found.length;
+                } else if (code > 0) {
+                    // An escape in code is text, and so is a pipe.
+                    if (found.length > 1) parts.lastIndex--;
+                } else if (found === '|') last = part.index;
+            }
+            return last;
+        }
+        // The last backtick run of each length in the text.
+        lastRuns(text) {
+            return new Map(Array.from(text.includes('`') ? text.matchAll(/`+/g) : [], (run) => [run[0].length, run.index]));
+        }
+        // C2-B-238: the label ends at its matching bracket, and only attributes stand behind it.
+        isLeafExtension() {
+            const name = this.test(LEAF_NAME);
+            const end = name ? this.labelEnd(this.pos + name[0].length) : -1;
+            return end !== -1 && this.test(LEAF_TAIL, end) !== null;
+        }
+        // The offset behind the bracket that closes the one at `from`, or -1.
+        labelEnd(from) {
+            const lastRuns = this.lastRuns(this.line);
+            const parts = /\\.?|`+|[[\]]/g;
+            parts.lastIndex = from;
+            let depth = 0;
+            let code = 0;
+            for (let part = parts.exec(this.line); part; part = parts.exec(this.line)) {
+                const [found] = part;
+                if (found[0] === '`') {
+                    if (code > 0) code = found.length === code ? 0 : code;
+                    else if (lastRuns.get(found.length) > part.index) code = found.length;
+                } else if (code > 0) {
+                    if (found.length > 1) parts.lastIndex--;
+                } else if (found === '[') depth++;
+                else if (found === ']' && --depth === 0) return part.index + 1;
+            }
+            return -1;
+        }
+        // Whether one image is all the line holds.
+        isImage() {
+            const label = this.test(IMAGE_START) ? this.labelEnd(this.pos + 1) : -1;
+            if (label === -1) return false;
+            const reference = this.test(IMAGE_REFERENCE, label);
+            const end = reference ? label + reference[0].length : this.destinationEnd(label);
+            return end !== -1 && this.test(LEAF_TAIL, end) !== null;
+        }
+        // The offset behind the parenthesis that closes the one at `from`, or -1.
+        destinationEnd(from) {
+            const { line } = this;
+            if (line[from] !== '(') return -1;
+            for (let at = from, depth = 0; at < line.length; at++) {
+                const char = line[at];
+                if (char === '\\') at++;
+                else if (char === '(') depth++;
+                else if (char === ')' && --depth === 0) return at + 1;
+                else if (char === ' ' || char === '\t') return depth === 1 && this.test(IMAGE_TITLE, at) ? IMAGE_TITLE.lastIndex : -1;
+            }
+            return -1;
+        }
+
+        // C2-B-232.
+        opensMetadata(matched) {
+            if (!this.atMargin || !this.test(TYPED_METADATA, 0)) return false;
+            if (this.stack.slice(1, matched).some(({ kind }) => !['list', 'item', 'descriptions', 'description'].includes(kind))) return false;
+            if (this.attributesDepth === -1 ? this.blanks === 0 : this.attributesDepth !== 1) return false;
+            this.closeTo(1);
+            this.attributeLines = [];
+            this.leaf = { kind: 'metadata' };
+            this.blanks = 0;
+            this.captionDepth = -1;
+            this.attributesDepth = -1;
+            return true;
+        }
+        openLine(matched, captions) {
+            const depth = this.attributesDepth;
+            this.idAbove = depth !== -1 && this.idAbove;
+            if (captions) this.closeTo(matched);
+            else this.closeUnowned(matched);
+            if (depth > this.stack.length) this.dropAttributes();
+            this.attributesDepth = -1;
+            if (!this.test(ATTRIBUTE_LINE)) this.attributeLines = [];
+            this.captionDepth = -1;
+            if (captions) this.leaf = { kind: 'caption', column: this.indent() };
+            else this.openBlocks();
+            this.blanks = 0;
+        }
+        openBlocks() {
+            this.noteContent();
+            while (this.openContainer()) {
+                if (this.atEnd()) return;
+                this.noteContent();
+                if (this.attachesBehindMarker()) return;
+            }
+            this.leaf = this.openLeaf();
+        }
+        noteContent() {
+            if (this.top().content < 0) this.top().content = this.indent();
+        }
+        openContainer() {
+            if (this.stack.length > MAX_DEPTH) return false;
+            if (this.test(QUOTE)) {
+                this.stack.push({ kind: 'quote', column: 0, content: 0 });
+                this.passQuote();
+                return true;
+            }
+            const marker = this.marker(this.top());
+            if (marker) return this.openItem(marker);
+            const isDescription = this.top().kind === 'descriptions';
+            const mark = isDescription ? this.test(DESCRIPTION) : this.stack.length === 1 && this.isAtMargin() && this.test(FOOTNOTE);
+            if (!mark) return false;
+            if (!isDescription) this.definitions.add(this.start);
+            this.stack.push({ kind: isDescription ? 'description' : 'footnote', column: this.indent(), content: -1 });
+            this.advance(this.pos + mark[0].length);
+            this.skipIndent();
+            return true;
+        }
+        openItem({ style, attributes, end }) {
+            const column = this.indent();
+            // C2-B-050, C2-B-052.
+            if (this.top().kind === 'list' && (this.top().style !== style || this.blanks >= LIST_END_BLANKS)) this.stack.pop();
+            if (this.top().kind !== 'list') {
+                if (this.stack.length >= MAX_DEPTH) return false;
+                this.stack.push({ kind: 'list', column, content: 0, style });
+            }
+            this.stack.push({ kind: 'item', column, content: -1 });
+            this.marks.add(this.start + this.pos);
+            if (attributes) this.marks.add(this.start + attributes);
+            this.advance(end);
+            this.takeTaskBox();
+            this.skipIndent();
+            return true;
+        }
+        takeTaskBox() {
+            const box = this.test(TASK_BOX_MARK);
+            if (!box) return;
+            this.marks.add(this.start + this.pos);
+            this.top().content = this.indent();
+            this.advance(this.pos + box[0].length);
+        }
+
+        openRun(ch) {
+            const run = {
+                at: this.start + this.pos,
+                end: this.start + this.line.length,
+                ch,
+                closed: false,
+                quoted: this.inQuote,
+                depth: this.stack.filter(({ kind }) => kind === 'quote' || holdsIndented({ kind })).length,
+            };
+            this.fences.push(run);
+            return run;
+        }
+        // The block at the cursor, or null for one that holds no further line.
+        openLeaf() {
+            const column = this.indent();
+            if (this.test(HEADING)) {
+                this.headings.push(this.start + this.pos);
+                return { kind: 'heading', column };
+            }
+            const code = this.test(CODE_FENCE);
+            if (code) return { kind: 'code', char: '`', length: code[1].length, column, raw: /^`+ ?=/.test(code[0]), run: this.openRun('`') };
+            const comment = this.test(COMMENT_FENCE);
+            if (comment) return { kind: 'comment', char: '%', length: comment[0].length, column, run: this.openRun('%') };
+            if (this.test(BREAK) || this.test(LINE_COMMENT)) return null;
+            const div = this.test(DIV_FENCE);
+            if (div) return this.openDiv(div[1].length, div[2]);
+            if (this.test(TERM)) {
+                if (this.top().kind !== 'descriptions') this.stack.push({ kind: 'descriptions', column, content: 0 });
+                return { kind: 'term', column };
+            }
+            if (this.closesRow('|')) return { kind: 'table' };
+            if (this.test(ATTRIBUTE_LINE)) {
+                this.attributesDepth = this.stack.length;
+                this.idAbove ||= this.test(ID_IN_ATTRIBUTES) !== null;
+                if (this.stack.length > 1 && /^[ \t]*$/.test(this.line.slice(0, this.pos))) this.attributeLines.push(this.start);
+                return null;
+            }
+            if (this.isInclude() || this.isLeafExtension() || this.test(SNIPPET_USE)) return null;
+            const definition = this.stack.length === 1 && this.isAtMargin() ? this.openDefinition() : undefined;
+            if (definition !== undefined) {
+                this.definitions.add(this.start);
+                return definition;
+            }
+            return { kind: 'paragraph', lines: 1, captioned: this.isImage() || this.test(DISPLAY_MATH) !== null };
+        }
+        openDefinition() {
+            if (!this.idAbove && this.test(SNIPPET)) return null;
+            if (this.test(ABBREVIATION)) return { kind: 'abbreviation' };
+            const link = this.test(LINK);
+            if (!link) return undefined;
+            return link[2] ? null : { kind: 'link', title: !link[1] };
+        }
+        isInclude() {
+            const rest = this.line.slice(this.pos);
+            if (!rest.startsWith('{{ ') || !isIncludeLine(rest)) return false;
+            // C2-B-147: a code include takes a caption.
+            if (/@code(?![\w-])/.test(rest.replace(INCLUDE_PATH, '').replace(QUOTED_VALUES, ''))) this.captionDepth = this.stack.length;
+            return true;
+        }
+        // C2-B-125, C2-B-126.
+        openDiv(length, sign) {
+            for (let index = this.stack.length - 1; sign === '' && this.stack[index].kind === 'div'; index--) {
+                const div = this.stack[index];
+                if (div.length > length) continue;
+                this.closeTo(index);
+                if (div.captioned) this.captionDepth = this.stack.length;
+                return null;
+            }
+            if (this.stack.length > MAX_DEPTH) return { kind: 'paragraph', lines: 1, captioned: false };
+            if (sign === '|') return { kind: 'verse', char: ':', length, column: 0, comment: 0, stanza: false };
+            this.stack.push({ kind: 'div', length, column: 0, content: 0, captioned: sign === '>' || this.test(FIGURE) !== null });
+            return null;
+        }
+
+        // Whether the line below a `+` lets it attach (C2-B-243, C2-B-244).
+        attachesNext(behindMarker) {
+            const { start, line, next, pos, column, origin, margin, atMargin } = this;
+            let attaches = false;
+            while (this.next < this.text.length) {
+                this.readLine(this.next);
+                const matched = this.matchLine();
+                // C2-B-243: a comment line at any indent stands between the two.
+                const isComment = this.test(/[ \t]*%%(?!%)/y, 0) !== null;
+                if (isComment && !behindMarker && !this.test(REGION_MARKER, 0)) continue;
+                if (isComment || /^[ \t]/.test(this.line) || this.line === '') break;
+                const item = this.stack.length - 1;
+                attaches = !behindMarker || !(this.test(ATTRIBUTE_LINE, 0) || (matched === item && this.continuesList(this.stack[item - 1])));
+                break;
+            }
+            Object.assign(this, { start, line, next, pos, column, origin, margin, atMargin });
+            return attaches;
+        }
+        attachesBelow() {
+            const { leaf } = this;
+            const host = this.top();
+            if (!this.atMargin || !this.test(PLUS_ONLY, 0) || !(host.kind === 'item' || host.kind === 'quote')) return false;
+            const above = this.text.slice(this.text.lastIndexOf('\n', this.start - 2) + 1, Math.max(0, this.start - 1));
+            if (this.start === 0 || /^[> \t\r]*$/.test(above) || !this.attachesNext(false)) return false;
+            this.region = { host: this.stack.length - 1, opened: false, ...this.hostPrefix() };
+            // C2-B-256: it ends a fence that opened left of the item's content.
+            if (host.kind === 'item' && leaf?.comment > 0 && leaf.commentColumn < host.content) leaf.comment = 0;
+            else if (host.kind === 'item' && (leaf?.kind === 'code' || leaf?.kind === 'comment') && leaf.column < host.content) this.closeLeaf();
+            if (this.leaf && FENCED_LEAVES.has(this.leaf.kind)) this.heldBlanks++;
+            else this.blankLine(this.stack.length);
+            return true;
+        }
+        attachesBehindMarker() {
+            if (this.region || this.top().kind !== 'item' || !this.test(PLUS_ONLY) || !this.attachesNext(true)) return false;
+            this.region = {
+                host: this.stack.length - 1, opened: false, column: this.column, origin: this.origin,
+                behindMarker: true, merges: true, boxed: this.line[this.pos - 2] === ' ' || this.line[this.pos - 2] === ']',
+            };
+            return true;
+        }
+        // C2-B-251: the columns that the containers of the host take in front of an attached line.
+        hostPrefix(host = this.stack.length - 1) {
+            let column = 0;
+            let origin = 0;
+            for (const container of this.stack.slice(1, host + 1)) {
+                if (container.kind === 'quote') {
+                    origin = column + 1;
+                    column += 2;
+                } else if (holdsIndented(container)) column = Math.max(column, origin + (container.content < 0 ? container.column + 2 : container.content));
+            }
+            return { column, origin };
+        }
+        regionLine() {
+            const { region } = this;
+            if (region.merges) {
+                this.mergedLine();
+                return;
+            }
+            if (!this.regionTakes()) {
+                this.region = null;
+                this.atMargin = true;
+                this.scanLine(this.matchLine());
+                return;
+            }
+            this.atMargin = false;
+            const matched = this.matchAttached();
+            const comment = this.isComment();
+            this.scanLine(matched);
+            this.noteTarget(comment);
+        }
+        // C2-B-252: the line goes on behind the marker.
+        mergedLine() {
+            const { region } = this;
+            region.merges = false;
+            this.pos = 0;
+            this.column = region.column;
+            this.origin = region.origin;
+            this.atMargin = false;
+            if (!region.boxed && this.test(TASK_BOX_MARK)) {
+                this.takeTaskBox();
+                this.skipIndent();
+            }
+            this.scanLine(this.stack.length);
+            this.noteTarget(false);
+        }
+        noteTarget(comment) {
+            const { region } = this;
+            if (region.opened || comment || this.attributesDepth !== -1) return;
+            region.opened = true;
+            if (region.behindMarker) Object.assign(region, this.hostPrefix(region.host));
+        }
+        // C2-B-246 to C2-B-250.
+        regionTakes() {
+            const { region, stack } = this;
+            const blank = /^[ \t]*$/.test(this.line);
+            if (!region.opened) {
+                const matched = this.matchLine();
+                return this.atEnd() ? !blank : !(this.test(REGION_MARKER) && matched <= region.host);
+            }
+            const host = stack[region.host];
+            const continuesHost = host.kind === 'item' && this.matchLine() === region.host && this.continuesList(stack[region.host - 1]);
+            this.atMargin = false;
+            const matched = this.matchAttached();
+            if (this.leaf && FENCED_LEAVES.has(this.leaf.kind) && (matched === stack.length || this.closesComment())) return true;
+            if (stack.some(({ kind }, index) => kind === 'div' && index > region.host && index < matched)) return true;
+            if (continuesHost) return false;
+            if (this.atEnd()) return !blank && matched > region.host + 1;
+            return this.captionsTarget(matched) || this.isInTarget(matched);
+        }
+        captionsTarget(matched) {
+            const { leaf } = this;
+            if (leaf?.kind === 'paragraph' ? this.captionsParagraph(matched) : this.captionsBlock(matched)) return true;
+            if (leaf?.kind === 'table' && matched === this.stack.length && this.test(CAPTION)) return true;
+            return this.isComment() && this.captionDepth === this.stack.length;
+        }
+        isInTarget(matched) {
+            const { leaf, stack } = this;
+            const target = this.region.host + 1;
+            if (this.isComment()) return leaf !== null || stack.length > target;
+            if (leaf && TEXT_LEAVES.has(leaf.kind) && (leaf.kind === 'paragraph' || this.continuesLabel(matched)) && !this.interrupts(matched)) return true;
+            if (leaf?.kind === 'verse' && this.continuesVerse(matched)) return true;
+            if (leaf?.kind === 'table' && matched === stack.length && this.isRow()) return true;
+            let depth = matched;
+            if (stack[matched]?.kind === 'item' && !(this.continuesList(stack[matched - 1]) && this.blanks < LIST_END_BLANKS)) depth--;
+            const top = stack[depth - 1];
+            if (top.kind === 'descriptions' && !this.keepsDescriptions(top)) depth--;
+            return depth > target;
+        }
+    }
+
+    // The texts used last: the body of a fence is a text of its own, and the document goes on below it.
+    const memo = new Map();
+    return (text) => {
+        const scan = memo.get(text) ?? new BlockScan(text).run();
+        memo.delete(text);
+        memo.set(text, scan);
+        if (memo.size > 8) memo.delete(memo.keys().next().value);
+        return scan;
+    };
 }
 
 /**
@@ -908,7 +1547,11 @@ function isolateResumeMatchers(mode) {
  * @see https://github.com/markup-carve/carve for the Carve specification
  */
 (function (root, factory) {
-    var carve = function (hljs) { return adaptGrammar(factory()(hljs), hljs); };
+    var carve = function (hljs) {
+        // One object per registration: its lookups cache by document.
+        var shared = {};
+        return adaptGrammar(factory(shared)(hljs), hljs, shared);
+    };
     if (typeof module === 'object' && module.exports) {
         module.exports = carve;
     }
@@ -919,11 +1562,11 @@ function isolateResumeMatchers(mode) {
             root.hljs.registerLanguage('carve', carve);
         }
     }
-}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+}(typeof globalThis !== 'undefined' ? globalThis : this, function (shared) {
     'use strict';
     /**
-     * @param {object} [hljs] - the highlight.js instance (unused, kept for the
-     *   standard language-definition signature).
+     * @param {object} [hljs] - the highlight.js instance, whose csv and
+     *   tsv languages are told the header row count of a table fence.
      * @returns {object} a highlight.js language definition.
      */
     return function carve(hljs) {
@@ -939,7 +1582,8 @@ function isolateResumeMatchers(mode) {
     // The parts of C2-I-029 to C2-I-032: an unquoted value holds no pipe or backslash.
     const STRICT_ATTR_ITEM = /(?::(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)?|[.#][\w-]+|[A-Za-z_][\w-]*=(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|[^\s"'\\|}]+)|[A-Za-z][\w-]*)/.source;
     // The glued attribute blocks that may end a code or div opener (C2-B-254).
-    const OPENER_ATTR_RUN = '(?:\\{[ \\t]*' + STRICT_ATTR_ITEM + '(?:[ \\t]+' + STRICT_ATTR_ITEM + ')*[ \\t]*\\})+';
+    const STRICT_ATTR_BLOCK = '(?:\\{[ \\t]*' + STRICT_ATTR_ITEM + '(?:[ \\t]+' + STRICT_ATTR_ITEM + ')*[ \\t]*\\})';
+    const OPENER_ATTR_RUN = STRICT_ATTR_BLOCK + '+';
     const OPENER_ATTR_TAIL = '(?= *' + OPENER_ATTR_RUN + '[ \\t]*$(?![^\\r\\n]))';
     // A valid block glued to no host is one literal atom (C2-I-035, C2-I-036).
     const ATTRIBUTE_UNATTACHED = {
@@ -958,16 +1602,32 @@ function isolateResumeMatchers(mode) {
         '(?=\\{\\s*(?:' + ATTR_ITEM + '(?:\\s+' + ATTR_ITEM + ')*\\s*)?\\}[ \\t]+[^ \\t\\n])';
     // A list marker glued to an attribute block, the block consumed.
     const GLUED_MARKER =
-        '(?:[-*] +)*(?:[-*]|(?:[0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)(?:\\)|\\.(?= {2}|\\{[^}\\r\\n]{0,4096}\\} {2})))|\\.(?! [ \\t]*\\. |\\{[^}\\r\\n]{0,4096}\\}[ \\t]+\\. ))'
+        '(?:[-*] +)*(?:[-*]|(?:[0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]{2,}|[IVXLCDM]{2,})(?:\\)|\\.(?= {2}|\\{[^}\\r\\n]{0,4096}\\} {2})))|\\.(?! [ \\t]*\\. |\\{[^}\\r\\n]{0,4096}\\}[ \\t]+\\. )(?<=\\.))'
         + '\\{\\s*(?:' + ATTR_ITEM + '(?:\\s+' + ATTR_ITEM + ')*\\s*)?\\} +';
     // The markers a block on a marker line may follow: any chain of bullet,
     // ordered and task markers, each optionally glued to an attribute block
     // (`- # T`, `1. - # T`, `-{.c} > x`, carve-grammars#947). An uppercase dot
     // marker needs two spaces (C2-B-040). Read through lookbehinds only.
+    // A lookbehind reads right to left, so a lookahead behind a dot scans the blanks
+    // before the dot is checked: `(?<=\.)` fails first, or a run of spaces is quadratic.
     const GLUED_ATTR_RUN = '\\{\\s*(?:' + ATTR_ITEM + '(?:\\s+' + ATTR_ITEM + ')*\\s*)?\\}';
-    const MARKER_LINE_PREFIX = '(?:(?:[-*]|[0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)\\)|(?:[a-z]|[ivxlcdm]{2,9})\\.'
-        + '|(?:[A-Z]|[IVXLCDM]{2,9})\\.(?=(?:' + GLUED_ATTR_RUN + ')? {2})|\\.(?! [ \\t]*\\. |\\{[^}\\r\\n]{0,4096}\\}[ \\t]+\\. ))'
-        + '(?:' + GLUED_ATTR_RUN + ')? +(?:\\[[ xX\\-_>\\/!?]\\] +)?)+';
+    const LINE_MARKER = '(?:[-*]|[0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]{2,}|[IVXLCDM]{2,})\\)|(?:[a-z]|[ivxlcdm]{2,9})\\.'
+        + '|(?:[A-Z]|[IVXLCDM]{2,9})\\.(?=(?:' + GLUED_ATTR_RUN + ')? {2})|\\.(?! [ \\t]*\\. |\\{[^}\\r\\n]{0,4096}\\}[ \\t]+\\. )(?<=\\.))';
+    const TASK_BOX = '\\[[ xX\\-_>\\/!?]\\]';
+    // One blank stands before a task box, two behind an uppercase marker with a dot.
+    const BOX_BLANK = '(?<=[^ ] |(?<![A-Za-z])(?:[A-Z]|[IVXLCDM]{2,9})\\.(?:' + GLUED_ATTR_RUN + ')? {2})';
+    const MARKER_LINE_PREFIX = '(?:' + LINE_MARKER + '(?:' + GLUED_ATTR_RUN + ')? +(?:' + BOX_BLANK + TASK_BOX + ' +)?)+';
+    // What follows the first marker of a line whose prefix is `line`: further markers, their attributes and a task box.
+    const markersBehindMarker = (line, isText) => {
+        // A cap, since each marker reads the whole chain in front of it.
+        const chain = MARKER_LINE_PREFIX.slice(0, -1) + '{1,16}';
+        const mode = (scope, begin) => ({ begin: RegExp(begin), 'on:begin': (m) => { m.rule.scope = isText(m) ? undefined : scope; }, relevance: 0 });
+        return [
+            mode('bullet', '(?=[-*.\\dA-Za-z])(?<= )(?<=' + line + chain + ')' + LINE_MARKER + '(?:(?= )|' + GLUED_ATTR_BLOCK + ')(?![ \\t]*$(?![^\\r\\n]))'),
+            mode('bullet', '(?=\\[)' + BOX_BLANK + '(?<!' + TASK_BOX + ' +)(?<=' + line + chain + ')' + TASK_BOX + '(?= +[^ \\t\\r\\n])'),
+            mode('attr', '(?=\\{)(?<=' + line + '(?:' + chain + ')?' + LINE_MARKER + ')' + GLUED_ATTR_RUN + '(?= +[^ \\t\\r\\n])'),
+        ];
+    };
     // BALANCED BRACKET TEXT - the body of a link label, an image alt text and a
     // bracketed span. See the long note on Prism's `bracketText`, which this
     // mirrors; the short version is that the spec closes a label at the
@@ -1245,7 +1905,7 @@ function isolateResumeMatchers(mode) {
     const linkDestinationBeforeAttr = '(?:(?=\\{)(?<=(?<!\\\\)(?:\\\\\\\\){0,32}\\[(?:[^\\[\\]\\\\\\n]|\\\\.){0,4096}\\]\\((?:[^()\\n]|\\([^()\\n]{0,256}\\)|\\([^()\\n]{0,256}\\([^()\\n]{0,256}\\)[^()\\n]{0,256}\\)){0,2048}\\))|(?=\\{)(?<=(?:^(?<![^\\r\\n])|\\n)[^\\[\\]\\n]{0,4096}(?<!(?<!\\\\)(?:\\\\\\\\){0,32}\\\\)\\]\\((?:[^()\\n]|\\([^()\\n]{0,256}\\)|\\([^()\\n]{0,256}\\([^()\\n]{0,256}\\)[^()\\n]{0,256}\\)){0,2048}\\)))';
     const SPAN_ATTRIBUTE = {
         className: 'attr',
-        begin: new RegExp('(?=\\{)(?<=(?<!\\\\)(?:\\\\\\\\){0,32}\\[(?:[^\\]\\n\\\\]|\\\\[^\\n])+\\])(?<!\\!\\[[^\\]\\n]+\\])(?<!\\]\\[[^\\]\\n]+\\])\\{(?=(?:[ \t]*' + ATTR_ITEM + '[ \t]+)*[ \t]*(?:kbd(?=[ \t}])|(?:abbr|time)=))(?=[ \t]*' + ATTR_ITEM + '(?:[ \t]+' + ATTR_ITEM + ')*[ \t]*\\})'),
+        begin: new RegExp('(?=\\{)(?<=(?<!\\\\)(?:\\\\\\\\){0,32}\\[(?:[^\\]\\n\\\\]|\\\\[^\\n])+\\])(?<!\\!\\[[^\\]\\n]+\\])(?<!\\]\\[[^\\]\\n]+\\])\\{(?=[ \t]*(?:' + ATTR_ITEM + '[ \t]+)*(?:kbd(?=[ \t}])|(?:abbr|time)=))(?=[ \t]*' + ATTR_ITEM + '(?:[ \t]+' + ATTR_ITEM + ')*[ \t]*\\})'),
         end: /\}/,
         contains: [
             { className: 'string', begin: /"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/ },
@@ -1364,20 +2024,23 @@ function isolateResumeMatchers(mode) {
     // A block glued to a bare delimiter needs a run of that kind to close there:
     // `a*{.q}` and `x _a_ b_{.q}` are text (carve-grammars#867). A run crosses
     // soft breaks, so the scan covers the paragraph.
+    // The line start before `at`, looked up from the last one asked for.
+    let lastLine = { source: null, at: 0, start: 0 };
+    const lineStartOf = (source, at) => {
+        const from = lastLine.source === source && lastLine.at <= at ? lastLine.at : 0;
+        const lineBreakAt = source.slice(from, at).lastIndexOf('\n');
+        const start = lineBreakAt === -1 ? (from ? lastLine.start : 0) : from + lineBreakAt + 1;
+        lastLine = { source, at, start };
+        return start;
+    };
     const paragraphStart = (source, at) => {
-        let start = source.lastIndexOf('\n', at - 1) + 1;
+        let start = lineStartOf(source, at);
         while (start > 0 && at - start < 8192) {
             const previous = source.lastIndexOf('\n', start - 2) + 1;
             if (/^[ \t\r]*$/.test(source.slice(previous, start - 1))) break;
             start = previous;
         }
         return start;
-    };
-    const paragraphEnd = (source, at) => {
-        const blank = /\n[ \t\r]*(?:\n|$)/g;
-        blank.lastIndex = at;
-        const found = blank.exec(source);
-        return Math.min(found ? found.index : source.length, at + 8192);
     };
     // The run scan cannot pass a line break into a blank line, and covers at
     // most 4096 steps of up to two characters, so a closer past either needs
@@ -1414,27 +2077,31 @@ function isolateResumeMatchers(mode) {
         rule.bareRunAhead.lastIndex = at;
         return rule.bareRunAhead.test(source);
     };
-    let runEnds = { source: null, windows: null };
+    let runEnds = { source: null, paragraphs: null };
     const closesBareRun = (source, at) => {
-        if (runEnds.source !== source) runEnds = { source, windows: new Map() };
+        if (runEnds.source !== source) runEnds = { source, paragraphs: new Map() };
         const from = paragraphStart(source, at);
-        const to = paragraphEnd(source, at);
-        const key = from + ':' + to;
-        if (!runEnds.windows.has(key)) {
-            const found = new Set();
-            for (const [d, rule] of BARE_RUNS) {
-                rule.lastIndex = from;
-                for (let run; (run = rule.exec(source)) && run.index < to;) {
-                    // An escaped opener opens nothing: `x \*a*{.q}` is text.
-                    let slashes = 0;
-                    while (source[run.index - 1 - slashes] === '\\') slashes++;
-                    if (slashes % 2) rule.lastIndex = run.index + 1;
-                    else found.add(d + (run.index + run[0].length));
-                }
-            }
-            runEnds.windows.set(key, found);
+        if (!runEnds.paragraphs.has(from)) {
+            runEnds.paragraphs.set(from, { ends: new Set(), scans: [...BARE_RUNS].map(([d, rule]) => ({ d, rule, next: from, reached: -1 })) });
         }
-        return runEnds.windows.get(key).has(source[at - 1] + at);
+        const { ends, scans } = runEnds.paragraphs.get(from);
+        // Each scan goes on from the last run it read, up to the first one that starts at `at` or later.
+        for (const scan of scans) while (scan.reached < at) {
+            scan.rule.lastIndex = scan.next;
+            const run = scan.rule.exec(source);
+            if (!run) {
+                scan.reached = Infinity;
+                break;
+            }
+            // An escaped opener opens nothing: `x \*a*{.q}` is text.
+            let slashes = 0;
+            while (source[run.index - 1 - slashes] === '\\') slashes++;
+            if (slashes % 2) scan.rule.lastIndex = run.index + 1;
+            else ends.add(scan.d + (run.index + run[0].length));
+            scan.reached = run.index;
+            scan.next = scan.rule.lastIndex;
+        }
+        return ends.has(source[at - 1] + at);
     };
     const findAttributeHost = (source, at) => {
         // The `=` of a header cell marker (`|={.c}`) is no delimiter.
@@ -1455,12 +2122,17 @@ function isolateResumeMatchers(mode) {
     let useRunInput = null;
     let useRunVerdicts = null;
     let plainLines = null;
+    // The last plain line, so a long line of blocks is scanned once.
+    let plainFrom = 0;
+    let plainTo = 0;
     const aboveBlockUse = (source, at) => {
         if (source !== useRunInput) {
             useRunInput = source;
             useRunVerdicts = new Map();
             plainLines = new Set();
+            plainFrom = plainTo = 0;
         }
+        if (at >= plainFrom && at < plainTo) return false;
         const run = [];
         let start = lineStartBefore(source, at);
         let refused = false;
@@ -1471,6 +2143,10 @@ function isolateResumeMatchers(mode) {
             }
             if (plainLines.has(start) || !ATTRIBUTE_ONLY_LINE.test(lineAt(source, start))) {
                 plainLines.add(start);
+                if (run.length === 0) {
+                    plainFrom = start;
+                    plainTo = lineEndFrom(source, start);
+                }
                 refused = run.length > 0 && BLOCK_USE_LINE.test(lineAt(source, start));
                 break;
             }
@@ -1511,6 +2187,58 @@ function isolateResumeMatchers(mode) {
         end: FRONT_MATTER_CLOSER,
         relevance: 10,
     });
+    // The `subLanguage` of a body that starts afresh. highlight.js keeps the open
+    // modes of a language named by a string for the whole run, so a comment left open
+    // in one body would color the next one. A list is asked for its results instead,
+    // and each of its runs has no open modes yet. Such a run stops at a character its
+    // language calls illegal; that body is read again through a host language that only
+    // passes the text on. The host costs more, and is registered for that call alone.
+    const BODY_HOST = 'carve-embedded-body';
+    // `owner` gives the state of the document the body stands in (see `docState`).
+    const startsAfresh = (name, owner) => {
+        if (!hljs?.registerLanguage || !hljs.unregisterLanguage || !hljs.listLanguages) return name;
+        const host = { name: 'Carve embedded body', disableAutodetect: true, contains: [], subLanguage: name };
+        const inHost = (highlight, find) => {
+            // A name nobody holds: a consumer's own, or an outer body's that is still running.
+            let hostName = BODY_HOST;
+            const taken = hljs.listLanguages();
+            while (taken.includes(hostName)) hostName += '-';
+            hljs.registerLanguage(hostName, () => host);
+            try {
+                // Built with another instance: plain text.
+                if (find(hostName) !== host) return [];
+                // Unnamed, so the host adds no element of its own.
+                return [Object.assign(highlight(hostName), { language: undefined })];
+            } finally {
+                hljs.unregisterLanguage(hostName);
+            }
+        };
+        const list = [name];
+        // The first filter gets the language lookup of the instance that highlights.
+        let find;
+        list.filter = (getLanguage) => {
+            find = getLanguage;
+            return { filter: () => list };
+        };
+        list.map = (highlight) => {
+            const waiting = owner?.();
+            let results = [];
+            try {
+                if (find(name)) {
+                    const result = highlight(name);
+                    results = result.illegal ? inHost(highlight, find) : [result];
+                }
+            } catch (error) {
+                // Highlight.js in debug mode: the closer that ends the wait is never reached.
+                if (waiting) endWait(waiting, '');
+                throw error;
+            }
+            // highlight.js puts the plain text first and takes the first after sorting.
+            results.sort = () => results.reverse();
+            return results;
+        };
+        return list;
+    };
     const delegatedFrontMatter = (format, subLanguage, anchor) => ({
         className: 'meta',
         begin: frontMatterOpener(format, anchor),
@@ -1520,7 +2248,7 @@ function isolateResumeMatchers(mode) {
             end: FRONT_MATTER_CLOSER,
             // The closing dash line is the envelope's, not the payload's.
             endScope: 'meta',
-            subLanguage,
+            subLanguage: startsAfresh(subLanguage),
         },
     });
     const FRONT_MATTER = [
@@ -1732,26 +2460,12 @@ function isolateResumeMatchers(mode) {
      */
     function verbatimFence({ className, sigil = '', relevance = 0 }) {
         const RUN = '(?<!`)`+(?!`)';
-        // A run of one or two cannot cross a paragraph break. A run of three or
-        // more is fence-shaped: a fence on a list marker (`- ```) lands in this
-        // mode, and its payload may hold a blank line (corpus
-        // 75-list-nesting-and-looseness-5). The `\r` keeps CRLF input the same.
-        //
-        // Named BREAK and not PARAGRAPH_BREAK: the construct ledger's probe reads
-        // this file's UPPER_CASE constants as its vocabulary (tests/construct-ledger-test.js).
-        const BREAK = '\\n[ \\t\\r]*\\n';
         return {
             className,
             begin: new RegExp(sigil + RUN),
-            'on:begin': runOpener((width) => (width >= 3 ? null : PARAGRAPH_END)),
-            end: new RegExp(RUN + '|' + BREAK),
+            'on:begin': runOpener(endsText),
+            end: new RegExp(RUN),
             'on:end': (m, resp) => {
-                // The paragraph break only ends a run too narrow to be a fence.
-                if (!m[0].includes('`')) {
-                    if (resp.data._fenceWidth >= 3) resp.ignoreMatch();
-
-                    return;
-                }
                 if (widthOf(m[0]) !== resp.data._fenceWidth) resp.ignoreMatch();
             },
             relevance,
@@ -1769,14 +2483,19 @@ function isolateResumeMatchers(mode) {
     // concatenates every sibling mode's `begin` into one alternation, so
     // group NUMBERS shift with unrelated modes.
     const widthOf = (text) => /`*$(?![^\r\n])/.exec(text)[0].length;
-    const PARAGRAPH_END = /\n[ \t\r]*\n/y;
-    const LINE_END = /\n/y;
+    // The line break at `at` ends the text, unless the next line goes on with it.
+    const endsText = (input, at) => !blockScan(input).textLines.has(at + 1);
+    const endsLine = () => true;
     // A table cell's content ends at its row, unless a continuation row follows.
     const TABLE_ROW_END = /\n(?![ \t]*\+(?:\\.|[^\\\n])*\|[ \t]*$(?![^\r\n]))/my;
-    function runOpener(stopFor) {
+    const endsRow = (input, at) => {
+        TABLE_ROW_END.lastIndex = at;
+        return TABLE_ROW_END.test(input);
+    };
+    function runOpener(stopsAt) {
         return (m, resp) => {
             const width = widthOf(m[0]);
-            if (!closerAhead(m.input, m.index + m[0].length, width, stopFor(width))) {
+            if (!closerAhead(m.input, m.index + m[0].length, width, stopsAt)) {
                 resp.ignoreMatch();
 
                 return;
@@ -1784,16 +2503,13 @@ function isolateResumeMatchers(mode) {
             resp.data._fenceWidth = width;
         };
     }
-    function closerAhead(input, from, width, stop) {
+    function closerAhead(input, from, width, stopsAt) {
         const scan = /`+|\n/g;
         scan.lastIndex = from;
         let m;
         while ((m = scan.exec(input))) {
             if (m[0] === '\n') {
-                if (stop) {
-                    stop.lastIndex = m.index;
-                    if (stop.test(input)) return false;
-                }
+                if (stopsAt(input, m.index)) return false;
                 continue;
             }
             if (m[0].length === width) return true;
@@ -1823,7 +2539,7 @@ function isolateResumeMatchers(mode) {
     const TABLE_INLINE_CODE = {
         ...INLINE_CODE,
         end: /(?<!`)`+(?!`)|(?=\n(?![ \t]*\+(?:\\.|[^\\\n])*\|[ \t]*$(?![^\r\n])))/,
-        'on:begin': runOpener(() => TABLE_ROW_END),
+        'on:begin': runOpener(endsRow),
         'on:end': (match, response) => {
             if (match[0] === '') return;
             INLINE_CODE['on:end'](match, response);
@@ -1836,7 +2552,7 @@ function isolateResumeMatchers(mode) {
     const LINK = {
         className: 'link',
         begin: new RegExp('\\[(?=' + BRACKET_TEXT + LINK_TAIL + ')'),
-        end: new RegExp(LINK_TAIL + '(?:\\{[^}]+\\})?'),
+        end: new RegExp(LINK_TAIL + STRICT_ATTR_BLOCK + '?'),
         relevance: 5,
     };
 
@@ -1858,7 +2574,7 @@ function isolateResumeMatchers(mode) {
     // Images: ![alt](url) with optional trailing attributes
     const IMAGE = {
         className: 'link',
-        begin: new RegExp('!\\[' + BRACKET_TEXT + LINK_TAIL + '(\\{[^}]+\\})?'),
+        begin: new RegExp('!\\[' + BRACKET_TEXT + LINK_TAIL + STRICT_ATTR_BLOCK + '?'),
         relevance: 5,
     };
 
@@ -1883,7 +2599,7 @@ function isolateResumeMatchers(mode) {
     const REFERENCE_LABEL = '(?:[^\\] \\t\\r\\n]|[ \\t](?!%%)|(?:\\r\\n?|\\n)(?![ \\t]*(?:(?:\\r\\n?|\\n)|$|`{3,}|:{3,}|%{3,}|%%|\\*{3,}[ \\t]*(?:(?:\\r\\n?|\\n)|$)|\\|[^\\r\\n]*\\|(?:\\{[^{}\\r\\n]*\\})?(?:[ \\t]+%%[^\\r\\n]*)?[ \\t]*(?:(?:\\r\\n?|\\n)|$)))){0,512}';
     const REFERENCE_IMAGE = {
         className: 'link',
-        begin: new RegExp('!\\[' + BRACKET_TEXT + '\\]\\[(?![ \\t]+\\]|\\^|@)' + REFERENCE_LABEL + '\\](\\{[^}]+\\})?'),
+        begin: new RegExp('!\\[' + BRACKET_TEXT + '\\]\\[(?![ \\t]+\\]|\\^|@)' + REFERENCE_LABEL + '\\]' + STRICT_ATTR_BLOCK + '?'),
         relevance: 5,
     };
 
@@ -1891,7 +2607,7 @@ function isolateResumeMatchers(mode) {
     const REFERENCE_LINK = {
         className: 'link',
         begin: new RegExp('\\[(?=' + BRACKET_TEXT_NONEMPTY + '\\]\\[(?![ \\t\\n]+\\]|\\^|@)' + REFERENCE_LABEL + '\\])'),
-        end: new RegExp('\\]\\[(?![ \\t\\n]+\\]|\\^|@)' + REFERENCE_LABEL + '\\](?:\\{[^}]+\\})?'),
+        end: new RegExp('\\]\\[(?![ \\t\\n]+\\]|\\^|@)' + REFERENCE_LABEL + '\\]' + STRICT_ATTR_BLOCK + '?'),
         relevance: 5,
     };
 
@@ -1956,7 +2672,7 @@ function isolateResumeMatchers(mode) {
     // Footnote references: [^note]
     const FOOTNOTE_REF = {
         className: 'symbol',
-        begin: /\[\^(?![ \t\n]+\])[^\[\]]{1,512}\]/,
+        begin: /\[\^(?!(?:[ \t\n]|\r\n)+\])[^\[\]]{1,512}\]/,
         relevance: 5,
     };
 
@@ -2000,8 +2716,8 @@ function isolateResumeMatchers(mode) {
     // 25-definition-lists-6) and a definition separated from its term by one
     // blank line (corpus 25-definition-lists-7) scoped correctly.
     const OTHER_BLOCK_OPENER_SOURCE =
-        '[ \\t]*(?:#{1,6} |-{3,}[ \\t]*$(?![^\\r\\n])|\\*{3,}[ \\t]*$(?![^\\r\\n])|_{3,}[ \\t]*$(?![^\\r\\n])|`{3,}|~{3,}|:{3,}|>(?: |$(?![^\\r\\n]))'
-        + '|\\^ |\\||[-*][ \\t]|[-*]\\{|\\d+[.)][ \\t]|[A-Za-z]+(?:\\)|\\.(?= {2}|\\{[^}\\r\\n]{0,4096}\\} {2}))[ \\t]|\\.(?! [ \\t]*\\. |\\{[^}\\r\\n]{0,4096}\\}[ \\t]+\\. )[ \\t])';
+        '[ \\t]*(?:(?:#{1,6}|={1,6}) |-{3,}[ \\t]*$(?![^\\r\\n])|\\*{3,}[ \\t]*$(?![^\\r\\n])|_{3,}[ \\t]*$(?![^\\r\\n])|`{3,}|~{3,}|:{3,}|>(?: |$(?![^\\r\\n]))'
+        + '|\\^ |\\||[-*][ \\t]|[-*]\\{|\\d+[.)][ \\t]|[A-Za-z]+(?:\\)|\\.(?= {2}|\\{[^}\\r\\n]{0,4096}\\} {2}))[ \\t]|\\.(?! [ \\t]*\\. |\\{[^}\\r\\n]{0,4096}\\}[ \\t]+\\. )[ \\t]|(?:[0-9]+|[a-z]|[ivxlcdm]{2,9})[.)][ \\t{]|[A-Z]+[.)]\\{)';
 
     // The continuation marker at RELATIVE column 0 (markup-carve/carve#3445,
     // CARVE-P9-031). A lone `+` is the marker only where the lines around it
@@ -2011,7 +2727,7 @@ function isolateResumeMatchers(mode) {
     // group is captured on the `+` line before the lines above it are read;
     // the `(?=\+)` in front of each keeps them off every other position.
     function relativePlusSource(g) {
-        var item = '(?:[-*]|(?:[0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)(?:\\)|\\.(?= {2}|\\{[^}\\r\\n]{0,4096}\\} {2})))|\\.(?! [ \\t]*\\. |\\{[^}\\r\\n]{0,4096}\\}[ \\t]+\\. ))';
+        var item = '(?:[-*]|(?:[0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]{2,}|[IVXLCDM]{2,})(?:\\)|\\.(?= {2}|\\{[^}\\r\\n]{0,4096}\\} {2})))|\\.(?! [ \\t]*\\. |\\{[^}\\r\\n]{0,4096}\\}[ \\t]+\\. ))';
         var notItem = '(?!' + item + '(?:[ \\t]|\\r?$|\\{))';
         // A list item does not interrupt a paragraph, so one under prose opens nothing.
         var notUnderProse = '(?<!(?<![^\\n])[^ \\t\\r\\n>|#:`~*\\-+\\d[{%][^\\n]*\\n)';
@@ -2206,19 +2922,19 @@ function isolateResumeMatchers(mode) {
     // inline content, appended once CONTAINS exists.
     const FOOTNOTE_DEF = {
         definition: true,
-        begin: /^(?<![^\r\n])(?=(?:(?<![\s\S])\uFEFF)?[ \t]*\[\^[^\]]+\]: [ \t]*\S)/,
+        begin: /^(?<![^\r\n])(?=(?:(?<![\s\S])\uFEFF)?[ \t]*\[\^(?!(?:[ \t\n]|\r\n)+\])[^\]]+\]: [ \t]*\S)/,
         end: /$(?![^\r\n])/,
         contains: [
             {
                 className: 'symbol',
-                begin: /(?<=^(?<![^\r\n]))(?:(?<![\s\S])\uFEFF)?[ \t]*\[\^[^\]]+\]:/,
+                begin: /(?<=^(?<![^\r\n]))(?:(?<![\s\S])\uFEFF)?[ \t]*\[\^(?!(?:[ \t\n]|\r\n)+\])[^\]]+\]:/,
             },
             // A `+` as the whole first line is the continuation marker when a
             // non-blank flush-left line follows (markup-carve/carve#3105) that
             // opens no list item: a column-0 list stays outside (carve#3482).
             {
                 className: 'punctuation',
-                begin: /(?=\+)(?<=^(?<![^\r\n])(?:(?<![\s\S])\uFEFF)?\[\^[^\]\r\n]+\]: +)\+[ \t]*(?=\r?\n(?!(?:[-*]|(?:[0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)(?:\)|\.(?= {2}|\{[^}\r\n]{0,4096}\} {2})))|\.(?! [ \t]*\. |\{[^}\r\n]{0,4096}\}[ \t]+\. ))(?:[ \t]|\r?$|\{))[^ \t\r\n])/,
+                begin: /(?=\+)(?<=^(?<![^\r\n])(?:(?<![\s\S])\uFEFF)?\[\^[^\]\r\n]+\]: +)\+[ \t]*(?=\r?\n(?!(?:[-*]|(?:[0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]{2,}|[IVXLCDM]{2,})(?:\)|\.(?= {2}|\{[^}\r\n]{0,4096}\} {2})))|\.(?! [ \t]*\. |\{[^}\r\n]{0,4096}\}[ \t]+\. ))(?:[ \t]|\r?$|\{))[^ \t\r\n])/,
             },
             bodyAttribute('\\[\\^[^\\]\\r\\n]+\\]:'),
         ],
@@ -2236,7 +2952,7 @@ function isolateResumeMatchers(mode) {
         definition: true,
         // Anchored `^[ \t]*` on purpose - no container model here, see the
         // indented-block-openers note in the module docblock (carve-grammars#138).
-        begin: /^(?<![^\r\n])(?:(?<![\s\S])\uFEFF)?[ \t]*\*\[[A-Za-z0-9]+\]:(?= +[^\r\n]*[^ \t\r\n])/,
+        begin: /^(?<![^\r\n])(?:(?<![\s\S])\uFEFF)?[ \t]*\*\[[A-Za-z0-9]+\]:(?= [ \t]*[^ \t\r\n])/,
         // Every line below it indented past its `*` continues the expansion; a
         // block line or a comment-only line ends it (C2-B-084).
         end: LINE_BREAK_END,
@@ -2268,6 +2984,9 @@ function isolateResumeMatchers(mode) {
     // (carve-grammars#259).
     const LIST_MARKER_BEFORE_BLOCK = '^(?<![^\\r\\n])(?:(?<![\\s\\S])\\uFEFF)?[ \\t]*' + MARKER_LINE_PREFIX;
 
+    // What may stand in front of a block on its line.
+    const BLOCK_PREFIX = '(?<![^\\r\\n])\\uFEFF?(?:[ \\t>]|' + LINE_MARKER + '(?:' + GLUED_ATTR_RUN + ')?(?= )|' + TASK_BOX
+        + '(?= )|:(?= )|\\[\\^[^\\]\\r\\n]{1,512}\\]:(?= ))+';
     // The lookbehinds built from this prefix are variable length. The modes
     // below check their sentinel before reading the prefix, so irrelevant
     // positions do not make a long indentation run quadratic (#440).
@@ -2356,15 +3075,10 @@ function isolateResumeMatchers(mode) {
         // rest of the line carried no scope at all, where carve-js nests it
         // (carve-grammars#259).
         begin: RegExp(
-            '(?:^(?<![^\\r\\n])(?:(?<![\\s\\S])\\uFEFF)?[ \\t]*|(?=>)(?<=' + LIST_MARKER_BEFORE_BLOCK + '))'
+            // Not behind another `>`: a quote holds the whole line, and so does text.
+            '(?:^(?<![^\\r\\n])(?:(?<![\\s\\S])\\uFEFF)?[ \\t]*|(?=>)(?<=' + BLOCK_PREFIX.replace('[ \\t>]', '[ \\t]') + '))'
             + '>(?= |$(?![^\\r\\n]))',
         ),
-        // A marker that continues a paragraph opens no quote (carve-grammars#851).
-        'on:begin': (m) => {
-            const start = lineStartBefore(m.input, m.index);
-            const text = m.input.slice(start, m.index).trim() !== '' && markerIsParagraphText({ input: m.input, index: start });
-            m.rule.scope = text ? undefined : 'quote';
-        },
         end: /$(?![^\r\n])/,
         // The ONE construct a quote line contains: a comment fence opened on
         // the marker line, which outlives the `$` that ends every other quote.
@@ -2413,16 +3127,21 @@ function isolateResumeMatchers(mode) {
     const QUOTED = '(?<=(?<![^\\r\\n])(?:(?<![\\s\\S])\\uFEFF)?[ \\t]*>(?: >)* )';
     const NO_EMPTY = '(?![ \\t]*$(?![^\\r\\n]))';
     BLOCKQUOTE.contains.push(
-        { className: 'section', begin: RegExp('(?=[#=])' + QUOTED.slice(0, -1) + '(?:' + MARKER_LINE_PREFIX + ')?)(?:#{1,6}|={1,6})(?= )' + NO_EMPTY) },
+        ...markersBehindMarker(QUOTED.slice(4, -1) + '[ \\t]*', (m) => !blockScan(m.input).marks.has(m.index)),
+        {
+            className: 'section',
+            begin: RegExp('(?=[#=])' + QUOTED.slice(0, -1) + '[ \\t]*(?:' + MARKER_LINE_PREFIX + ')?)(?:#{1,6}|={1,6})(?= )' + NO_EMPTY),
+            'on:begin': (m) => { m.rule.scope = blockScan(m.input).textLines.has(lineStartBefore(m.input, m.index)) ? undefined : 'section'; },
+        },
         { className: 'bullet', begin: RegExp('(?=[-*])' + QUOTED + '[-*] \\[[ xX\\-_>\\/!?]\\](?= )' + NO_EMPTY), 'on:begin': (m) => { m.rule.scope = quotedMarkerIsParagraphText(m) ? undefined : 'bullet'; } },
         { className: 'bullet', begin: RegExp('(?=[-*])' + QUOTED + '(?:[-*] +)*[-*](?:(?= )|' + GLUED_ATTR_BLOCK + ')' + NO_EMPTY), 'on:begin': (m) => { m.rule.scope = quotedMarkerIsParagraphText(m) ? undefined : 'bullet'; } },
-        { className: 'bullet', begin: RegExp('(?=[\\dA-Za-z.])' + QUOTED + '(?:\\d+[.)]|(?:[a-zA-Z]|[ivxlcdm]+|[IVXLCDM]+)(?:\\)|\\.(?= {2}|\\{[^}\\r\\n]{0,4096}\\} {2}))|\\.(?! [ \\t]*\\. |\\{[^}\\r\\n]{0,4096}\\}[ \\t]+\\. ))(?:(?= )|' + GLUED_ATTR_BLOCK + ')' + NO_EMPTY), 'on:begin': (m) => { m.rule.scope = quotedMarkerIsParagraphText(m) ? undefined : 'bullet'; } },
+        { className: 'bullet', begin: RegExp('(?=[\\dA-Za-z.])' + QUOTED + '(?:\\d+[.)]|(?:[a-zA-Z]|[ivxlcdm]{2,}|[IVXLCDM]{2,})(?:\\)|\\.(?= {2}|\\{[^}\\r\\n]{0,4096}\\} {2}))|\\.(?! [ \\t]*\\. |\\{[^}\\r\\n]{0,4096}\\}[ \\t]+\\. ))(?:(?= )|' + GLUED_ATTR_BLOCK + ')' + NO_EMPTY), 'on:begin': (m) => { m.rule.scope = quotedMarkerIsParagraphText(m) ? undefined : 'bullet'; } },
         // The `+` continuation marker: after a quoted list marker always, and
         // a lone `+` in a quote where the lines around it prove it.
         {
             className: 'punctuation',
             begin: RegExp('(?=\\+)' + QUOTED.slice(0, -1)
-                + '(?:[-*] \\[[ xX\\-_>\\/!?]\\] +|(?:[-*] +)+|(?:\\d+[.)]|(?:[a-zA-Z]|[ivxlcdm]+|[IVXLCDM]+)(?:\\)|\\.(?= {2}|\\{[^}\\r\\n]{0,4096}\\} {2}))|\\.(?! [ \\t]*\\. |\\{[^}\\r\\n]{0,4096}\\}[ \\t]+\\. )) +|'
+                + '(?:[-*] \\[[ xX\\-_>\\/!?]\\] +|(?:[-*] +)+|(?:\\d+[.)]|(?:[a-zA-Z]|[ivxlcdm]{2,}|[IVXLCDM]{2,})(?:\\)|\\.(?= {2}|\\{[^}\\r\\n]{0,4096}\\} {2}))|\\.(?! [ \\t]*\\. |\\{[^}\\r\\n]{0,4096}\\}[ \\t]+\\. )) +|'
                 + GLUED_MARKER + '))\\+[ \\t]*$(?![^\\r\\n])'),
         },
         { className: 'punctuation', begin: RegExp(relativePlusSource(1)) },
@@ -2431,7 +3150,7 @@ function isolateResumeMatchers(mode) {
         {
             className: 'punctuation',
             begin: RegExp('(?=:)(?<=(?:' + LIST_MARKER_BEFORE_BLOCK + '|^(?<![^\\r\\n])(?:(?<![\\s\\S])\\uFEFF)?[ \\t]*)>(?: >)* [ \\t]*'
-                + '(?:(?:[-*]|[0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)[.)]) +)*)::(?= +[^ \\t\\r\\n])'),
+                + '(?:(?:[-*]|[0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]{2,}|[IVXLCDM]{2,})[.)]) +)*)::(?= +[^ \\t\\r\\n])'),
             'on:begin': (m) => { m.rule.scope = quotedMarkerIsParagraphText(m) ? undefined : 'punctuation'; },
         },
         {
@@ -2447,7 +3166,7 @@ function isolateResumeMatchers(mode) {
             className: 'symbol',
             definition: true,
             begin: RegExp('(?=\\*\\[)(?<=(?:' + LIST_MARKER_BEFORE_BLOCK + '|^(?<![^\\r\\n])(?:(?<![\\s\\S])\\uFEFF)?[ \\t]*)>(?: >(?= ))*'
-                + '(?: [ \\t]*(?:(?:[-*] +)*[-*] +(?:\\[[ xX\\-_>\\/!?]\\] +)?|(?:[0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)(?:\\)|\\.(?= {2}))) +|(?:[-*]|[0-9]+[.)])\\{[^{}\\r\\n]*\\} +|> )*(:(?= ) +)?)? *)'
+                + '(?: [ \\t]*(?:(?:[-*] +)*[-*] +(?:\\[[ xX\\-_>\\/!?]\\] +)?|(?:[0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]{2,}|[IVXLCDM]{2,})(?:\\)|\\.(?= {2}))) +|(?:[-*]|[0-9]+[.)])\\{[^{}\\r\\n]*\\} +|> )*(:(?= ) +)?)? *)'
                 + '\\*\\[[A-Za-z0-9]+\\]: +(?=[^\\r\\n]*[^ \\t\\r\\n])[^\\r\\n]*'),
             end: /$(?![^\r\n])/,
             'on:begin': (m) => {
@@ -2488,26 +3207,32 @@ function isolateResumeMatchers(mode) {
         m.rule.scope = refused(m) ? undefined : scope;
     };
     const lineStartBefore = (input, index) => {
-        for (let at = index - 1; at >= 0; at--) {
-            if (input[at] === '\r' || input[at] === '\n') return at + 1;
-        }
-        return 0;
+        if (index <= 0) return 0;
+        const start = input.lastIndexOf('\n', index - 1) + 1;
+        return start + input.slice(start, index).lastIndexOf('\r') + 1;
     };
     const lineEndFrom = (input, index) => {
-        for (let at = index; at < input.length; at++) {
-            if (input[at] === '\r' || input[at] === '\n') return at;
-        }
-        return input.length;
+        const feed = input.indexOf('\n', index);
+        const end = feed === -1 ? input.length : feed;
+        const cr = input.slice(index, end).indexOf('\r');
+        return cr === -1 ? end : index + cr;
     };
     const nextLineStart = (input, end) => end + (input[end] === '\r' && input[end + 1] === '\n' ? 2 : 1);
-    const lineAt = (input, start) => input.slice(start, lineEndFrom(input, start));
+    const lineAt = (input, start) => {
+        const feed = input.indexOf('\n', start);
+        const line = feed === -1 ? input.slice(start) : input.slice(start, feed);
+        const cr = line.indexOf('\r');
+        return cr === -1 ? line : line.slice(0, cr);
+    };
     const previousLineStart = (input, start) => start === 0 ? -1
         : lineStartBefore(input, start - (input[start - 1] === '\n' && input[start - 2] === '\r' ? 2 : 1));
     const columnOf = (lead) => {
+        if (!lead.includes('\t')) return lead.length;
         let col = 0;
         for (const ch of lead) col = ch === '\t' ? col + 4 - (col % 4) : col + 1;
         return col;
     };
+    const leadColumn = (line) => columnOf(/^\uFEFF?([ \t]*)/.exec(line)[1]);
     // A fence, a table row, a `***` break or a block comment ends a label even when indented (C2-B-234).
     const LABEL_END_LINE = /^[ \t]*(?:`{3,}|:{3,}|%|\|[^\r\n]*\||\*{3,}[ \t]*$)/;
     const COMMENT_ONLY_LINE = /^[ \t]*%%(?!%)(?![ \t]*#(?:region|endregion)\b)/;
@@ -2531,9 +3256,14 @@ function isolateResumeMatchers(mode) {
     };
     const markerColumn = (input, index) => columnOf(/^\uFEFF?([ \t]*)/.exec(lineAt(input, lineStartBefore(input, index + 1)))[1]);
     // A line after which a new block starts: it ends any paragraph above.
-    const BLOCK_BOUNDARY_LINE = /^\uFEFF?(?:[ \t]*(?:#{1,6}(?: |$)|`{3,}|~{3,}|:{3,}|%{3,}|(?:-{3,}|\*{3,}|_{3,})[ \t]*$|\|.*\|(?:\{[^{}]*\})?[ \t]*$|\{[^{}]*\}[ \t]*$|%%|\[\^?[^\]]+\]:(?: |$)|\*\[[A-Za-z0-9]+\]:|:: )|\+[ \t]*$)/;
-    const LIST_ITEM_LINE = /^\uFEFF?[ \t]*(?:[-*]|\d{1,9}[.)]|(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)(?:\)|\.(?= {2}|\{[^}\r\n]{0,4096}\} {2}))|\.(?! [ \t]*\. |\{[^}\r\n]{0,4096}\}[ \t]+\. ))(?: +[^ \t]|\{)/;
+    const BLOCK_BOUNDARY_LINE = /^\uFEFF?(?:[ \t]*(?:#{1,6}(?: |$)|={1,6} +\S|\{\{ .* \}\}[ \t]*$|`{3,}|~{3,}|:{3,}|%{3,}|(?:-{3,}|\*{3,}|_{3,})[ \t]*$|\|.*\|(?:\{[^{}]*\})?[ \t]*$|\{[^{}]*\}[ \t]*$|%%|\[\^?[^\]]+\]:(?: |$)|\*\[[A-Za-z0-9]+\]:|:: )|\+[ \t]*$)/;
+    const LIST_ITEM_LINE = /^\uFEFF?[ \t]*(?:[-*]|\d{1,9}[.)]|(?:[A-Za-z]|[ivxlcdm]{2,}|[IVXLCDM]{2,})(?:\)|\.(?= {2}|\{[^}\r\n]{0,4096}\} {2}))|(?:[a-z]|[ivxlcdm]{2,})\.(?= )|\.(?! [ \t]*\. |\{[^}\r\n]{0,4096}\}[ \t]+\. ))(?: +[^ \t]|\{)/;
+    // The two kinds of line that most documents hold, read without the long expressions.
+    const PLAIN_TEXT_LINE = /^[A-Za-z0-9]+(?![A-Za-z0-9.)])/;
+    const PLAIN_ITEM_LINE = /^[ \t]*(?:[-*]|\d{1,9}[.)]|[a-z][.)]) +[A-Za-z0-9]/;
     const lineKind = (line) => {
+        if (PLAIN_TEXT_LINE.test(line)) return 'text';
+        if (PLAIN_ITEM_LINE.test(line)) return 'item';
         if (/^\uFEFF?[ \t]*$/.test(line)) return 'blank';
         // So is one in a quote or a description (`> # h`, `:  [^n]: x`).
         if (BLOCK_BOUNDARY_LINE.test(line.replace(/^\uFEFF?(?:(?:[ \t]*>(?: |$))+|[ \t]*: +)/, ''))) return 'boundary';
@@ -2543,7 +3273,8 @@ function isolateResumeMatchers(mode) {
     const memoFor = (input) => {
         let memo = LINE_MEMO.get(input);
         if (!memo) {
-            memo = new Map();
+            // What is known of the lines of this text, by their start.
+            memo = { kind: new Map(), outside: new Map(), term: new Map(), held: new Map(), note: new Map(), lazy: new Map(), fences: undefined };
             LINE_MEMO.set(input, memo);
             if (LINE_MEMO.size > 4) LINE_MEMO.delete(LINE_MEMO.keys().next().value);
         }
@@ -2561,8 +3292,8 @@ function isolateResumeMatchers(mode) {
         for (let blanks = 0; at !== -1; ) {
             const line = lineAt(input, at);
             const blank = lineKind(line) === 'blank';
-            if (!blank && memo.has('t' + at)) {
-                found = memo.get('t' + at);
+            if (!blank && memo.term.has(at)) {
+                found = memo.term.get(at);
                 break;
             }
             if (/^\uFEFF?[ \t]*:: /.test(line)) {
@@ -2577,8 +3308,132 @@ function isolateResumeMatchers(mode) {
             if (!blank) path.push(at);
             at = above;
         }
-        for (const line of path) memo.set('t' + line, found);
+        for (const line of path) memo.term.set(line, found);
         return found;
+    };
+    // Whether a `+` above the line at `start`, or above its attribute lines, attaches it.
+    const plusAttaches = (input, start) => {
+        let at = previousLineStart(input, start);
+        while (at !== -1 && /^[ \t]*\{[^{}]*\}[ \t]*$/.test(lineAt(input, at))) at = previousLineStart(input, at);
+        return at !== -1 && PLUS_LINE.test(lineAt(input, at)) && kindAt(input, at) !== 'text';
+    };
+    // Whether an item may still hold what follows the block line at `at`: a block at column 0
+    // ends the item above it unless a `+` attaches it. Undefined for any other line.
+    const heldBlockAt = (input, at, line) => {
+        if (/^\*{3,}[ \t]*$/.test(line)) return plusAttaches(input, at);
+        const isRow = (text) => text[0] === '|' && TABLE_LINE.test(text);
+        if (isRow(line)) {
+            let top = at;
+            for (let above = previousLineStart(input, at); above !== -1 && isRow(lineAt(input, above)); above = previousLineStart(input, above)) top = above;
+            return plusAttaches(input, top);
+        }
+        if (!/^[ \t]*(?:`{3,}|:{3,})/.test(line)) return undefined;
+        const { openers, closed } = topLevelFences(input);
+        // What follows the opener stands in the div.
+        if (openers.has(at)) return false;
+        return closed.has(at) ? plusAttaches(input, closed.get(at)) : undefined;
+    };
+    // The same for the caption at `start`: it goes with the table, code or quote above it.
+    const heldCaptionAt = (input, start) => {
+        let top = previousLineStart(input, start);
+        const line = lineAt(input, top);
+        if (line[0] !== '>') return heldBlockAt(input, top, line);
+        for (let above = previousLineStart(input, top); above !== -1 && lineAt(input, above)[0] === '>'; above = previousLineStart(input, above)) top = above;
+        return plusAttaches(input, top);
+    };
+    // Whether the indented line at `start` may belong to an item, a note or a description:
+    // not where the first line above it that is not indented is a block of its own.
+    const mayBeHeld = (input, start) => {
+        const memo = memoFor(input);
+        const path = [];
+        let held = false;
+        for (let at = previousLineStart(input, start); at !== -1; at = previousLineStart(input, at)) {
+            if (memo.held.has(at)) {
+                held = memo.held.get(at);
+                break;
+            }
+            path.push(at);
+            const line = lineAt(input, at);
+            const captioned = isIndentedCaption(input, at, line) ? heldCaptionAt(input, at) : undefined;
+            if (captioned !== undefined) {
+                held = captioned;
+                break;
+            }
+            if (COMMENT_ONLY_LINE.test(line) || (/^\uFEFF?(?:[ \t]|$)/.test(line) && !LIST_ITEM_LINE.test(line))) continue;
+            if (/^%{3,}/.test(line)) continue;
+            const block = heldBlockAt(input, at, line);
+            if (block !== undefined) {
+                held = block;
+                break;
+            }
+            const kind = kindAt(input, at);
+            if (QUOTE_LINE.test(line)) held = kind !== 'boundary';
+            else if (/^\uFEFF?(?:::? |\[\^)/.test(line) || (kind !== 'text' && PLUS_LINE.test(line)) || ITEM_WITH_BLOCK.test(line)) held = true;
+            else if (kind !== 'text') held = kind !== 'boundary' && kind !== 'blank';
+            else {
+                // Text at column 0 below a block or a blank line is a paragraph of its own.
+                const above = previousLineStart(input, at);
+                if (above !== -1 && !['blank', 'boundary'].includes(kindAt(input, above))) continue;
+                held = plusAttaches(input, at);
+            }
+            break;
+        }
+        for (const at of path) memo.held.set(at, held);
+        return held;
+    };
+    // The code fences and divs that open at the top level, read once per document: the starts of
+    // the lines `inside` a div and of the div `openers`, and the opener of each `closed` line.
+    // A bare colon line closes the innermost div that is no wider, or else opens one.
+    const topLevelFences = (input) => {
+        const memo = memoFor(input);
+        if (memo.fences) return memo.fences;
+        const inside = new Set();
+        const openers = new Set();
+        const closed = new Map();
+        const open = [];
+        const widths = [];
+        let fence = '';
+        let fenceStart = 0;
+        let item = false;
+        let blank = false;
+        const body = /^\uFEFF?--- ?[A-Za-z0-9]*[ \t]*\r?\n(?:[^]*?\n)??---[ \t]*(?:\r?\n|$)/.exec(input)?.[0].length ?? 0;
+        for (let at = body; at < input.length; at = nextLineStart(input, lineEndFrom(input, at))) {
+            const line = lineAt(input, at).replace(/^\uFEFF/, '');
+            if (widths.length > 0) inside.add(at);
+            if (/^[ \t]*$/.test(line)) {
+                blank = true;
+                continue;
+            }
+            // An indented line may belong to the item, note or description above it.
+            if (item && /^[ \t]/.test(line)) continue;
+            if (blank) item = false;
+            blank = false;
+            const [, run, rest] = /^[ \t]*(`{3,}(?=[^`]*$)|%{3,}|:{3,}(?=[ \t]|$))(.*)$/.exec(line) ?? [];
+            if (fence) {
+                if (run?.startsWith(fence) && rest.trim() === '') {
+                    if (fence[0] === '`') closed.set(at, fenceStart);
+                    fence = '';
+                }
+            } else if (run?.[0] === ':') {
+                item = false;
+                const last = rest.trim() === '' ? widths.findLastIndex((width) => width <= run.length) : -1;
+                if (last === -1) {
+                    widths.push(run.length);
+                    open.push(at);
+                    openers.add(at);
+                } else {
+                    closed.set(at, open[last]);
+                    widths.length = last;
+                    open.length = last;
+                }
+            } else if (run) {
+                fence = run;
+                fenceStart = at;
+            }
+            else if (LIST_ITEM_LINE.test(line) || /^(?:: |\[\^)/.test(line)) item = true;
+        }
+        memo.fences = { inside, openers, closed };
+        return memo.fences;
     };
     // Whether the paragraph holding line `start` sits outside any list item:
     // it opens at column 0 on a line that is no item, and no `+` above it
@@ -2589,61 +3444,255 @@ function isolateResumeMatchers(mode) {
         let at = start;
         let kind;
         for (;;) {
-            if (memo.has(at)) {
-                kind = memo.get(at);
+            if (memo.outside.has(at)) {
+                kind = memo.outside.get(at);
                 break;
             }
             path.push(at);
             const above = previousLineStart(input, at);
-            const aboveKind = above === -1 ? 'blank' : lineKind(lineAt(input, above));
+            const aboveKind = above === -1 ? 'blank' : kindAt(input, above);
             if (aboveKind === 'blank' || aboveKind === 'boundary') {
                 const line = lineAt(input, at);
-                let attach = above;
-                while (attach !== -1 && /^[ \t]*\{[^{}]*\}[ \t]*$/.test(lineAt(input, attach))) attach = previousLineStart(input, attach);
                 // A description body holds its paragraph like an item does.
-                kind = lineKind(line) === 'text' && !/^\uFEFF?[ \t]/.test(line)
+                kind = (lineKind(line) === 'text' || FOOTNOTE_LINE.test(line) || (PLUS_LINE.test(line) && kindAt(input, at) === 'text')) && !(/^\uFEFF?[ \t]/.test(line) && mayBeHeld(input, at))
                     && !(/^\uFEFF?: /.test(line) && termAbove(input, at))
-                    && !(attach !== -1 && /^\+[ \t]*$/.test(lineAt(input, attach)));
+                    && !plusAttaches(input, at);
+                // A definition-shaped line in a container is text (C2-B-081).
+                if (kind && FOOTNOTE_LINE.test(line) && !topLevelFences(input).inside.has(at)) kind = 'note';
                 break;
             }
             at = above;
         }
-        for (const line of path) memo.set(line, kind);
-        return kind;
+        for (const line of path.reverse()) {
+            // An item of a note holds the lines below it, up to the next note.
+            if (kind === 'note' && OPENS_NESTED.test(lineAt(input, line)) && LIST_ITEM_LINE.test(lineAt(input, line))) kind = 'listed';
+            else if (kind === 'listed' && FOOTNOTE_LINE.test(lineAt(input, line))) kind = 'note';
+            memo.outside.set(line, kind);
+        }
+        return kind === 'listed' ? false : kind;
     };
-    // A marker line continues an open paragraph that no list item holds.
+    // The kind of the line at `at`, read with the lines above it: a heading, include,
+    // attribute, term or definition line does not interrupt a paragraph (C2-B-024, C2-B-091),
+    // and a caption or a snippet definition leaves none open.
+    const NEVER_INTERRUPTS = /^\uFEFF?(?:[ \t]*(?:#{1,6}|={1,6}) +\S|:: +\S|\{|\[(?!\^)|\*\[|%%(?!%)(?![ \t]*#(?:region|endregion)\b))/;
+    // An indented definition, attribute or include line is text of the label or paragraph above.
+    const NO_INTERRUPTER = /^\uFEFF?[ \t]*(?:\{|\[[^\]\r\n]+\]: )/;
+    const INDENTED_TEXT = /^\uFEFF?[ \t]+[^ \t]/;
+    const LABEL_LINE = /^\uFEFF?(?:[ \t]*(?:#{1,6}|={1,6}) +\S|(?:::|\^) +\S|\*\[[A-Za-z0-9]+\]: +\S)/;
+    const FOOTNOTE_LINE = /^\uFEFF?\[\^[^\]\r\n]+\]: +\S/;
+    // A bullet, a bare dot and the value 1 open a list in an item, a note or a description
+    // whose paragraph is open; another value does not (C2-B-015).
+    const OPENS_NESTED = /^\uFEFF?[ \t]+(?:[-*]|\.|(?:0*1|[aiAI])\)|(?:0*1|[ai])\.|[AI]\.(?= {2}|\{))(?: |\{)/;
+    const SNIPPET_LINE = /^\uFEFF?\{\$[^\r\n]*\}: +\S/;
+    // It ends the note above it, whose text it does not continue.
+    const DEFINITION_LINE = /^\uFEFF?(?:\[(?!\^)[^\]\r\n]+\]|\*\[[^\]\r\n]+\]): +\S/;
+    // An item that starts with a block leaves no paragraph open.
+    const ITEM_WITH_BLOCK = new RegExp('^\\uFEFF?' + MARKER_LINE_PREFIX + '(?:\\|.*\\|(?:\\{[^{}]*\\})?[ \\t]*$|:{3,}(?=[ \\w]|$)|`{3,}[^`]*$|(?:#{1,6}|={1,6}) +\\S)');
+    const ITEM_WITH_DIV = new RegExp('^\\uFEFF?' + MARKER_LINE_PREFIX + ':{3,}(?=[ \\w]|$)');
+    const INDENTED_CAPTION = /^\uFEFF?[ \t]+\^ +\S/;
+    // Not below an image or math, which may be text of a longer paragraph.
+    const isIndentedCaption = (input, at, line) => INDENTED_CAPTION.test(line) && !blankAbove(input, at)
+        && !/^[ \t]*(?:!\[|\$\$)/.test(lineAt(input, previousLineStart(input, at))) && captionHost(input, at) && !quoteAboveIsText(input, at);
+    const CAPTION_LINE = /^\uFEFF?\^ +\S/;
+    // Whether the quote above the caption at 'start' continues a paragraph as text.
+    const quoteAboveIsText = (input, start) => {
+        let at = previousLineStart(input, start);
+        if (!QUOTE_LINE.test(lineAt(input, at))) return false;
+        while (at !== -1 && QUOTE_LINE.test(lineAt(input, at))) at = previousLineStart(input, at);
+        return at !== -1 && ['text', 'item'].includes(kindAt(input, at));
+    };
+    const blankAbove = (input, start) => {
+        const above = previousLineStart(input, start);
+        return above === -1 || lineKind(lineAt(input, above)) === 'blank';
+    };
+    const BARE_QUOTE = /^\uFEFF?[ \t]*(?:>[ \t]*)+$/;
+    // A quote line without text ends the paragraph above it, unless it is lazy text itself.
+    const bareQuoteIsText = (input, start) => {
+        const memo = memoFor(input);
+        let at = previousLineStart(input, start);
+        for (; at !== -1 && QUOTE_LINE.test(lineAt(input, at)); at = previousLineStart(input, at)) {
+            if (memo.kind.has(at) && BARE_QUOTE.test(lineAt(input, at))) return memo.kind.get(at) === 'text';
+        }
+        return at !== -1 && ['text', 'item'].includes(kindAt(input, at));
+    };
+    // A `+` that continues no item or quote is paragraph text.
+    const PLUS_LINE = /^\uFEFF?\+[ \t]*$/;
+    const plusIsText = (input, start) => {
+        if (blankAbove(input, start)) return true;
+        const above = previousLineStart(input, start);
+        if (/^\uFEFF?[ \t]*:{3,} *[\w"]/.test(lineAt(input, above))) return true;
+        const held = heldBlockAt(input, above, lineAt(input, above));
+        if (held !== undefined) return !held;
+        // The `+` stands in the div, not behind the item that opens it.
+        if (ITEM_WITH_DIV.test(lineAt(input, above)) && kindAt(input, above) === 'boundary') return true;
+        // A caption ends its quote.
+        const captioned = /^\uFEFF?[ \t]*\^ /.test(lineAt(input, above)) && kindAt(input, above) === 'boundary';
+        // Up to a blank line no item or quote stands above a `+` that is text. The nearest `+` above
+        // has the answer: these lines are read from the top down. A closed fence may hold blank lines.
+        let hosted = false;
+        for (let at = above; ; at = previousLineStart(input, at)) {
+            const line = at === -1 ? '' : lineAt(input, at);
+            if (/^\uFEFF?[ \t]*$/.test(line)) {
+                if (!hosted) return true;
+                break;
+            }
+            if (PLUS_LINE.test(line)) {
+                if (kindAt(input, at) === 'text') return true;
+                break;
+            }
+            if (QUOTE_LINE.test(line) && !captioned) return false;
+            if (/^[ \t]*(?:`{3,}|:{3,}|%{3,})/.test(line)) {
+                if (!hosted && heldBlockAt(input, at, line) === false) return true;
+                break;
+            }
+            // An indented line may belong to an item above the blank line, and so may a comment.
+            hosted ||= !(captioned && at === above) && (LIST_ITEM_LINE.test(line) || /^[ \t]/.test(line) || COMMENT_ONLY_LINE.test(line));
+        }
+        return kindAt(input, above) === 'text' && outsideAnyItem(input, above);
+    };
+    // A caption and a table row behind a marker end a paragraph unless they are part of its
+    // text. These lines are read from the top down: a long run needs no deep recursion.
+    const settled = (line) => (/[|:`#=]/.test(line) && ITEM_WITH_BLOCK.test(line)) || CAPTION_LINE.test(line) || BARE_QUOTE.test(line) || PLUS_LINE.test(line);
+    const settleLine = (input, at) => {
+        const memo = memoFor(input);
+        const lines = [];
+        for (let start = at; start !== -1; start = previousLineStart(input, start)) {
+            const line = lineAt(input, start);
+            if (!settled(line)) continue;
+            if (memo.kind.has(start)) break;
+            lines.push([start, line]);
+        }
+        for (const [start, line] of lines.reverse()) {
+            const text = BARE_QUOTE.test(line) ? bareQuoteIsText(input, start)
+                : PLUS_LINE.test(line) ? plusIsText(input, start)
+                : ITEM_WITH_BLOCK.test(line) ? markerIsParagraphText({ input, index: start }) : blankAbove(input, start) || !captionHost(input, start) || quoteAboveIsText(input, start);
+            memo.kind.set(start, text ? 'text' : 'boundary');
+        }
+        return memo.kind.get(at);
+    };
+    // A footnote definition in a paragraph or a div is text (C2-B-081).
+    const opensNote = (input, at) => {
+        if (topLevelFences(input).inside.has(at)) return false;
+        const above = previousLineStart(input, at);
+        const line = above === -1 ? '' : lineAt(input, above);
+        // What a `+` attaches stands in an item.
+        if (settled(line) || QUOTE_LINE.test(line)) return !PLUS_LINE.test(line) && kindAt(input, above) === 'boundary';
+        return shared.definitionAllowed(input, at) || !shared.inParagraph(input, at);
+    };
+    // Whether the text line at `start` continues the paragraph of a note.
+    const continuesNote = (input, start) => {
+        const memo = memoFor(input);
+        const path = [];
+        let found = false;
+        for (let at = start; at !== -1; at = previousLineStart(input, at)) {
+            if (memo.note.has(at)) {
+                found = memo.note.get(at);
+                break;
+            }
+            path.push(at);
+            const line = lineAt(input, at);
+            if (FOOTNOTE_LINE.test(line)) {
+                // One below the text of a note opens the next note.
+                found = opensNote(input, at);
+                if (found) break;
+            } else if (!PLUS_LINE.test(line) && lineKind(line) !== 'text' && !(NEVER_INTERRUPTS.test(line) && !DEFINITION_LINE.test(line)) && !(lineKind(line) === 'item' && /^[^ \t]/.test(line))) break;
+        }
+        for (const at of path) memo.note.set(at, found);
+        return found;
+    };
+    const kindAt = (input, at) => {
+        const memo = memoFor(input);
+        // Text of a note is known as 'note': a definition line below ends it.
+        const known = memo.kind.get(at);
+        if (known !== undefined) return known === 'note' ? 'text' : known;
+        const own = lineAt(input, at);
+        if (PLAIN_ITEM_LINE.test(own) && !/[|:`#=]/.test(own)) {
+            memo.kind.set(at, 'item');
+            return 'item';
+        }
+        const path = [];
+        let kind = 'boundary';
+        // Indented text continues the label above it, or is paragraph text below any other line.
+        let indented = 0;
+        for (; at !== -1; at = previousLineStart(input, at)) {
+            const line = lineAt(input, at);
+            if (indented && /^\uFEFF?[ \t]/.test(line) && !LABEL_LINE.test(line) && NO_INTERRUPTER.test(line) && !memo.kind.has(at)) {
+                path.push(at);
+                continue;
+            }
+            if (indented && !(INDENTED_TEXT.test(line) && lineKind(line) === 'text') && !LABEL_LINE.test(line) && !COMMENT_ONLY_LINE.test(line) && !FOOTNOTE_LINE.test(line)) {
+                kind = 'text';
+                // A comment above the text is no part of it.
+                path.length = indented;
+                break;
+            }
+            // A comment between a label and its text says nothing of which of the two the text is.
+            if (memo.kind.has(at) && !(indented && memo.kind.get(at) === 'boundary' && COMMENT_ONLY_LINE.test(line))) {
+                kind = memo.kind.get(at);
+                break;
+            }
+            if (settled(line)) {
+                kind = settleLine(input, at);
+                break;
+            }
+            path.push(at);
+            if (isIndentedCaption(input, at, line)) {
+                // Indented text below the caption is a paragraph.
+                if (indented) {
+                    kind = 'text';
+                    path.length = indented;
+                }
+                break;
+            }
+            if (INDENTED_TEXT.test(line) && lineKind(line) === 'text') {
+                indented = path.length;
+                continue;
+            }
+            if (COMMENT_ONLY_LINE.test(line)) continue;
+            if (indented && LABEL_LINE.test(line)) {
+                // The label ends at the first line that is not indented past its marker (C2-B-234).
+                const column = leadColumn(line);
+                const past = path.slice(0, indented).findLastIndex((start) => INDENTED_TEXT.test(lineAt(input, start)) && leadColumn(lineAt(input, start)) <= column);
+                if (past !== -1) {
+                    kind = 'text';
+                    path.length = past + 1;
+                    break;
+                }
+                indented = 0;
+            }
+            if (NEVER_INTERRUPTS.test(line) && (lineKind(line) === 'boundary' || SNIPPET_LINE.test(line))) continue;
+            kind = !FOOTNOTE_LINE.test(line) ? lineKind(line) : continuesNote(input, at) ? 'note' : 'text';
+            if (path.length > 1 && kind === 'blank') kind = 'boundary';
+            break;
+        }
+        if (at === -1 && indented) {
+            kind = 'text';
+            path.length = indented;
+        }
+        if ((kind === 'text' || kind === 'item') && at !== -1 && path.some((start) => DEFINITION_LINE.test(lineAt(input, start))) && continuesNote(input, at)) kind = 'note';
+        const definition = kind === 'note' ? path.findLastIndex((start) => DEFINITION_LINE.test(lineAt(input, start))) : -1;
+        path.forEach((start, i) => memo.kind.set(start, i <= definition ? 'boundary' : kind));
+        if (definition !== -1) return 'boundary';
+        return kind === 'note' ? 'text' : kind;
+    };
+    const blockScan = blockScanner(ATTRIBUTE_BLOCKS, (line) => shared.isInclude(line));
+    shared.blockScan = blockScan;
+    // Whether the line goes on with the text above it, or its marker opens no item.
     const markerIsParagraphText = (m) => {
-        const above = previousLineStart(m.input, m.index);
-        if (above === -1) return false;
-        const kind = lineKind(lineAt(m.input, above));
-        return kind !== 'blank' && kind !== 'boundary' && outsideAnyItem(m.input, above);
+        const start = lineStartBefore(m.input, m.index);
+        const line = lineAt(m.input, start);
+        const scan = blockScan(m.input);
+        return LIST_ITEM_LINE.test(line) ? !scan.marks.has(start + /^\uFEFF?[ \t]*/.exec(line)[0].length) : scan.textLines.has(start);
     };
-    // A quoted marker line asks the same of the quote's content: the quoted
-    // lines above, prefixes stripped, at most 32 of them (carve-grammars#851).
+    const opensNoItem = (m) => !blockScan(m.input).marks.has(m.index + m[0].search(/[^\uFEFF \t]/));
+    // The same for the marker behind the quote marks of a line.
     const QUOTE_PREFIX = /^\uFEFF?[ \t]*>(?: ?>)* ?/;
     const quotedMarkerIsParagraphText = (m) => {
         const start = lineStartBefore(m.input, m.index);
-        const strip = (line) => line.replace(QUOTE_PREFIX, '');
-        const depth = (line) => (/^\uFEFF?[ \t]*>(?: ?>)*/.exec(line)?.[0].match(/>/g) ?? []).length;
-        const ownLine = lineAt(m.input, start);
-        const own = strip(ownLine);
-        if (!LIST_ITEM_LINE.test(own)) return false;
-        const lines = [own];
-        for (let at = start, n = 0; n < 32; n++) {
-            at = previousLineStart(m.input, at);
-            if (at === -1) break;
-            const line = lineAt(m.input, at);
-            // A deeper marker line opens a quote of its own.
-            if (depth(line) < depth(ownLine)) {
-                // The quote's first line, behind an item marker (`- > :: t`).
-                const opener = line.replace(/^\uFEFF?[ \t]*(?:(?:[-*]|\d{1,9}[.)]) +)+/, '');
-                if (depth(opener) === depth(ownLine)) lines.unshift(strip(opener));
-                break;
-            }
-            lines.unshift(strip(line));
-        }
-        const input = lines.join('\n');
-        return markerIsParagraphText({ input, index: input.length - own.length });
+        const line = lineAt(m.input, start);
+        const content = QUOTE_PREFIX.exec(line)?.[0].length ?? 0;
+        const own = line.slice(content);
+        return LIST_ITEM_LINE.test(own) && !blockScan(m.input).marks.has(start + content + /^\uFEFF?[ \t]*/.exec(own)[0].length);
     };
 
     // Bullet list items: - or *
@@ -2657,7 +3706,7 @@ function isolateResumeMatchers(mode) {
         className: 'symbol',
         definition: true,
         begin: RegExp('(?=\\*\\[)(?<=' + LIST_MARKER_BEFORE_BLOCK + '|^(?<![^\\r\\n])(?:(?<![\\s\\S])\\uFEFF)?[ \\t]*' + GLUED_MARKER + ')'
-            + '\\*\\[[A-Za-z0-9]+\\]:(?= +[^\\r\\n]*[^ \\t\\r\\n])'),
+            + '\\*\\[[A-Za-z0-9]+\\]:(?= [ \\t]*[^ \\t\\r\\n])'),
         'on:begin': (m) => {
             m.rule.scope = markerIsParagraphText({ input: m.input, index: lineStartBefore(m.input, m.index) }) ? undefined : 'symbol';
         },
@@ -2671,7 +3720,7 @@ function isolateResumeMatchers(mode) {
         begin: RegExp(
             '^(?<![^\\r\\n])(?:(?<![\\s\\S])\\uFEFF)?[ \\t]*(?:[-*] +)*[-*](?:(?= )|' + GLUED_ATTR_BLOCK + ')(?![ \\t]*$(?![^\\r\\n]))',
         ),
-        'on:begin': scopeUnless('bullet', markerIsParagraphText),
+        'on:begin': scopeUnless('bullet', opensNoItem),
         relevance: 0,
     };
 
@@ -2688,9 +3737,9 @@ function isolateResumeMatchers(mode) {
     const LIST_NUMBER = {
         className: 'bullet',
         begin: RegExp(
-            '^(?<![^\\r\\n])(?:(?<![\\s\\S])\\uFEFF)?[ \\t]*(\\d+[.)]|(?:[a-zA-Z]|[ivxlcdm]+|[IVXLCDM]+)(?:\\)|\\.(?= {2}|\\{[^}\\r\\n]{0,4096}\\} {2}))|\\.(?! [ \\t]*\\. |\\{[^}\\r\\n]{0,4096}\\}[ \\t]+\\. ))(?:(?= )|' + GLUED_ATTR_BLOCK + ')(?![ \\t]*$(?![^\\r\\n]))',
+            '^(?<![^\\r\\n])(?:(?<![\\s\\S])\\uFEFF)?[ \\t]*(\\d+[.)]|(?:[a-zA-Z]|[ivxlcdm]{2,}|[IVXLCDM]{2,})(?:\\)|\\.(?= {2}|\\{[^}\\r\\n]{0,4096}\\} {2}))|\\.(?! [ \\t]*\\. |\\{[^}\\r\\n]{0,4096}\\}[ \\t]+\\. ))(?:(?= )|' + GLUED_ATTR_BLOCK + ')(?![ \\t]*$(?![^\\r\\n]))',
         ),
-        'on:begin': scopeUnless('bullet', markerIsParagraphText),
+        'on:begin': scopeUnless('bullet', opensNoItem),
         relevance: 0,
     };
 
@@ -2701,7 +3750,7 @@ function isolateResumeMatchers(mode) {
     const TASK_LIST = {
         className: 'bullet',
         begin: /^(?<![^\r\n])(?:(?<![\s\S])\uFEFF)?[ \t]*[-*] \[[ xX\-_>\/!?]\](?= )(?![ \t]*$(?![^\r\n]))/,
-        'on:begin': scopeUnless('bullet', markerIsParagraphText),
+        'on:begin': scopeUnless('bullet', opensNoItem),
         relevance: 5,
     };
 
@@ -2711,7 +3760,7 @@ function isolateResumeMatchers(mode) {
         className: 'punctuation',
         begin: RegExp('(?=\\+)(?<=' + LIST_MARKER_BEFORE_BLOCK + '|^(?<![^\\r\\n])(?:(?<![\\s\\S])\\uFEFF)?[ \\t]*'
             + GLUED_MARKER + '|^(?<![^\\r\\n])(?:(?<![\\s\\S])\\uFEFF)?[ \\t]*(?:(?:[-*] +(?:\\[[ xX\\-_>\\/!?]\\] +)?'
-            + '|(?:[0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)(?:\\)|\\.(?= {2}|\\{[^}\\r\\n]{0,4096}\\} {2}))) +|\\.(?! [ \\t]*\\. |\\{[^}\\r\\n]{0,4096}\\}[ \\t]+\\. ) +))+)\\+[ \\t]*$(?![^\\r\\n])'),
+            + '|(?:[0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]{2,}|[IVXLCDM]{2,})(?:\\)|\\.(?= {2}|\\{[^}\\r\\n]{0,4096}\\} {2}))) +|\\.(?! [ \\t]*\\. |\\{[^}\\r\\n]{0,4096}\\}[ \\t]+\\. ) +))+)\\+[ \\t]*$(?![^\\r\\n])'),
         relevance: 0,
     };
 
@@ -2724,10 +3773,7 @@ function isolateResumeMatchers(mode) {
      * that frame ends it. One forward pass per input, memoized; a tab in the
      * indentation counts from each frame's column (PART 9 §24 C5).
      * `terms` and `markers` hold the offsets of the `::` and `:`, and `lists`
-     * the [start, end) of each outermost list from its first term. `fences`
-     * holds each fence the walk opened: its run's offset, the end of its last
-     * line, its character, whether it closed and whether a quote marker
-     * stands before it on its line.
+     * the [start, end) of each outermost list from its first term.
      * Keep this block identical in prism/carve.js and highlightjs/carve.js.
      */
     var definitionListMemo = [];
@@ -2735,7 +3781,7 @@ function isolateResumeMatchers(mode) {
         for (var m = 0; m < definitionListMemo.length; m++) {
             if (definitionListMemo[m].text === text) return definitionListMemo[m];
         }
-        var result = { text: text, terms: new Set(), markers: new Set(), termEnds: new Map(), termLines: new Set(), lists: [], fenced: new Set(), fences: [] };
+        var result = { text: text, terms: new Set(), markers: new Set(), termEnds: new Map(), termLines: new Set(), lists: [], fenced: new Set() };
         definitionListMemo.unshift(result);
         if (definitionListMemo.length > 4) definitionListMemo.pop();
 
@@ -2744,10 +3790,6 @@ function isolateResumeMatchers(mode) {
         var fence = null;
         // The open term: its frame, the column of its `::` and the offset of the mark.
         var openTerm = null;
-        // A line block's span pairing is not modeled here, so a fence after
-        // one in the same frame is not reported in `fences`; nor is one in a
-        // frame a `+` shifted.
-        var lineBlock = null;
         var region = null;
         // A `+` that hands the next visible line to a frame, and the blank run.
         var attach = null;
@@ -2861,18 +3903,16 @@ function isolateResumeMatchers(mode) {
             var restAt = at + i + lead.length;
 
             if (fence) {
+                // An item's open fence keeps every line indented past the marker, short of the content column too.
+                if (reached === fence.owner - 1 && frames[fence.owner].kind === 'item' && indent > frames[fence.owner].column) reached = fence.owner;
                 // A fence ends with its frame. A comment fence closes on an
                 // exact-width run anywhere, a lazy one included.
                 var closes = fence.ch === '%'
                     ? /^%{3,}/.test(rest) && /^%+/.exec(rest)[0].length === fence.len
-                    : reached === fence.owner && indent <= fence.indent && /^(`{3,}|~{3,})[ \t]*$/.test(rest)
+                    : reached === fence.owner && /^(`{3,}|~{3,})[ \t]*$/.test(rest)
                         && rest.charAt(0) === fence.ch && /^[`~]+/.exec(rest)[0].length >= fence.len;
                 if (reached >= fence.owner || closes) {
-                    if (!blank) fence.run.end = end;
-                    if (closes) {
-                        fence.run.closed = true;
-                        fence = null;
-                    }
+                    if (closes) fence = null;
                     result.fenced.add(at);
                     if (anyList()) extend(end);
                     continue;
@@ -2900,9 +3940,7 @@ function isolateResumeMatchers(mode) {
             }
             // A `%%%` comment span ends the paragraph and leaves every frame open.
             if (/^%{3,}/.test(rest)) {
-                fence = { owner: reached, indent: indent, ch: '%', len: /^%+/.exec(rest)[0].length };
-                fence.run = { at: restAt, end: end, ch: '%', closed: false, quoted: line.slice(0, restAt - at).indexOf('>') !== -1, depth: reached };
-                result.fences.push(fence.run);
+                fence = { owner: reached, ch: '%', len: /^%+/.exec(rest)[0].length };
                 para = -1;
                 blanks = 0;
                 if (anyList()) extend(end);
@@ -3051,16 +4089,11 @@ function isolateResumeMatchers(mode) {
                 if (fenceOpen) {
                     // A `%%%` comment span is invisible to the list around it.
                     if (fenceOpen[1].charAt(0) !== '%') endList(owner);
-                    fence = { owner: depth, indent: indent, ch: fenceOpen[1].charAt(0), len: fenceOpen[1].length };
-                    fence.run = { at: restAt, end: end, ch: fence.ch, closed: false, quoted: line.slice(0, restAt - at).indexOf('>') !== -1, depth: depth };
-                    var shiftedFrame = false;
-                    for (var sf = 0; sf <= depth; sf++) if (frames[sf].shift !== undefined) shiftedFrame = true;
-                    if (!shiftedFrame && !(lineBlock && frames[lineBlock.owner] === lineBlock.frame && lineBlock.owner <= depth)) result.fences.push(fence.run);
+                    fence = { owner: depth, ch: fenceOpen[1].charAt(0), len: fenceOpen[1].length };
                     para = -1;
                     break;
                 }
                 if (opener.test(rest) || /^\{[^\r\n]*\}[ \t]*$/.test(rest)) {
-                    if (/^:{3,} +\|[ \t]*$/.test(rest)) lineBlock = { owner: depth, frame: owner };
                     endList(owner);
                     para = -1;
                     break;
@@ -3085,7 +4118,7 @@ function isolateResumeMatchers(mode) {
     let descriptionColumn = Infinity;
     const DESCRIPTION_MARKER = {
         className: 'punctuation',
-        begin: RegExp('^(?<![^\\r\\n])([ \\t]*)(?=:)' + ':(?= +(?![ \\t]*$(?![^\\r\\n])))'),
+        begin: RegExp('^(?<![^\\r\\n])([ \\t]*)(?=:)' + ':(?= (?![ \\t]*$(?![^\\r\\n])))'),
         'on:begin': (match) => {
             if (!definitionListLines(match.input).markers.has(match.index + match[1].length)) {
                 match.rule.scope = undefined;
@@ -3109,7 +4142,7 @@ function isolateResumeMatchers(mode) {
         return {
             className: 'symbol',
             definition: true,
-            begin: RegExp('(?=\\*\\[)(?<=^(?<![^\\r\\n])' + indent + ': +)\\*\\[[A-Za-z0-9]+\\]:(?= +[^\\r\\n]*[^ \\t\\r\\n])'),
+            begin: RegExp('(?=\\*\\[)(?<=^(?<![^\\r\\n])' + indent + ': +)\\*\\[[A-Za-z0-9]+\\]:(?= [ \\t]*[^ \\t\\r\\n])'),
             starts: expansion,
             'on:begin': (match) => {
                 const marker = match.input.lastIndexOf(':', match.index - 1);
@@ -3141,6 +4174,17 @@ function isolateResumeMatchers(mode) {
     // OTHER_BLOCK_OPENER_SOURCE above). `begin` is a zero-width lookahead so
     // DEFINITION_TERM/DESCRIPTION_MARKER (below, in `contains`) do the actual
     // per-line matching and coloring themselves.
+    // An item ends the entry, a marker in text goes on with it. The entry's own `end` cannot tell
+    // them apart: highlight.js skips a character where an empty end follows a refused begin.
+    const MARKER_BELOW_ENTRY = {
+        begin: /^(?<![^\r\n])[ \t]*(?:[-*]|(?:[0-9]+|[A-Za-z]|[ivxlcdm]{2,9}|[IVXLCDM]{2,9})[.)]|\.)(?=[ \t{])/,
+        'on:begin': (m) => {
+            const opens = !opensNoItem(m);
+            m.rule.scope = opens ? 'bullet' : undefined;
+            m.rule.endsParent = opens;
+        },
+        relevance: 0,
+    };
     const DEFINITION_LIST_ENTRY = {
         begin: RegExp('^(?<![^\\r\\n])(?=(?:(?<![\\s\\S])\\uFEFF)?[ \\t]*:: (?![ \\t]*$(?![^\\r\\n])))'),
         // Also ends at blank lines followed by a line no entry holds: not a
@@ -3221,9 +4265,8 @@ function isolateResumeMatchers(mode) {
      *
      * AN UNTERMINATED FENCE runs to the end of the document, closers of the
      * containers around it included (PART 0 S1). `UNCLOSED_CODE_BLOCK` below
-     * takes that shape at column 0; an indented one falls to `LONE_CODE_FENCE`,
-     * which colours the delimiter line only, since this grammar cannot see the
-     * list item or quote that would end it.
+     * takes that shape at column 0, `UNCLOSED_INDENTED_CODE_BLOCK` an indented
+     * one outside every container, and `CONTAINER_FENCE` one inside.
      *
      * THE CLOSER MATCHES ITS OPENER, and the rule is not the colon fence's.
      * A code fence closes on the SAME fence character at a length >= the
@@ -3268,12 +4311,16 @@ function isolateResumeMatchers(mode) {
     // is a fence. Trailing whitespace after the info string is not part of it.
     // The opener consumes its indent and fence run only; the info string is
     // checked here and scoped by the block's own modes below.
+    const FENCE_CLOSER = '\\2\\3*[ \\t]*$(?![^\\r\\n])';
     const fenceOpener = (info) =>
         '^(?<![^\\r\\n])(?:(?<![\\s\\S])\\uFEFF)?([ \\t]*)(([`~])\\3{2,})(?=(?: ?' + info + ')?[ \\t]*$(?![^\\r\\n]))'
-        // The closer, required ahead, on a line of its own: at or left of the
-        // opener's indent (`\1`), then the same character (`\3`) at a length
-        // at least the opener's (`\2`, then any number more of it).
-        + '(?=[\\s\\S]{0,32768}?\\n(?:\\1|(?!\\1[ \\t])[ ]*)\\2\\3*[ \\t]*$(?![^\\r\\n]))';
+        // The closer, required ahead, on a line of its own: the same character (`\3`)
+        // at a length at least the opener's (`\2`, then any number more of it). It
+        // stands at any indent (C2-B-109). An indented opener may sit in an item, so
+        // a closer past it counts only while no line returns to column 0.
+        + '(?:(?<=(?<![^\\r\\n])\\uFEFF?`+)(?=[\\s\\S]{0,32768}?\\n[ \\t]*' + FENCE_CLOSER + ')'
+        + '|(?=[\\s\\S]{0,32768}?\\n(?:\\1|(?!\\1[ \\t])[ ]*)' + FENCE_CLOSER + ')'
+        + '|(?=[^\\n]*(?:\\n(?:[ \\t][^\\n]*|\\r?(?=\\n))){0,1024}?\\n[ \\t]*' + FENCE_CLOSER + '))';
 
     /*
      * THE BODY IS HIGHLIGHTED IN THE LANGUAGE ITS INFO STRING NAMES, when that
@@ -3345,17 +4392,27 @@ function isolateResumeMatchers(mode) {
         haml: ['haml'],
     };
     const RAW_FENCE_LANGUAGES = { xml: ['html'], latex: ['latex', 'tex'] };
-    // The open block, shared by the block and its body modes, per document:
-    // a Carve body is highlighted as a second document inside the first.
-    const CODE_FENCES = {};
-    const codeFence = (m) => docState(CODE_FENCES, m);
+    const fenceAt = (input, at) => {
+        const scan = blockScan(input);
+        scan.fenceIndex ??= new Map(scan.fences.map((fence) => [fence.at, fence]));
+        return scan.fenceIndex.get(at);
+    };
+    // The open block is shared by the block and its body modes, per document (`docState`): a Carve
+    // body is highlighted as a second document inside the first. A fence that its container ends
+    // before a closer is left to CONTAINER_FENCE.
+    const openFence = (m, resp, at) => {
+        const fence = fenceAt(m.input, at);
+        if (fence?.closed) docState(m).fence = fence;
+        else resp.ignoreMatch();
+    };
+    // Whether the line of `m` closes the open fence.
     const closesFence = (m) => {
-        const open = codeFence(m);
-        // A closer at or left of a plain opener's column closes it; a marker-line
-        // opener knows its item, so its closer sits at the item's content column.
-        const column = m[1] === open.indent
-            || (!open.exact && !m[1].includes('\t') && !(m[1].startsWith(open.indent) && m[1].length > open.indent.length));
-        return column && m[2][0] === open.run[0] && m[2].length >= open.run.length;
+        const { fence } = docState(m);
+        return fence.closed && fence.end === lineEndFrom(m.input, m.index + /^[\r\n]*/.exec(m[0])[0].length);
+    };
+    const endCodeFence = (m, resp) => {
+        if (closesFence(m)) bodyDone(m);
+        else resp.ignoreMatch();
     };
     // The opener line a body reads its language off, in a lookbehind checked
     // only at that line's end. Words match case-insensitively.
@@ -3369,16 +4426,53 @@ function isolateResumeMatchers(mode) {
         // A bare fence under a `.diff` attribute line.
         ...(key === 'diff' ? ['^(?<![^\\r\\n])[ \\t]*\\{[^{}\\n]*\\.diff(?![\\w-])[^{}\\n]*\\}[ \\t]*\\r?\\n[ \\t]*(?:`{3,}|~{3,})[ \\t]*'] : []),
     ].join('|');
+    // The header row count of the table fence whose opener line ends at `offset`,
+    // or undefined where the default stands (C2-B-209).
+    const TABLE_ATTRS_AT_END = new RegExp('(?:^|[^{}])(' + OPENER_ATTR_RUN + ')[ \\t]*$');
+    const TABLE_ATTR_LINE = new RegExp('^\\uFEFF?[ \\t]*((?:(?:[-*]|[0-9A-Za-z]*[.)]|:) +(?:\\[[ xX\\-_>\\/!?]\\] )?)*)(' + OPENER_ATTR_RUN + ')[ \\t]*$');
+    const headerRows = (input, offset) => {
+        const at = lineStartBefore(input, offset);
+        const runs = [TABLE_ATTRS_AT_END.exec(lineAt(input, at))?.[1] ?? ''];
+        const above = [];
+        let applies = false;
+        for (let line = previousLineStart(input, at); line !== -1; line = previousLineStart(input, line)) {
+            const text = lineAt(input, line);
+            if (COMMENT_ONLY_LINE.test(text)) continue;
+            const attrs = TABLE_ATTR_LINE.exec(text);
+            if (!attrs) {
+                // A `+` line attaches a block; other text above takes the attribute lines in.
+                applies ||= /^[ \t]*\+[ \t]*$/.test(text);
+                break;
+            }
+            above.unshift(attrs[2]);
+            applies = attrs[1] !== '' || !shared.inParagraph(input, line);
+            if (attrs[1]) break;
+        }
+        if (applies) runs.unshift(...above);
+        const items = [...runs.join('').matchAll(new RegExp(STRICT_ATTR_ITEM, 'g'))].map(([item]) => item);
+        if (!items.some((item) => /^table(?:=|$)/.test(item))) return undefined;
+        const count = /^header-rows(?:=(["']?)([0-9]*)\1)?$/.exec(items.findLast((item) => /^header-rows(?:=|$)/.test(item)) ?? '');
+        return count ? Number(count[2] || 1) : undefined;
+    };
     // The body starts at the opener's line end and ends at the newline before
     // the closer; an inner run that does not close it is payload.
     const fenceBody = (subLanguage) => ({
         begin: subLanguage ? new RegExp('(?=\\n)(?<=' + languageOpener(subLanguage) + ')') : /(?=\n)/,
         end: /\n(?=([ \t]*)(`{3,}|~{3,})[ \t]*$(?![^\r\n]))/,
         'on:end': (m, resp) => {
+            // The embedded language runs between this match and the closer's.
             if (!closesFence(m)) resp.ignoreMatch();
+            else if (subLanguage) lastState.embeds = true;
         },
         // Without a language the payload is inert: it contains nothing.
-        ...(subLanguage ? { subLanguage } : { contains: [] }),
+        ...(subLanguage ? { subLanguage: startsAfresh(subLanguage, () => lastState) } : { contains: [] }),
+        ...(subLanguage === 'csv' || subLanguage === 'tsv' ? {
+            'on:begin': (m) => {
+                const language = hljs?.getLanguage?.(subLanguage);
+                // Only the grammar in delimited.js has the field; one of the application's own is left alone.
+                if (language && 'headerRows' in language) language.headerRows = headerRows(m.input, m.index);
+            },
+        } : {}),
     });
     const FENCE_BODIES = [...Object.keys(FENCE_LANGUAGES).map(fenceBody), fenceBody(undefined)];
     const FENCE_INFO_LEAD = '(?<=' + OPENER_LINE + ')';
@@ -3403,8 +4497,8 @@ function isolateResumeMatchers(mode) {
         // indented-block-openers note in the module docblock (carve-grammars#138).
         beginScope: 'keyword',
         begin: new RegExp(fenceOpener(info)),
-        'on:begin': (m) => {
-            Object.assign(codeFence(m), { indent: m[1], run: m[2], exact: false });
+        'on:begin': (m, resp) => {
+            openFence(m, resp, m.index + m[0].length - m[2].length);
         },
         endScope: 'keyword',
         // The closer is a HOMOGENEOUS run: ONE fence character repeated, not a
@@ -3412,24 +4506,7 @@ function isolateResumeMatchers(mode) {
         // engine calls it - a backtick fence is not closed by a run of three
         // backticks and a tilde.
         end: /^(?<![^\r\n])([ \t]*)(`{3,}|~{3,})[ \t]*$(?![^\r\n])/,
-        // THE CLOSER SITS AT OR LEFT OF THE OPENER'S COLUMN, and a run indented
-        // past it is payload. That is what lets a fence hold a fence as sample text -
-        // the shape every document describing Carve in Carve is made of:
-        //
-        //     ```
-        //       ```
-        //     *still code*
-        //     ```
-        //
-        // is ONE code block whose content is the indented run and the line under
-        // it (measured; PART 9 §2, COLUMN-EXACT DELIMITERS). Compared to the
-        // opener's indent rather than anchored at column 0, because a fence
-        // inside a list item is legitimately indented and this grammar has no
-        // container model to tell the two apart - see the note in the module
-        // docblock.
-        'on:end': (m, resp) => {
-            if (!closesFence(m)) resp.ignoreMatch();
-        },
+        'on:end': endCodeFence,
         // The info line, then the body, which a catch-all always opens at the
         // first line end so nothing else runs inside the payload.
         contains: [...FENCE_INFO, ...FENCE_BODIES],
@@ -3461,15 +4538,13 @@ function isolateResumeMatchers(mode) {
             + '(?=(?: ?' + info + ')?[ \\t]*\\r?$(?![^\\r\\n]))'
             + '(?=[^\\n]*(?:\\n[ \\t]*\\r?(?![^\\n])|\\n\\1[ ]{' + width
             + '}[ \\t]*[^ \\t\\r\\n][^\\r\\n]*\\r?)*?\\n\\1[ ]{' + width
-            + '}\\2\\3*[ \\t]*\\r?$(?![^\\r\\n]))'),
-        'on:begin': (m) => {
-            Object.assign(codeFence(m), { indent: m[1] + ' '.repeat(width), run: m[2], exact: true });
+            + '}[ \\t]*\\2\\3*[ \\t]*\\r?$(?![^\\r\\n]))'),
+        'on:begin': (m, resp) => {
+            openFence(m, resp, m.index);
         },
         endScope: 'keyword',
         end: /^(?<![^\r\n])([ \t]*)(`{3,}|~{3,})[ \t]*\r?$(?![^\r\n])/,
-        'on:end': (m, resp) => {
-            if (!closesFence(m)) resp.ignoreMatch();
-        },
+        'on:end': endCodeFence,
         contains: [...FENCE_INFO, ...FENCE_BODIES],
         relevance: 10,
     });
@@ -3527,23 +4602,44 @@ function isolateResumeMatchers(mode) {
      * `ignoreMatch()`, because highlight.js resumes an ignored scan at a wrong
      * rule once a mode has resumed from more than one place.
      *
-     * The stack is kept per document (`docState`), because a mode's `data`
-     * outlives one highlight call and a sub-language call highlights a second
-     * document in the middle of the first.
+     * The stack and the open code fence are kept per document (`docState`),
+     * because a mode's `data` outlives one highlight call and a sub-language
+     * call highlights a second document in the middle of the first.
      */
-    const docState = (store, m) => {
-        store.docs ??= new Map();
-        let state = store.docs.get(m.input);
+    const DOCS = new Map();
+    // Of the document read last: a fence reads its own right before its body is highlighted.
+    let lastState;
+    const docState = (m) => {
+        let state = DOCS.get(m.input);
         if (!state || m.index < state.at) {
-            state = { at: m.index, stack: [], closed: null };
-            store.docs.set(m.input, state);
-            // A few documents at once: the outer one and its sub-languages.
-            if (store.docs.size > 4) store.docs.delete(store.docs.keys().next().value);
+            state = { at: m.index, stack: [], closed: null, embeds: false };
+            // A text seen before moves to the end: the order is the order of nesting.
+            DOCS.delete(m.input);
+            DOCS.set(m.input, state);
+            releaseDocs(m.input);
         }
         state.at = m.index;
+        lastState = state;
         return state;
     };
-    const COLON_FENCES = {};
+    // Keeps four documents, the oldest going first, plus every document that waits
+    // for the body it embeds: those enclose the `current` one, so they are longer.
+    const releaseDocs = (current) => {
+        if (DOCS.size <= 4) return;
+        for (const [input, state] of DOCS) {
+            if (input === current || (state.embeds && input.length > current.length)) continue;
+            DOCS.delete(input);
+            if (DOCS.size <= 4) return;
+        }
+    };
+    // At the closer the body has been highlighted, and so has every document in it.
+    const endWait = (state, input) => {
+        state.embeds = false;
+        releaseDocs(input);
+    };
+    const bodyDone = (m) => {
+        if (lastState.embeds) endWait(lastState, m.input);
+    };
     const BARE_COLON_FENCE = /^\uFEFF?[ \t]*:{3,}[ \t]*$(?![^\r\n])/;
     const colonFenceKind = (line) => {
         if (/^\uFEFF?[ \t]*:{3,} +figure[ \t]*$(?![^\r\n])/.test(line)) return 'figure';
@@ -3551,10 +4647,10 @@ function isolateResumeMatchers(mode) {
         return 'div';
     };
     const openColonFence = (m, resp, kind = colonFenceKind(m[0])) => {
-        docState(COLON_FENCES, m).stack.push({ width: m[1].length, kind, mode: true });
+        docState(m).stack.push({ width: m[1].length, kind, mode: true });
     };
     const closeColonFence = (m, resp) => {
-        const state = docState(COLON_FENCES, m);
+        const state = docState(m);
         const top = state.stack[state.stack.length - 1];
         if (!top || top.width !== m[1].length) {
             resp.ignoreMatch();
@@ -3575,22 +4671,23 @@ function isolateResumeMatchers(mode) {
             '^(?<![^\\r\\n])(?:(?<![\\s\\S])\\uFEFF)?(`{3,}|~{3,})'
             + '(?=(?: ?(?:' + CODE_FENCE_INFO + '|' + RAW_FENCE_INFO + '))?[ \\t]*$(?![^\\r\\n]))',
         ),
-        'on:begin': (m) => {
-            Object.assign(codeFence(m), { indent: '', run: m[1] });
+        'on:begin': (m, resp) => {
+            const fence = fenceAt(m.input, m.index + m[0].length - m[1].length);
+            if (!fence || (fence.depth > 0 && !fence.closed)) resp.ignoreMatch();
+            else docState(m).fence = fence;
         },
         end: /^(?<![^\r\n])([ \t]*)(`{3,}|~{3,})[ \t]*$(?![^\r\n])/,
         returnEnd: true,
         'on:end': (m, resp) => {
-            const open = codeFence(m);
-            if (m[1] !== open.indent || m[2][0] !== open.run[0] || m[2].length < open.run.length) resp.ignoreMatch();
+            if (closesFence(m)) bodyDone(m);
+            else resp.ignoreMatch();
         },
         // Left in place by `returnEnd`, the closer is taken here, so it cannot open a fence.
         starts: {
             endScope: 'keyword',
             end: /[ \t]*(?:`{3,}|~{3,})[ \t]*$(?![^\r\n])/,
         },
-        // The info line takes the closed fence's scopes; the body stays inert and leaves the closer to `starts`.
-        contains: [...FENCE_INFO, { begin: /(?=\n)/, endsWithParent: true, returnEnd: true, contains: [] }],
+        contains: [...FENCE_INFO, ...FENCE_BODIES],
         relevance: 0,
     };
 
@@ -3686,7 +4783,7 @@ function isolateResumeMatchers(mode) {
         className: 'keyword',
         begin: BARE_DIV_BLOCK.begin,
         'on:begin': (m) => {
-            const state = docState(COLON_FENCES, m);
+            const state = docState(m);
             const top = state.stack[state.stack.length - 1];
             BARE_FENCE_LINE.endsParent = false;
             // A figure group's closer keeps the group's own scope.
@@ -3791,8 +4888,10 @@ function isolateResumeMatchers(mode) {
     // A trailing comment is left to the container's own modes, so it stays a
     // comment whether the opener holds or folds into the item as text.
     const MARKER_LINE_TAIL_COMMENT = '[ \\t]+%%|[ \\t]*\\{%';
+    // Text up to that comment. A run of blanks is checked once, at its start, and taken whole.
+    const MARKER_LINE_TEXT = '(?:(?!' + MARKER_LINE_TAIL_COMMENT + ')[ \\t]+(?![ \\t])|(?!\\{%)[^ \\t\\r\\n])*';
     const DIV_ON_MARKER_LINE_OPENER = '(?:' + DIV_ATTR_OPENER + '|' +
-        '(?: +(?:\\||\\\\|>)[^\\r\\n]*| *[-0-9A-Za-z_]+(?:(?!' + MARKER_LINE_TAIL_COMMENT + ')[^\\r\\n])*| +"(?:\\\\.|[^"\\\\\\n])*"(?:(?!' + MARKER_LINE_TAIL_COMMENT + ')[^\\r\\n])*| +\\[[^\\]\\n]*\\]| +(?!' + MARKER_LINE_TAIL_COMMENT + ')\\S(?:(?!' + MARKER_LINE_TAIL_COMMENT + ')[^\\r\\n])*)?'
+        '(?: +(?:\\||\\\\|>)[^\\r\\n]*| *[-0-9A-Za-z_]+' + MARKER_LINE_TEXT + '| +"(?:\\\\.|[^"\\\\\\n])*"' + MARKER_LINE_TEXT + '| +\\[[^\\]\\n]*\\]| +(?!\\{%)\\S' + MARKER_LINE_TEXT + ')?'
         + '(?=(?:' + MARKER_LINE_TAIL_COMMENT + ')[^\\r\\n]*$(?![^\\r\\n])|[ \\t]*$(?![^\\r\\n])))';
     // The attribute blocks ending a div or figure group opener, which the opener left to the body.
     const DIV_OPENER_ATTRIBUTES = {
@@ -4072,18 +5171,63 @@ function isolateResumeMatchers(mode) {
     // block), so nothing claims it: its text keeps the inline modes.
 
     // Table rows: | cell | cell |
-    const tableRow = (header) => ({
+    // What may stand behind the closing pipe of a row (C2-B-166, C2-B-167). Where the row has a
+    // backtick, one in the comment could close code that holds the pipe.
+    const ROW_ATTRS = '(?: ?' + OPENER_ATTR_RUN.split('[^').join('[^`') + ')?';
+    const ROW_COMMENT = ROW_ATTRS + /[ \t]+%%(?![^|\r\n]*\|)(?:[^`\r\n]*|(?<!`[^\r\n]*)[^\r\n]*)/.source;
+    const ROW_END = '(?:(?:' + /[ \t]*\{[^}\n]*\}/.source + '|' + ROW_ATTRS + ')[ \\t]*|' + ROW_COMMENT + ')$(?![^\\r\\n])';
+    const CELL_ATTRS = '[ \\t]*' + STRICT_ATTR_ITEM + '(?:[ \\t]+' + STRICT_ATTR_ITEM + ')*[ \\t]*\\}';
+    // The blocks between a cell's pipe and its content; only the first may start with an alignment sign.
+    const CELL_ITEMS = STRICT_ATTR_ITEM + '(?:[ \\t]+' + STRICT_ATTR_ITEM + ')*';
+    const CELL_BLOCKS = '(?:\\{(?![ \\t]*\\})(?:[<>~][\\^~v]?|\\?[\\^~v])?(?:[ \\t]*' + CELL_ITEMS + ')?[ \\t]*\\}(?:\\{[ \\t]*' + CELL_ITEMS + '[ \\t]*\\})*)?';
+    const ROW_START = /^(?<![^\r\n])(?:(?<![\s\S])\uFEFF)?[ \t]*/.source;
+    const ROW_REST = /(?:\\.|[^\\\n])*\|/.source + ROW_END;
+    // A row on a quote line or a list marker line, whose prefix belongs to the modes before it.
+    const ROW_IN_QUOTE = '(?=\\|)(?<=' + QUOTE_MARKER_BEFORE_FENCE + '[ \\t]*(?:' + MARKER_LINE_PREFIX + ')?)';
+    const ROW_ON_MARKER_LINE = '(?=\\|)(?<=' + LIST_MARKER_BEFORE_BLOCK + ')';
+    const readSpanRow = spanRowReader();
+    let spanLine = { start: 0, end: -1 };
+    const rowAt = (m) => {
+        if (m.input !== spanLine.input || m.index < spanLine.start || m.index > spanLine.end) {
+            const start = lineStartBefore(m.input, m.index);
+            spanLine = { input: m.input, start, end: lineEndFrom(m.input, m.index), row: readSpanRow(m.input, start) };
+        }
+        return spanLine.row;
+    };
+    const tableSpan = (m) => {
+        const mark = m.index + m[0].length - 1;
+        const row = rowAt(m);
+        // A `<` in the first column joins nothing either.
+        const text = !row || (m[0].endsWith('^') ? !row.joined.has(mark) : row.cells[0].at === mark);
+        m.rule.scope = text ? undefined : 'table-span';
+    };
+    // The attribute blocks at the start of a cell: the first one stands behind the pipe that opens the
+    // cell, each further one is glued to the block before it, and no pipe in them ends the cell (C2-B-169).
+    let cellBlock = {};
+    const cellBlockBegin = (glued) => (m, resp) => {
+        const { input, index, 0: block } = m;
+        const row = rowAt(m);
+        const opens = glued
+            ? input === cellBlock.input && index === cellBlock.end
+            : !row || row.pipes.has(input[index - 1] === '=' ? index - 2 : index - 1);
+        let at = block.indexOf('|');
+        while (at >= 0 && row && !row.pipes.has(index + at)) at = block.indexOf('|', at + 1);
+        if (!opens || at >= 0) resp.ignoreMatch();
+        else cellBlock = { input, end: index + block.length };
+    };
+    const tableRow = (header, start = ROW_START) => ({
         begin: header
             ? [
-                /^(?<![^\r\n])(?:(?<![\s\S])\uFEFF)?[ \t]*/,
+                // The adapted grammar replaces the last part, so the closing pipe is asserted here.
+                new RegExp(start + '(?=\\|=' + ROW_REST + ')'),
                 /\|/,
                 /=/,
-                /(?:[<~>][\^~v]?|\?[\^~v])?(?= |\{)(?=(?:\\.|[^\\\n])*\|(?:[ \t]*\{[^}\n]*\})?[ \t]*$(?![^\r\n]))/,
+                /(?:[<~>][\^~v]?|\?[\^~v])?(?= |\{)/,
             ]
-            : /^(?<![^\r\n])(?:(?<![\s\S])\uFEFF)?[ \t]*\|(?=(?:\\.|[^\\\n])*\|(?:[ \t]*\{[^}\n]*\})?[ \t]*$(?![^\r\n]))/,
+            : new RegExp(start + '\\|(?=' + ROW_REST + ')'),
         beginScope: header ? { 2: 'table-boundary', 3: 'table-header', 4: 'table-alignment' } : 'table-boundary',
-        end: [/\||(?=\n(?![ \t]*\+(?:\\.|[^\\\n])*\|[ \t]*$(?![^\r\n])))/, /(?:[ \t]*\{[^}\n]*\})?/, /[ \t]*$(?![^\r\n])/],
-        endScope: { 1: 'table-boundary', 2: 'meta' },
+        end: [/\||(?=\n(?![ \t]*\+(?:\\.|[^\\\n])*\|[ \t]*$(?![^\r\n])))/, new RegExp('(?:' + ROW_ATTRS + '(?=[ \\t]+%%|[ \\t]*$(?![^\\r\\n]))|[ \\t]*\\{[^}\\n]*\\})?'), /(?:[ \t]+(?=%%))?/, /(?:(?<=[ \t])%%[^|\r\n]*)?/, /[ \t]*$(?![^\r\n])/],
+        endScope: { 1: 'table-boundary', 2: 'meta', 4: 'comment' },
         contains: [
             TABLE_INLINE_CODE,
             ESCAPE,
@@ -4101,19 +5245,30 @@ function isolateResumeMatchers(mode) {
                 beginScope: { 1: 'table-boundary', 2: 'table-header', 3: 'table-alignment' },
             },
             { begin: [/\|/, /=(?= |\{)/], beginScope: { 1: 'table-boundary', 2: 'table-header' } },
-            // Braced cell alignment leads the cell's attribute block (carve#5091 D3).
+            // Braced cell alignment leads the cell's attribute blocks (C2-B-171, C2-B-182).
             {
-                begin: [/(?<=(?<!\\)(?:\\\\)*\|=?)\{/, /(?:[<>~][\^~v]?|\?[\^~v])/, /(?=(?:[ \t]+(?::[\w-]*|[.#]?[\w-]+(?:=(?:"(?:\\.|[^"\\\n]){0,256}"|'(?:\\.|[^'\\\n]){0,256}'|[^\s"'{}|\\]{1,256}))?))*[ \t]*\})/],
-                beginScope: { 2: 'table-alignment' },
+                begin: [/(?<=(?<!\\)(?:\\\\)*\|=?)\{/, /(?:[<>~](?:[\^~v]|(?![\^~v]))|\?[\^~v])/, new RegExp('(?:' + CELL_ATTRS + '|[ \\t]*\\})')],
+                beginScope: { 1: 'attr', 2: 'table-alignment', 3: 'attr' },
+                'on:begin': cellBlockBegin(false),
             },
-            { className: 'table-span', begin: /(?<=\|)[ \t]*[<^](?=[ \t]*\|)/ },
+            { className: 'attr', begin: new RegExp(/(?<=(?<!\\)(?:\\\\)*\|=?)\{/.source + CELL_ATTRS), 'on:begin': cellBlockBegin(false) },
+            { className: 'attr', begin: new RegExp('(?<=\\})\\{' + CELL_ATTRS), 'on:begin': cellBlockBegin(true) },
+            { className: 'table-span', begin: new RegExp('(?=[ \\t<^])(?<=(?<!\\\\)(?:\\\\\\\\)*\\|=?' + CELL_BLOCKS + ')[ \\t]*[<^](?=[ \\t]*\\|)'), 'on:begin': tableSpan },
             { className: 'table-alignment', begin: /(?<=\|)(?:[<~>](?:[\^~v])?|\?[\^~v])(?= |\{)/ },
-            { className: 'table-boundary', begin: /\|(?!(?:[ \t]*\{[^}\n]*\})?[ \t]*$(?![^\r\n]))(?=[^\n]*\|(?:[ \t]*\{[^}\n]*\})?[ \t]*$(?![^\r\n]))/ },
+            { className: 'table-boundary', begin: new RegExp('\\|(?!' + ROW_END + ')(?=[^\\n]*\\|' + ROW_END + ')') },
         ],
         relevance: 2,
     });
     const TABLE_HEADER_ROW = tableRow(true);
     const TABLE_ROW = tableRow(false);
+    const ROWS_ON_MARKER_LINE = [true, false].map((header) => tableRow(header, ROW_ON_MARKER_LINE));
+    for (const row of ROWS_ON_MARKER_LINE) {
+        row['on:begin'] = (m, resp) => {
+            if (markerIsParagraphText({ input: m.input, index: lineStartBefore(m.input, m.index) })) resp.ignoreMatch();
+        };
+    }
+    const ROWS_IN_QUOTE = [true, false].map((header) => tableRow(header, ROW_IN_QUOTE));
+    BLOCKQUOTE.contains.unshift(...ROWS_IN_QUOTE);
 
     // Captions: ^ caption text
     //
@@ -4123,10 +5278,34 @@ function isolateResumeMatchers(mode) {
     // Any other `^ ` line is paragraph text.
     // A paragraph that is one image, on an item's marker line or not.
     const SOLE_IMAGE = /^\uFEFF?[ \t]*(?:(?:[-*]|\d{1,9}[.)]) +)?!\[[\s\S]*\](?:\([^()]*(?:\([^()]*\)[^()]*)*\)|\[[^\]]*\])(?:\{[^{}]*\})?[ \t]*$/;
-    const TABLE_LINE = /^\uFEFF?[ \t]*(?:\||\+).*\|(?:\{[^{}]*\})?[ \t]*$/;
+    const TABLE_LINE = new RegExp(/^\uFEFF?[ \t]*/.source + '(?:' + /\|(?:\\.|[^\\\n])*\|/.source + '(?:(?:' + /\{[^{}]*\}/.source + '|' + ROW_ATTRS + ')[ \\t]*|' + ROW_COMMENT + ')$|' + /\+(?:\\.|[^\\\n])*\|(?:\{[^{}]*\})?[ \t]*$/.source + ')');
     const DISPLAY_MATH_LINE = /^\uFEFF?[ \t]*\$\$(`+)(?:(?!\1).)+\1[ \t]*$/;
     const BARE_CODE_FENCE_LINE = /^\uFEFF?[ \t]*(?:`{3,}|~{3,})[ \t]*$/;
     const QUOTE_LINE = /^\uFEFF?[ \t]*>(?: |$)/;
+    // Whether the line at `start` is lazy text of a quote above it.
+    const continuesQuote = (input, start) => {
+        const memo = memoFor(input);
+        const path = [];
+        let found = false;
+        for (let at = start; at !== -1; at = previousLineStart(input, at)) {
+            if (memo.lazy.has(at)) {
+                found = memo.lazy.get(at);
+                break;
+            }
+            const line = lineAt(input, at);
+            if (QUOTE_LINE.test(line)) {
+                const content = line.replace(/^\uFEFF?(?:[ \t]*>(?: |$))+/, '');
+                found = !/^[ \t]/.test(line) && ['text', 'item'].includes(lineKind(content)) && !ITEM_WITH_BLOCK.test(content) && !quoteAboveIsText(input, nextLineStart(input, lineEndFrom(input, at)));
+                break;
+            }
+            path.push(at);
+            if (CAPTION_LINE.test(line) ? kindAt(input, at) !== 'text' : PLUS_LINE.test(line) || !(['text', 'item'].includes(lineKind(line)) || NEVER_INTERRUPTS.test(line))) break;
+        }
+        // A caption among these lines ends the quote: only the lines above it are lazy text.
+        const caption = found ? path.findLastIndex((at) => INDENTED_CAPTION.test(lineAt(input, at))) : -1;
+        path.forEach((at, i) => memo.lazy.set(at, found && i > caption));
+        return found && caption === -1;
+    };
     const captionHost = (input, start) => {
         let host = previousLineStart(input, start);
         if (host === -1) return false;
@@ -4135,6 +5314,20 @@ function isolateResumeMatchers(mode) {
             host = previousLineStart(input, host);
             if (host === -1) return false;
             line = lineAt(input, host);
+        } else {
+            const commented = COMMENT_ONLY_LINE.test(line);
+            while (COMMENT_ONLY_LINE.test(line)) {
+                host = previousLineStart(input, host);
+                if (host === -1) return false;
+                line = lineAt(input, host);
+            }
+            if (!QUOTE_LINE.test(line)) {
+                if (continuesQuote(input, host)) return true;
+            } else if (commented && quoteAboveIsText(input, nextLineStart(input, lineEndFrom(input, host)))) return false;
+            // C2-B-147: a code include takes a caption, but only one right below it.
+            const include = line.replace(/^\uFEFF?[ \t]*(?:(?:[-*]|\d{1,9}[.)]) +)?/, '');
+            const options = include.replace(/^\{\{ +(?:"(?:\\.|[^"\\])*"|“[^”]*”|[^ @#]*)/, '').replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '');
+            if (include.startsWith('{{ ') && /@code(?![\w-])/.test(options)) return (/^\uFEFF?[ \t]*\{/.test(line) || /^[ \t]/.test(input.slice(start, start + 1))) && shared.standaloneInclude(input, host, include);
         }
         if (TABLE_LINE.test(line) || BARE_CODE_FENCE_LINE.test(line)) return true;
         // A display-math block is a paragraph holding that span alone.
@@ -4154,7 +5347,7 @@ function isolateResumeMatchers(mode) {
             if (SOLE_IMAGE.test(input.slice(first, end).replace(/\r(?=\n|$)/g, ''))) return true;
         }
         if (BARE_COLON_FENCE.test(line)) {
-            const closed = COLON_FENCES.docs?.get(input)?.closed;
+            const closed = DOCS.get(input)?.closed;
             return closed?.at === host && closed.kind !== 'div';
         }
         if (!QUOTE_LINE.test(line)) return false;
@@ -4240,13 +5433,16 @@ function isolateResumeMatchers(mode) {
         // The lookahead is Prism's outer pattern, so a path is required and no
         // part holds an unquoted `}` (#434). `end` keeps `|$` as the line bound.
         begin: RegExp(
-            `\\{\\{(?= +(?:"(?:\\\\.|[^"\\\\\\n])*"|[^#@} \\r\\n"][^#@} \\r\\n"]*)`
+            // A directive has its line to itself, behind container markers only (C2-B-201).
+            `(?=\\{\\{)(?<=^(?<![^\\r\\n])\\uFEFF?[ \\t]*(?:(?:[>:] |(?:(?:[-*]|[0-9]{1,9}[.)]|(?:[a-z]|[ivxlcdm]{2,9})[.)]|(?:[A-Z]|[IVXLCDM]{2,9})\\)|\\.)(?:\\{ *(?:[.#][\\w-]+|:(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)?|[A-Za-z][\\w-]*|[A-Za-z_][\\w-]*=(?:"(?:\\\\.|[^"\\\\\\r\\n])*"|\\x27(?:\\\\.|[^\\x27\\\\\\r\\n])*\\x27|[^ \\t\\r\\n"\\x27}|\\\\]+))(?: +(?:[.#][\\w-]+|:(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)?|[A-Za-z][\\w-]*|[A-Za-z_][\\w-]*=(?:"(?:\\\\.|[^"\\\\\\r\\n])*"|\\x27(?:\\\\.|[^\\x27\\\\\\r\\n])*\\x27|[^ \\t\\r\\n"\\x27}|\\\\]+)))* *\\})*|(?:[A-Z]|[IVXLCDM]{2,9})\\.(?:\\{ *(?:[.#][\\w-]+|:(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)?|[A-Za-z][\\w-]*|[A-Za-z_][\\w-]*=(?:"(?:\\\\.|[^"\\\\\\r\\n])*"|\\x27(?:\\\\.|[^\\x27\\\\\\r\\n])*\\x27|[^ \\t\\r\\n"\\x27}|\\\\]+))(?: +(?:[.#][\\w-]+|:(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)?|[A-Za-z][\\w-]*|[A-Za-z_][\\w-]*=(?:"(?:\\\\.|[^"\\\\\\r\\n])*"|\\x27(?:\\\\.|[^\\x27\\\\\\r\\n])*\\x27|[^ \\t\\r\\n"\\x27}|\\\\]+)))* *\\})* ) (?:\\[[ !/>?Xx_-]\\] )?|\\[\\^[^\\]\\r\\n]+\\]: )[ \\t]*)*)`
+            + `\\{\\{(?= +(?:"(?:\\\\.|[^"\\\\\\n])+"|“[^”\\n]+”|[^#@} \\r\\n"“][^#@} \\r\\n"]*)`
             + `(?: *#[A-Za-z0-9_][\\w-]*)?`
             // EACH OPTION OPENS ON ITS `@` (C2-B-156, C2-B-204), glued or after
             // spaces, and an unquoted value holds no `@`, so the runs split one
             // way only. A word that is no option ends the scan: on a line of
             // unclosed `{{`, each opener reads one word, not the line (#988).
-            + `(?: *@${INCLUDE_PART_UNIT}+)* +\\}\\})`,
+            + `(?: *@${INCLUDE_PART_UNIT}+)* +\\}\\}(?=[ \\t]*\\r?$(?![^\\r\\n])))`,
+            'm',
         ),
         end: /\}\}|$(?![^\r\n])/,
         relevance: 10,
@@ -4258,7 +5454,7 @@ function isolateResumeMatchers(mode) {
         contains: [
             {
                 className: 'string',
-                begin: /(?=[^#@} \r\n])(?<=\{\{ +)(?:"(?:\\.|[^"\\\n])*"|[^#@} \r\n"][^#@} \r\n]*)/,
+                begin: /(?=[^#@} \r\n])(?<=\{\{ +)(?:"(?:\\.|[^"\\\n])*"|“[^”\n]+”|[^#@} \r\n"][^#@} \r\n]*)/,
             },
             {
                 className: 'symbol',
@@ -4405,7 +5601,7 @@ function isolateResumeMatchers(mode) {
         // line, so the child popped past the parent's `$` and carried the block
         // scope onward.
         end: new RegExp(`(?=\\n)|${mode.end.source}`),
-        'on:begin': runOpener(() => LINE_END),
+        'on:begin': runOpener(endsLine),
         'on:end': (match, response) => {
             // The line boundary is an end in its own right, never width-checked.
             if (match[0] === '') return;
@@ -4441,12 +5637,15 @@ function isolateResumeMatchers(mode) {
     ];
     // A TABLE CELL IS AN INLINE RUN that ends at its pipe, so an opener whose
     // closer is not in the same cell is text.
+    const CELL_SPAN = (group) => '(`+)(?!`)(?:[^`\\n]|(?!\\' + group + '(?!`))`+(?!`)){1,4096}?\\' + group + '(?!`)';
     const CELL_INLINE = [
         { begin: /([*/_~=])(?!(?:\\.|[^\\\n|])*?(?<=\S)\1)/, relevance: 0 },
         { begin: /\{(?=([*/_~=^,+\-#%])(?!(?:\\.|[^\\\n|])*?\1\}))/, relevance: 0 },
+        // The label's end is behind a pipe, and a code span may hold one.
+        { begin: new RegExp('(?::[\\w-]+|!)?\\[(?=(?:[^\\\\\\n`|\\]]|\\\\.|' + CELL_SPAN(1) + '|(?!' + CELL_SPAN(2) + ')`+(?!`)){0,512}\\|)'), relevance: 0 },
         ...LINE_INLINE.slice(2),
     ];
-    for (const row of [TABLE_HEADER_ROW, TABLE_ROW, TABLE_CONTINUATION_ROW]) {
+    for (const row of [TABLE_HEADER_ROW, TABLE_ROW, TABLE_CONTINUATION_ROW, ...ROWS_ON_MARKER_LINE, ...ROWS_IN_QUOTE]) {
         row.contains.splice(row.contains.length - 1, 0, ...CELL_INLINE);
         // Math and literal sigils ahead of the cell's code span (C2-B-169).
         row.contains.unshift(...ONE_LINE_VERBATIM.filter((mode) => mode !== ONE_LINE_VERBATIM.at(-1)));
@@ -4494,11 +5693,10 @@ function isolateResumeMatchers(mode) {
             'on:begin': scopeUnless('punctuation', (m) => !definitionListLines(m.input).markers.has(m.index)),
         },
     );
-    // A term takes no lazy line and is never folded into a description, so it
-    // always opens an entry (the 0.1.14 layout readings).
     DEFINITION_TERM['on:begin'] = (match) => {
-        match.rule.scope = 'title';
-        descriptionColumn = Infinity;
+        const isText = blockScan(match.input).textLines.has(match.index);
+        match.rule.scope = isText ? undefined : 'title';
+        if (!isText) descriptionColumn = Infinity;
     };
     // The content of a quoted heading or caption line: entered right after
     // its marker, so no rule in it has to ask which line it is on. The fixed
@@ -4661,35 +5859,35 @@ function isolateResumeMatchers(mode) {
         arrowAtHighlightCloser, signAfterHighlightArrow, signAtHighlightCloser, leftEqualArrowAtHighlightCloser,
         ...dashRunAtHighlightCloser, dashAtHighlightCloser,
         longArrowTextAtHighlightCloser, invalidAtHighlightCloser, terminalOperatorText, operatorTextAtHighlightCloser);
+    // No operator in a deletion or a braced highlight takes the first character of the closer.
+    for (const [mode, d] of [[DELETE, '-'], [FORCED_HIGHLIGHT, '=']]) {
+        mode.contains = mode.contains.map((m) => (m.begin instanceof RegExp && !m.end && !m.contains && [undefined, 'literal'].includes(m.className)
+            ? { ...m, begin: new RegExp(`(?:${m.begin.source})(?<![^{]${d}(?=\\}))`, m.begin.flags) } : m));
+    }
 
     /*
-     * A fence inside a container (an item, a description, a footnote or a
-     * quote), as definitionListLines reads it: it runs to its closer or to the
-     * end of its container and takes no lazy line (PART 0 S1, S2;
-     * carve-grammars#871, #873, #874). `quoted` picks the fences behind a quote
-     * marker, reached through BLOCKQUOTE; the others begin at their line start,
-     * so they outrank LONE_CODE_FENCE and UNTERMINATED_BLOCK_COMMENT there.
+     * A fence that no rule above took, such as an unclosed one in a container. It runs to its
+     * closer or to the end of its container and takes no lazy line (PART 0 S1, S2;
+     * carve-grammars#871, #873, #874). `quoted` picks the fences behind a quote mark, reached
+     * through BLOCKQUOTE.
      */
-    const containerFenceRun = (m, at, quoted) => {
-        const lines = definitionListLines(m.input);
-        if (!lines.fenceIndex) lines.fenceIndex = new Map(lines.fences.map((run) => [run.at, run]));
-        const run = lines.fenceIndex.get(at);
-        return run && run.depth > 0 && run.quoted === quoted && (quoted || !run.closed) ? run : null;
-    };
-    const CODE_FENCE_LINE = '(?:`{3,}|~{3,})(?: ?(?:' + CODE_FENCE_INFO + '|' + RAW_FENCE_INFO + '))?[ \\t]*$(?![^\\r\\n])';
+    // Any info string opens a fence, also one that is no language (C2-B-117).
+    const CODE_FENCE_LINE = '`{3,}[^`\\n]*$(?![^\\r\\n])';
     const CONTAINER_FENCE_LINE = '(?:' + CODE_FENCE_LINE + '|%{3,})';
-    // A fence the walk did not report keeps its line, scoped as the line-only
-    // rules would scope it (no `on:begin` veto, see hljs-block-context-test).
-    const containerFence = (quoted, line) => ({
+    const containerFence = (quoted, line, onMarkerLine = false) => ({
         className: 'code',
-        begin: RegExp(quoted
-            ? '(?=[`~%])(?<=>[ \\t]*)' + line
+        begin: RegExp(quoted || onMarkerLine
+            ? '(?=[`%])(?<=' + BLOCK_PREFIX + ')' + line
             : '^(?<![^\\r\\n])(?:(?<![\\s\\S])\\uFEFF)?[ \\t]*' + line),
         'on:begin': (m, resp) => {
-            const at = m.index + m[0].search(/[`~%]/);
-            const run = containerFenceRun(m, at, quoted);
+            const at = m.index + m[0].search(/[`%]/);
+            const run = fenceAt(m.input, at);
             const comment = m.input.charAt(at) === '%';
-            m.rule.scope = run ? (comment ? 'comment' : 'code') : (comment ? 'comment' : quoted ? undefined : 'keyword');
+            if (run ? run.quoted !== quoted : !comment) {
+                resp.ignoreMatch();
+                return;
+            }
+            m.rule.scope = comment ? 'comment' : 'code';
             resp.data.fenceEnd = run ? run.end : -1;
         },
         // The line break is left to the quote, which ends there.
@@ -4701,6 +5899,20 @@ function isolateResumeMatchers(mode) {
         relevance: 0,
     });
     const CONTAINER_FENCE = containerFence(false, CODE_FENCE_LINE);
+    const CONTAINER_FENCE_ON_MARKER_LINE = containerFence(false, CODE_FENCE_LINE, true);
+    // An indented fence outside every container reads like one at column 0
+    // (C2-B-111). Only the walk tells it from a fence in an item.
+    const UNCLOSED_INDENTED_CODE_BLOCK = {
+        ...UNCLOSED_CODE_BLOCK,
+        begin: new RegExp(UNCLOSED_CODE_BLOCK.begin.source.replace('(`{3,}|~{3,})', '[ \\t]+(`{3,}|~{3,})')),
+        'on:begin': (m, resp) => {
+            if (fenceAt(m.input, m.index + m[0].length - m[1].length)?.depth !== 0) {
+                resp.ignoreMatch();
+                return;
+            }
+            UNCLOSED_CODE_BLOCK['on:begin'](m, resp);
+        },
+    };
     // After BLOCK_COMMENT, which takes a closed comment fence first.
     const CONTAINER_COMMENT_FENCE = containerFence(false, '%{3,}');
     BLOCKQUOTE.contains.splice(BLOCKQUOTE.contains.indexOf(UNTERMINATED_BLOCK_COMMENT), 0, containerFence(true, CONTAINER_FENCE_LINE));
@@ -4765,7 +5977,7 @@ function isolateResumeMatchers(mode) {
     };
     const SNIPPET_DEFINITION = {
         begin: [
-            RegExp('(?=\\uFEFF?\\{\\$)^(?<![^\\r\\n])(?<!(?<![^\\r\\n])(?!' + SNIPPET_ABOVE + ')[^\\r\\n]*\\r?\\n)(?:(?<![\\s\\S])\\uFEFF)?\\{\\$'),
+            RegExp('(?=\\uFEFF?\\{\\$)^(?<![^\\r\\n])(?<!(?<![^\\r\\n])(?!' + SNIPPET_ABOVE + ')(?<![^\\r\\n])[^\\r\\n]*\\r?\\n)(?:(?<![\\s\\S])\\uFEFF)?\\{\\$'),
             RegExp(SNIPPET_NAME),
             RegExp('(?:(?: +' + SNIPPET_DEFINITION_PART + ')+ *)?'),
             /\}/,
@@ -4797,13 +6009,14 @@ function isolateResumeMatchers(mode) {
     };
 
     // Keep these sources identical in prism/carve.js and highlightjs/carve.js.
-    const PLUS_ITEM_MARKER = '(?:[-*]|[0-9]{1,9}[.)]|(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)[.)]|\\.)(?:\\{[^}\\r\\n]{0,4096}\\})?';
-    const PLUS_HOST_LINE = '(?:\\uFEFF)?(?:[ \\t]*> [^\\n]*[^ \\t\\r\\n>][^\\n]*|[ \\t]*' + PLUS_ITEM_MARKER + ' [ \\t]*[^ \\t\\r\\n][^\\n]*)';
+    const PLUS_ITEM_MARKER = '(?:[-*]|[0-9]{1,9}[.)]|(?:[A-Za-z]|[ivxlcdm]{2,}|[IVXLCDM]{2,})[.)]|\\.)(?:\\{[^}\\r\\n]{0,4096}\\})?';
+    const PLUS_HOST_LINE = '(?:\\uFEFF)?(?:[ \\t]*> [ \\t\\r>]*[^ \\t\\r\\n>][^\\n]*|[ \\t]*' + PLUS_ITEM_MARKER + ' [ \\t]*[^ \\t\\r\\n][^\\n]*)';
     // A line that keeps the host open: an indented or quoted line, or a lazy
     // text line. Blank and `>`-only lines, a lone `+` and a column-0 block
     // opener end the run. (The break alternation is not spelled `-{3,}|...`
     // first: the highlight.js 0.2 wrapper finds its break rule by that text.)
-    const PLUS_HOST_KEEP = '(?![ \\t]*(?:>[ \\t]*)*\\r?$)(?!\\+[ \\t]*\\r?$)(?![`~#|:%{]|(?:\\*{3,}|-{3,}|_{3,})[ \\t]*\\r?$)[^\\n]*';
+    // `(?<![^\\n])` is read first in the lookbehind below, so the lookaheads run once a line.
+    const PLUS_HOST_KEEP = '(?![ \\t]*(?:>[ \\t]*)*\\r?$)(?!\\+[ \\t]*\\r?$)(?![`~#|:%{]|(?:\\*{3,}|-{3,}|_{3,})[ \\t]*\\r?$)(?<![^\\n])[^\\n]*';
     // Lines before the host are read only back to the previous `+` or block end,
     // so every line is read a bounded number of times.
     const PLUS_ATTACH_LINE_SOURCE = '(?=\\+[ \\t]*\\r?$)(?<=(?<![^\\n])' + PLUS_HOST_LINE + '\\n(?:' + PLUS_HOST_KEEP + '\\n)*)(?<![^\\n])\\+';
@@ -4831,6 +6044,8 @@ function isolateResumeMatchers(mode) {
         ...CODE_BLOCK_ON_MARKER_LINE,
         ...RAW_BLOCK_ON_MARKER_LINE,
         UNCLOSED_CODE_BLOCK,  // an unpaired fence at column 0: to the end of the document
+        UNCLOSED_INDENTED_CODE_BLOCK,  // the same, indented outside every container
+        CONTAINER_FENCE_ON_MARKER_LINE,
         CONTAINER_FENCE,   // an unclosed fence in a container: to the end of it
         LONE_CODE_FENCE,   // a fence line neither of those paired: the line only
         LEAF_EXTENSION,
@@ -4848,12 +6063,14 @@ function isolateResumeMatchers(mode) {
         TABLE_CONTINUATION_ROW,
         TABLE_HEADER_ROW,
         TABLE_ROW,
+        ...ROWS_ON_MARKER_LINE,
         QUOTED_LINE_BLOCK,  // Must be before BLOCKQUOTE (both match `> ::: |`)
         BLOCKQUOTE,
         CAPTION,
         TASK_LIST,         // Must be before LIST_BULLET
         LIST_BULLET,
         LIST_NUMBER,
+        ...markersBehindMarker('^(?<![^\\r\\n])(?:(?<![\\s\\S])\\uFEFF)?[ \\t]*', (m) => !blockScan(m.input).marks.has(m.index)),
         MARKER_LINE_CONTINUATION,
         DEFINITION_LIST_ENTRY,  // `:: term` / `:  definition` (carve-grammars#91)
         // A marker after a block inside the list (an item, a fence) ended the entry.
@@ -4932,6 +6149,11 @@ function isolateResumeMatchers(mode) {
     // A description body collects abbreviation definitions, on its `: ` line too (carve-grammars#842).
     DEFINITION_LIST_ENTRY.contains.push(ABBREVIATION_DEF, abbreviationOnDescription('[ \\t]*'), FOOTNOTE_DEF, REFERENCE_DEF, ...CONTAINS.slice(CONTAINS.indexOf(INLINE_FOOTNOTE)));
     FOOTNOTE_DEF.contains.push(...CONTAINS.slice(CONTAINS.indexOf(INLINE_FOOTNOTE)));
+    // A fence in a description or note runs to its own end.
+    // The container rules read those behind a marker; one rule per column would cost each backtick.
+    const ON_MARKER_LINE = new Set([...CODE_BLOCK_ON_MARKER_LINE, ...RAW_BLOCK_ON_MARKER_LINE]);
+    DEFINITION_LIST_ENTRY.contains.unshift(...CONTAINS.slice(CONTAINS.indexOf(CODE_BLOCK), CONTAINS.indexOf(LONE_CODE_FENCE)).filter((mode) => !ON_MARKER_LINE.has(mode)), BLOCKQUOTE, MARKER_BELOW_ENTRY, PLUS_ATTACH[0]);
+    FOOTNOTE_DEF.contains.unshift(CONTAINER_FENCE_ON_MARKER_LINE, BLOCKQUOTE);
     // A comment block hides line-block lines too (C2-B-109, C2-B-111), but a
     // line comment there is text (C2-B-135).
     LINE_BLOCK.contains = [BLOCK_COMMENT, UNCLOSED_BLOCK_COMMENT, ...CONTAINS.slice(CONTAINS.indexOf(INLINE_FOOTNOTE))
@@ -5063,57 +6285,27 @@ function isolateResumeMatchers(mode) {
     // C2-B-024: a quote marker, a term, an attribute line or an include directive
     // directly under paragraph text is a lazy line of that paragraph.
     {
-        const previousLine = previousLineStart;
-        const blank = /^\uFEFF?[ \t]*(?:>[ \t]*)*$/;
-        const commentOnly = /^\uFEFF?[ \t]*%%(?!%)(?![ \t]*#(?:region|endregion)\b)/;
-        const boundary = /^\uFEFF?[ \t]*(?:#{1,6}(?: |$)|={1,6} |`{3,}|:{3,}|%{3,}|%%[ \t]*#(?:region|endregion)\b|(?:\*{3,}|-{3,}|_{3,})[ \t]*$|\|.*\||\{[^{}]*\}[ \t]*$|\[\^?[^\]]+\]:(?: |$)|\*\[[A-Za-z0-9]+\]:|\^ |:: |\+[ \t]*$)/;
-        // The first line of the paragraph that the line at `at` would continue, or null.
-        const paragraphHead = (input, at) => {
-            let head = null;
-            for (let line = previousLine(input, at), n = 0; line !== -1 && n < 64; line = previousLine(input, line), n++) {
-                const text = lineAt(input, line);
-                if (commentOnly.test(text)) continue;
-                if (blank.test(text) || boundary.test(text)) {
-                    // An indented line under a heading, caption or term continues that label (C2-B-234).
-                    if (head !== null && /^[ \t]/.test(head) && /^\uFEFF?[ \t]*(?:#{1,6} |={1,6} |\^ |:: )/.test(text)) return null;
-                    break;
-                }
-                // Only an indented line can continue a label, so a column-0 one settles it.
-                if (!/^[ \t]/.test(text)) return text;
-                head = text;
-            }
-            return head;
-        };
         const lazy = (input, index) => {
             // Only white space may stand before it on its line. Reading back to
             // the first other character, not slicing from the line start,
             // keeps a long line of directives linear (#988).
             let at = index;
-            while (at > 0 && input[at - 1] !== '\n' && input[at - 1] !== '\r') {
+            while (at > 0 && input[at - 1] !== '\n') {
                 if (input[at - 1].trim() !== '') return false;
                 at--;
             }
-            const text = lineAt(input, at);
-            if (/^\uFEFF?: /.test(text)) {
-                // A description line follows its term's reading.
-                for (let line = previousLine(input, at), n = 0; line !== -1 && n < 64; line = previousLine(input, line), n++) {
-                    const above = lineAt(input, line);
-                    if (blank.test(above)) return false;
-                    if (/^\uFEFF?:: /.test(above)) return lazy(input, line);
-                }
-                return false;
-            }
-            const head = paragraphHead(input, at);
-            // A term under a description starts the next entry.
-            if (head === null || (/^\uFEFF?:: /.test(text) && /^\uFEFF?: /.test(head))) return false;
-            if (/^\uFEFF?[ \t]*>/.test(text)) return !/^\uFEFF?[ \t]*>/.test(head);
-            return true;
+            return blockScan(input).textLines.has(at);
         };
-        const quoteBegin = BLOCKQUOTE['on:begin'];
+        let quoteIsText = false;
         BLOCKQUOTE['on:begin'] = (m, resp) => {
-            quoteBegin(m, resp);
-            if (lazy(m.input, m.index)) m.rule.scope = undefined;
+            quoteIsText = !blockScan(m.input).marks.has(m.index + m[0].length - 1);
+            if (quoteIsText) resp.ignoreMatch();
         };
+        for (const row of ROWS_IN_QUOTE) {
+            row['on:begin'] = (m, resp) => {
+                if (quoteIsText || quotedMarkerIsParagraphText(m)) resp.ignoreMatch();
+            };
+        }
         const validLeafLabel = (m) => {
             const lineEnd = m.input.indexOf('\n', m.index);
             return LEAF_LABEL_LINE.test(m.input.slice(m.index + m[0].length, lineEnd < 0 ? undefined : lineEnd));
@@ -5126,22 +6318,26 @@ function isolateResumeMatchers(mode) {
             if (!validLeafLabel(m)) resp.ignoreMatch();
         };
         const ATTRIBUTE_LINE = CONTAINS.find((mode) => mode.className === 'attr' && mode.begin?.source?.startsWith('(?:(?=\\{)(?<=(?:^(?<![^\\r\\n])|\\n))'));
-        const LOOSE_DESCRIPTION = CONTAINS.find((mode) => mode.className === 'punctuation' && mode.begin?.source === '^(?<![^\\r\\n])([ \\t]*)(?=:):(?= +(?![ \\t]*$(?![^\\r\\n])))');
+        const LOOSE_DESCRIPTION = CONTAINS.find((mode) => mode.className === 'punctuation' && mode.begin?.source === '^(?<![^\\r\\n])([ \\t]*)(?=:):(?= (?![ \\t]*$(?![^\\r\\n])))');
         // The common shape, a column-0 text line right above, is refused in the
         // regex: every ignoreMatch makes highlight.js build another matcher.
         const TEXT_ABOVE = '^(?!\\uFEFF?(?:#{1,6}(?: |$)|={1,6} |`{3,}|(?:\\*{3,}|-{3,}|_{3,})[ \\t]*$|\\[\\^?[^\\]\\r\\n]+\\]:|\\*\\[|\\^ |\\+[ \\t]*$))'
             + '(?!\\uFEFF?(?:>[ \\t]*)+\\r?$)\\uFEFF?[^ \\t\\r\\n:%|{][^\\r\\n]*\\r?\\n';
+        // `ahead` opens on a line start where it allows blanks: scanning a run of
+        // blanks from each of its positions is quadratic.
         const refuse = (mode, ahead, above) => {
             mode.begin = RegExp('(?=' + ahead + ')(?<!' + above + ')(?:' + mode.begin.source + ')');
         };
         refuse(ATTRIBUTE_LINE, '\\{', TEXT_ABOVE);
         refuse(INCLUDE_DIRECTIVE, '\\{\\{', TEXT_ABOVE + '[ \\t]*');
-        refuse(DEFINITION_LIST_ENTRY, '[ \\t]*::', TEXT_ABOVE);
-        refuse(LOOSE_DESCRIPTION, '[ \\t]*:', TEXT_ABOVE + '::[^\\r\\n]*\\r?\\n');
+        refuse(DEFINITION_LIST_ENTRY, '^[ \\t]*::', TEXT_ABOVE);
+        refuse(LOOSE_DESCRIPTION, '^[ \\t]*:', TEXT_ABOVE + '::[^\\r\\n]*\\r?\\n');
         for (const mode of [DEFINITION_LIST_ENTRY, INCLUDE_DIRECTIVE, ATTRIBUTE_LINE, LOOSE_DESCRIPTION]) {
             const before = mode['on:begin'];
             mode['on:begin'] = (m, resp) => {
-                if (lazy(m.input, m.index)) return resp.ignoreMatch();
+                const isText = mode === INCLUDE_DIRECTIVE
+                    ? blockScan(m.input).textLines.has(lineStartBefore(m.input, m.index)) : lazy(m.input, m.index);
+                if (isText) return resp.ignoreMatch();
                 return before?.(m, resp);
             };
         }
@@ -5158,6 +6354,25 @@ function isolateResumeMatchers(mode) {
         BLOCKQUOTE.contains.splice(sink, 0, ...inline);
         const content = BLOCKQUOTE.contains.find((mode) => mode.contains?.some((child) => child.begin?.source === '(?<=[ \\t])%%'));
         content.contains.push(...inline.slice(ONE_LINE_VERBATIM.length + 4));
+        // Code that goes on in lazy lines holds the quote open with it. A comment line keeps its color.
+        const endsLazyText = (input, at) => endsText(input, at) || /^[ \t]*(?:>|%%)/.test(input.slice(at + 1, at + 64));
+        BLOCKQUOTE.contains.push(...[MATH_DISPLAY, MATH_INLINE, LITERAL_INLINE, INLINE_CODE]
+            .map((mode) => ({
+                ...mode,
+                'on:begin': (m, resp) => {
+                    // A fence run in text: the span takes the quote markers on its lines, as a fence does.
+                    if (widthOf(m[0]) > 2) return runOpener(endsText)(m, resp);
+                    runOpener(endsLazyText)(m, resp);
+                    // In a line that goes on with a text the run may be the closer of one above.
+                    if (!resp.isMatchIgnored && blockScan(m.input).textLines.has(lineStartBefore(m.input, m.index))) resp.ignoreMatch();
+                },
+            })));
+        // Rows in a list or quote keep the attributes, tags and symbols their lines have.
+        for (const row of [...ROWS_ON_MARKER_LINE, ...ROWS_IN_QUOTE]) {
+            row.contains.splice(row.contains.indexOf(CELL_INLINE[0]), 0, RAW_FORMAT, DELIMITED_COMMENT, ATTRIBUTE_EMPTY,
+                SPAN_ATTRIBUTE, ATTRIBUTE, ATTRIBUTE_UNATTACHED, TAG, SYMBOL);
+        }
+        for (const row of ROWS_IN_QUOTE) row.contains = row.contains.map(lineBound);
     }
 
     // A definition's value reads as a quoted line's text does, bounded by its

@@ -1,6 +1,6 @@
 /*
  * VENDORED from markup-carve/carve-css src/contrast.css
- * version 0.2.2, commit c30d4270cb785f30674d4609f11a263455d35136
+ * version 0.2.3, commit 515e579c6d59d131a0bb470491ffa5a47d52fa25
  *
  * Do not edit here. Change it upstream and re-copy, so the preview keeps
  * showing what every other Carve consumer sees.
@@ -35,6 +35,33 @@
   --carve-accent-width: 4px;
 }
 
+/* An unstamped root follows the system theme here as it does in tokens.css. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-carve-contrast="high"] {
+    --carve-surface: #14171b;
+    --carve-sunk: #1c2126;
+    --carve-raised: #1f252b;
+    --carve-ink: #ffffff;
+    --carve-ink-soft: #e7eaee;
+    --carve-ink-inverse: #14171b;
+    --carve-rule: #aab4be;
+    --carve-border: #ffffff;
+    --carve-accent: #8bd5f4;
+    --carve-accent-soft: #16252e;
+    --carve-accent-ink: #c5eafb;
+    --carve-info: #8bd5f4;
+    --carve-info-wash: #13232b;
+    --carve-success: #8cddb5;
+    --carve-success-wash: #12241b;
+    --carve-warn: #f0c36f;
+    --carve-warn-wash: #261d0d;
+    --carve-danger: #ff9f91;
+    --carve-danger-wash: #291411;
+    --carve-neutral: #c6d0da;
+    --carve-neutral-wash: #1d2227;
+  }
+}
+
 :root[data-theme="dark"][data-carve-contrast="high"] {
   --carve-surface: #14171b;
   --carve-sunk: #1c2126;
@@ -59,8 +86,10 @@
   --carve-neutral-wash: #1d2227;
 }
 
+/* An explicit "high" already has a complete palette. The system request must not
+ * mix the inks of the other theme into it. */
 @media (prefers-contrast: more) {
-  :root:not([data-theme="dark"]):not([data-carve-contrast="normal"]) {
+  :root:not([data-theme="dark"]):not([data-carve-contrast="normal"], [data-carve-contrast="high"]) {
     --carve-rule: #595959;
     --carve-border: #000000;
     --carve-ink-soft: #242424;
@@ -70,7 +99,7 @@
 }
 
 @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-carve-contrast="normal"]) {
+  :root:not([data-theme="light"]):not([data-carve-contrast="normal"], [data-carve-contrast="high"]) {
     --carve-rule: #aab4be;
     --carve-border: #ffffff;
     --carve-ink-soft: #e7eaee;
@@ -78,7 +107,7 @@
 }
 
 @media (prefers-contrast: more) {
-  :root[data-theme="dark"]:not([data-carve-contrast="normal"]) {
+  :root[data-theme="dark"]:not([data-carve-contrast="normal"], [data-carve-contrast="high"]) {
     --carve-rule: #aab4be;
     --carve-border: #ffffff;
     --carve-ink-soft: #e7eaee;
@@ -118,7 +147,7 @@
   --carve-quote-border: var(--carve-border);
 }
 @media (prefers-contrast: more) {
-  :root:not([data-carve-contrast="normal"]) .carve {
+  :root:not([data-carve-contrast="normal"], [data-carve-contrast="high"]) .carve {
     --carve-quote-border: var(--carve-border);
   }
 }

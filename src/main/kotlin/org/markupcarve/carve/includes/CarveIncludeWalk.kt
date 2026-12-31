@@ -1,6 +1,7 @@
 package org.markupcarve.carve.includes
 
 import com.google.gson.GsonBuilder
+import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -90,7 +91,7 @@ object CarveIncludeWalk {
      * still contributes its directive.
      */
     private val UNRESOLVED_MESSAGE =
-        Regex("""^Include "(.+)" (?:could not be resolved|was refused: .+|was not expanded: .+)\.$""")
+        Regex("""^Include "(.+)" (?:could not be resolved|was refused: .+|was not expanded: .+)\.(?: \(in .+\))?$""")
 
     /** A miss, the server's own denial, and the 0.2 resolver causes (C2-N-061). */
     private val UNRESOLVED_CODES = setOf(
@@ -232,13 +233,10 @@ object CarveIncludeWalk {
                 )
             }
 
-            // One more round trip before reading the diagnostics off. Nothing
-            // in the protocol promises a publish precedes the response to the
-            // last request, and the walk reads its unresolved targets out of
-            // publishes. Not load-bearing against the fixtures here - removing
-            // it leaves every row green - so it is a deliberate guard against a
-            // server that batches or debounces its validation, not a fix.
-            drain()
+            // The server drops a publish when an included file opens during the
+            // analysis and repeats it later, possibly after the last answer. A pull waits for the result.
+            for (path in walked) pullDiagnostics(path)
+            request("shutdown", JsonObject())
             for (path in walked) {
                 for (name in unresolved[uriOf(path)].orEmpty()) {
                     dependencies.putIfAbsent(name, false)
@@ -251,8 +249,14 @@ object CarveIncludeWalk {
             )
         }
 
-        private fun drain() {
-            request("shutdown", JsonObject())
+        private fun pullDiagnostics(path: String) {
+            val uri = uriOf(path)
+            val identifier = JsonObject()
+            identifier.addProperty("uri", uri)
+            val params = JsonObject()
+            params.add("textDocument", identifier)
+            val report = request("textDocument/diagnostic", params) as? JsonObject ?: return
+            report.getAsJsonArray("items")?.let { collect(uri, it) }
         }
 
         /**
@@ -356,8 +360,11 @@ object CarveIncludeWalk {
             if (message.get("method")?.asString != "textDocument/publishDiagnostics") return
             val params = message.getAsJsonObject("params") ?: return
             val uri = params.get("uri")?.asString ?: return
+            collect(uri, params.getAsJsonArray("diagnostics") ?: return)
+        }
+
+        private fun collect(uri: String, published: JsonArray) {
             val into = unresolved.getOrPut(uri) { linkedSetOf() }
-            val published = params.getAsJsonArray("diagnostics") ?: return
             for (entry in published) {
                 val diagnostic = entry.asJsonObject
                 if (diagnostic.get("code")?.asString !in UNRESOLVED_CODES) continue

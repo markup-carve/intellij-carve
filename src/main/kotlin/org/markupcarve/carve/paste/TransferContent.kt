@@ -4,7 +4,6 @@ import com.intellij.codeInsight.editorActions.TextBlockTransferable
 import com.intellij.openapi.editor.CaretStateTransferableData
 import com.intellij.openapi.util.TextRange
 import org.markupcarve.carve.CarveConverter
-import org.markupcarve.carve.CarveImportFormat
 import java.awt.Image
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.Transferable
@@ -28,7 +27,7 @@ internal sealed interface TransferContent {
         private var edges = emptyList<CarveConverter.EdgeSpan>()
 
         override fun convert(parent: Path, folder: String): String? {
-            val carve = CarveConverter.importToCarve(html, CarveImportFormat.HTML).getOrNull()
+            val carve = CarveConverter.pasteToCarve(html).getOrNull()
                 ?.removeSuffix("\n")?.takeIf { it.isNotBlank() } ?: return null
             // The importer separates top-level blocks by a blank line; a definition alone may render nothing.
             block = "\n\n" in carve || !INLINE.matches(CarveConverter.toHtml(carve).trim())
@@ -88,6 +87,22 @@ internal sealed interface TransferContent {
         /** In characters, like the IDE's own paste size check; larger clipboards keep the default paste. */
         const val LIMIT = 1 shl 20
 
+        private val dotAll = setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        private val HTML_PREFIX = Regex("""\s+|<!--.*?-->|<head>.*?</head>|</?(?:html|body|meta)\b[^>]*>""", dotAll)
+        private val EDITOR_BLOCK = Regex(
+            """<(?:div\b[^>]*\bstyle="[^"]*\bwhite-space:\s*pre\s*[;"]|pre\s+style="background-color:#)""", dotAll,
+        )
+        private val RICH_TAG = Regex("""<(?!/?(?:div|span|br|pre|body|html)\b|!--)[a-z]""", dotAll)
+
+        /** Source code copied from VS Code or another JetBrains IDE: colored text, not a rich document. */
+        private fun isEditorCopy(html: String): Boolean {
+            // A loop, since a repeated group in a regex overflows the stack on long input.
+            var start = 0
+            while (true) start = HTML_PREFIX.matchAt(html, start)?.range?.last?.plus(1) ?: break
+            return EDITOR_BLOCK.matchesAt(html, start) && RICH_TAG.find(html, start) == null &&
+                html.substringAfter("</pre>", "").replace(HTML_PREFIX, "").isEmpty()
+        }
+
         private val extensions = setOf("png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif")
 
         fun imageFile(file: File): PictureFile? =
@@ -115,7 +130,7 @@ internal sealed interface TransferContent {
             } else ""
             if (raw.length > LIMIT) return null
             val plain = raw.replace("\r\n", "\n").replace('\r', '\n')
-            cells(plain)?.let { return it }
+            cells(plain, data.isDataFlavorSupported(DataFlavor.imageFlavor))?.let { return it }
             if (data.isDataFlavorSupported(DataFlavor.imageFlavor)) {
                 val image = data.getTransferData(DataFlavor.imageFlavor) as? Image
                 if (image != null) return Picture(image)
@@ -134,14 +149,16 @@ internal sealed interface TransferContent {
                 if (length > LIMIT) return null
                 String(buffer, 0, length)
             }
-            return if (html.isBlank()) null else Html(plain, html)
+            return if (html.isBlank() || isEditorCopy(html)) null else Html(plain, html)
         }
 
-        private fun cells(plain: String): Cells? {
+        private fun cells(plain: String, hasImage: Boolean): Cells? {
             if ('\t' !in plain) return null
             val rows = plain.removeSuffix("\n").split('\n').map { it.split('\t') }
             if (rows.first().size < 2 || rows.any { it.size != rows.first().size }) return null
             if (rows.all { row -> row.all { it.isBlank() } }) return null
+            // Text indented by tabs has an empty first column too; only a spreadsheet adds a picture.
+            if (!hasImage && rows.all { it.first().isBlank() }) return null
             return Cells(plain, rows)
         }
     }

@@ -1,7 +1,10 @@
 package org.markupcarve.carve.lsp
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Test
 import java.nio.file.Files
 
@@ -37,5 +40,35 @@ class NodeLocatorTest {
     @Test
     fun `a missing binary yields no version instead of throwing`() {
         assertNull(NodeLocator.majorVersion("/nonexistent/node"))
+    }
+
+    @Test
+    fun `the minimum includes the minor version`() {
+        fun tooOld(output: String) = NodeLocator.parseVersion(output)!! < NodeLocator.MIN_VERSION
+        assertTrue(tooOld("v18.20.8\n"))
+        assertTrue(tooOld("v20.18.3\n"))
+        assertFalse(tooOld("v20.19.0\n"))
+        assertFalse(tooOld("v22.0.0\n"))
+        assertFalse(tooOld("v24.0.0-nightly20250101\n"))
+        assertEquals("${NodeLocator.MIN_VERSION.major}.${NodeLocator.MIN_VERSION.minor}", NodeLocator.MIN_VERSION_TEXT)
+    }
+
+    @Test
+    fun `an old Node is named with its version`() {
+        assumeFalse(System.getProperty("os.name").lowercase().contains("win"))
+        fun node(version: String) = Files.createTempFile("node", "").toFile().apply {
+            writeText("#!/bin/sh\necho $version\n")
+            setExecutable(true)
+        }.path
+        val reason = NodeLocator.tooOldReason(node("v20.18.3")).orEmpty()
+        assertTrue(reason, reason.startsWith("Node.js 20.18.3 at ") && "20.19 or newer" in reason)
+        assertNull(NodeLocator.tooOldReason(node("v20.19.0")))
+        assertNull(NodeLocator.tooOldReason("/nonexistent/node"))
+    }
+
+    @Test
+    fun `a version part out of range yields no version`() {
+        assertNull(NodeLocator.parseVersion("v20.99999999999.0"))
+        assertNull(NodeLocator.parseVersion("v20.256.0"))
     }
 }

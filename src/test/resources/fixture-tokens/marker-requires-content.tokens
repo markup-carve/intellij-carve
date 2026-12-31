@@ -75,7 +75,7 @@ done\n -> source.carve
 } -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 \n -> source.carve
 \n -> source.carve
-1. -> source.carve
+1. -> source.carve markup.list.numbered.carve keyword.control.list.begin.carve
 { -> source.carve meta.attributes.carve punctuation.definition.attributes.carve
 #x -> source.carve meta.attributes.carve entity.other.attribute-name.id.carve
 } -> source.carve meta.attributes.carve punctuation.definition.attributes.carve

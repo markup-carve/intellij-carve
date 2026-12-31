@@ -190,6 +190,36 @@ class CarveListIndentTest {
     }
 
     @Test
+    fun `a selected sibling keeps its own answer`() {
+        // Answers of carve-lsp 0.2.5 for an outdent of lines 1 and 2; line 3 is not selected.
+        val text = "- parent\n  1. a\n  2. b\n  3. c\n"
+        val first = listOf(edit(1, 0, "1. ", 5), edit(2, 0, "   1. ", 5), edit(3, 0, "   2. ", 5))
+        val second = listOf(edit(2, 0, "2. ", 5), edit(3, 0, "   1. ", 5))
+        val answers = CarveListIndent.withoutSelectedSiblings(text, listOf(1, 2), listOf(first, second))
+        assertEquals(listOf(first.take(1), second), answers)
+        assertEquals(first.take(1) + second, CarveListIndent.mergeEdits(answers))
+    }
+
+    @Test
+    fun `a selected sibling without an answer goes along with the item before it`() {
+        // carve-lsp 0.2.5 refuses to outdent line 2, which holds a block attached with a plus line.
+        val text = "- p\n  1. a\n  2. b\n  +\n  para\n"
+        val first = listOf(edit(1, 0, "1. ", 5), edit(2, 0, "   1. ", 5), edit(3, 0, " "), edit(4, 0, " "))
+        val answers = CarveListIndent.withoutSelectedSiblings(text, listOf(1, 2), listOf(first, emptyList()))
+        assertEquals(first, CarveListIndent.mergeEdits(answers))
+    }
+
+    @Test
+    fun `a selected child still moves with its parent`() {
+        for (text in listOf("- p\n  - a\n    - b\n", "> - p\n>   - a\n>     - b\n", "- p\n\t- a\n\t\t- b\n")) {
+            val parent = listOf(edit(1, 0, "", 2), edit(2, 0, "", 2))
+            val child = listOf(edit(2, 0, "", 2))
+            val answers = CarveListIndent.withoutSelectedSiblings(text, listOf(1, 2), listOf(parent, child))
+            assertEquals(text, parent, CarveListIndent.mergeEdits(answers))
+        }
+    }
+
+    @Test
     fun `the command must be advertised`() {
         assertTrue(CarveListIndent.serverHasCommand(listOf("carve.other", "carve.listIndent")))
         assertFalse(CarveListIndent.serverHasCommand(listOf("carve.other")))

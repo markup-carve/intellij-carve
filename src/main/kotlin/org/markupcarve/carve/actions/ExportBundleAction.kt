@@ -117,6 +117,8 @@ class ExportBundleAction : AnAction() {
                 override fun run(indicator: ProgressIndicator) {
                     indicator.isIndeterminate = true
                     val result = runCatching {
+                        // Starts a process, so here and not on the EDT.
+                        NodeLocator.tooOldReason(node)?.let { throw CarveIncludeWalk.WalkFailed(it) }
                         val walk = CarveIncludeWalk.walk(
                             nodePath = node,
                             serverPath = server,

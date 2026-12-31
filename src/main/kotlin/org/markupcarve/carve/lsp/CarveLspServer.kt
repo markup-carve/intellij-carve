@@ -51,15 +51,8 @@ class CarveLspServer(private val project: Project) : OSProcessStreamConnectionPr
             return
         }
 
-        // An older Node starts the server, then fails every analysis on missing
-        // built-ins (String.isWellFormed). An unreadable version is let through.
-        val major = NodeLocator.majorVersion(nodePath)
-        if (major != null && major < NodeLocator.MIN_MAJOR) {
-            disable(
-                "Node.js $major at $nodePath is too old for the Carve language server, " +
-                    "which needs Node.js ${NodeLocator.MIN_MAJOR} or newer. " +
-                    "Install a newer Node.js, or set its path in Settings | Tools | Carve.",
-            )
+        NodeLocator.tooOldReason(nodePath)?.let {
+            disable(it)
             return
         }
 

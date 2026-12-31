@@ -84,6 +84,7 @@ fi
 if [ "$carve_version" = 0.2.3 ]; then
   node "$here/tools/patch-engine-bundle.mjs" "$out"
   node "$here/tools/patch-engine-bundle.mjs" "$(dirname "$out")/analysis-worker.js"
+  node "$here/tools/patch-lsp-crossref.mjs" "$out"
 fi
 node "$here/tools/patch-lsp-copy.mjs" "$out"
 printf 'carve-lsp %s\ncarve-lsp-release v%s\ncarve-js commit %s\ncarve-js-release %s\n' \

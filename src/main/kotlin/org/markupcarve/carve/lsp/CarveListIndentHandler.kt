@@ -117,6 +117,7 @@ abstract class CarveListIndentHandler(
     private class Request(
         val editor: Editor,
         val file: VirtualFile,
+        val text: String,
         val lines: List<Int>,
         val stamp: Long,
         val carets: List<CarveListIndent.Selection>,
@@ -135,7 +136,8 @@ abstract class CarveListIndentHandler(
         }
 
         val carets = selections(editor)
-        val lines = CarveListIndent.selectedListLines(editor.document.text, carets)
+        val text = editor.document.text
+        val lines = CarveListIndent.selectedListLines(text, carets)
         if (lines.isEmpty()) return fallback("a caret is not on a list line (carets: $carets)")
 
         backend().unavailableReason(project)?.let { return fallback(it) }
@@ -143,7 +145,7 @@ abstract class CarveListIndentHandler(
         // LSP4IJ holds didChange until the document is committed; commit so it can go out.
         PsiDocumentManager.getInstance(project).commitDocument(editor.document)
         log("requesting ${CarveListIndent.COMMAND} ${direction.wire} for lines $lines")
-        return Request(editor, file, lines, editor.document.modificationStamp, carets)
+        return Request(editor, file, text, lines, editor.document.modificationStamp, carets)
     }
 
     private fun send(request: Request) {
@@ -156,7 +158,8 @@ abstract class CarveListIndentHandler(
                     error != null -> fallbackReason("request failed or timed out: $error")
                     answer.skipped != null -> fallbackReason(answer.skipped)
                 }
-                val edits = CarveListIndent.mergeEdits(answer?.edits.orEmpty())
+                val answers = CarveListIndent.withoutSelectedSiblings(request.text, request.lines, answer?.edits.orEmpty())
+                val edits = CarveListIndent.mergeEdits(answers)
                 ApplicationManager.getApplication().invokeLater({ finish(request, edits) }, modality)
             }
     }

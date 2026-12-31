@@ -211,7 +211,7 @@ function carvePatterns(include, key) {
         (key === 'fenced-code-languages-on-a-description-marker-line' ? '|^(?=\\S)' : ''),
       name: 'markup.raw.block.fenced.code.carve' },
     { include: '#divs' }, { include: '#headings' }, { include: '#tables' }, { include: '#block-quotes' },
-    { match: String.raw`^[ \t]*([-*]) +(\[[ xX\-_>/!?]\] +)?`, name: 'markup.list.unnumbered.carve',
+    { match: String.raw`^[ \t]*([-*]) +((?<=[-*] )\[[ xX\-_>/!?]\] +)?`, name: 'markup.list.unnumbered.carve',
       captures: { 1: { name: 'keyword.control.list.begin.carve' }, 2: { name: 'keyword.control.task-list.carve' } } },
     { begin: String.raw`^([ \t]*)(::) +(?=\S)`, end: String.raw`^(?!\1::? )`,
       beginCaptures: { 2: { name: 'markup.list.definition.term.carve keyword.control.list.begin.carve' } },
@@ -473,7 +473,7 @@ function termColumns(text, grammar) {
 // Like chainBoundary, keep each separator so wider gaps count toward the owner.
 function chainTerm(plain, bullet, depth, task) {
   const prefix = '([-*])( ++)' + '[-*]( ++)'.repeat(depth - 1)
-  const checkbox = task ? String.raw`(\[[ xX\-_>/!?]\])( ++)` : ''
+  const checkbox = task ? String.raw`((?<=[-*] )\[[ xX\-_>/!?]\])( ++)` : ''
   const term = depth + 4 + 2 * Number(task)
   let column = '\\1'
   for (let i = 4; i < depth + 4; i++) column += ` \\${i}`

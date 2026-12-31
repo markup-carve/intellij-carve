@@ -22,7 +22,7 @@ Start the sandbox with `./gradlew runIde`. `live-preview.png`, `theme-dark.png`
 and `highlighting.png` show [sample.crv](../../examples/sample.crv); run
 `carve fmt -w` on it first so that it uses the current spelling. For the others,
 open a copy of [field-trip](field-trip/) as a trusted project so the preview can
-resolve local includes. Enable LSP4IJ and make Node.js 20+ available for the
+resolve local includes. Enable LSP4IJ and make Node.js 20.19+ available for the
 quick fix and completion shots. Open `trip.crv` and restore the original text after each shot.
 
 | Save as | What to show |
@@ -33,7 +33,7 @@ quick fix and completion shots. Open `trip.crv` and restore the original text af
 | `includes.png` | In split view, keep the include directive and the rendered “Walking route” list visible. Open the editor menu to show **Export Bundle (Document and Its Includes)**. |
 | `import.png` | Open the sample from a neutral path such as `/tmp/field-trip`, since the Project view shows it. With `trip.crv` open, right-click right of the name `packing.md` and highlight **Import as Carve**. |
 | `formatting-toolbar.png` | Open `checklist.crv` and drag over “shorebirds”. Move the pointer away from the text so that hover help does not cover the toolbar. |
-| `document-graph.png` | Right-click in `checklist.crv` and choose **Show Document Graph**. Needs LSP4IJ and Node.js 20+. |
+| `document-graph.png` | Right-click in `checklist.crv` and choose **Show Document Graph**. Needs LSP4IJ and Node.js 20.19+. |
 
 Use real IDE captures of at least 1200 × 760 pixels, as the Marketplace recommends. Check that the menus leave the relevant text visible
 and crop out local paths and unrelated projects.

@@ -73,6 +73,108 @@ class TransferContentTest {
     }
 
     @Test
+    fun browserCopyLosesItsComputedStyles() {
+        // The attributes are what Chrome writes when a page is copied.
+        val style = "style=\"color: rgb(31, 35, 40); font-family: Arial; font-weight: 400; white-space: normal;\""
+        assertEquals("only a few words", paste("<meta charset='utf-8'><span $style>only a few words</span>", "", ""))
+        assertEquals(
+            "Some *bold* text, a [link](https://example.com/){.lnk}\n\n- one\n\n|={>} A |\n| 1 |",
+            paste(
+                "<meta charset='utf-8'><p $style>Some <strong $style>bold</strong> text, a " +
+                    "<a href=\"https://example.com/\" class=\"lnk\" $style>link</a></p><ul $style><li>one</li></ul>" +
+                    "<table $style><tr><th style=\"text-align: right;\">A</th></tr><tr><td>1</td></tr></table>",
+                "", "",
+            ),
+        )
+    }
+
+    @Test
+    fun googleDocsCopyKeepsOnlyItsRealFormatting() {
+        val html = "<meta charset=\"utf-8\"><b style=\"font-weight:normal;\" id=\"docs-internal-guid-1a\">" +
+            "<h1 dir=\"ltr\"><span style=\"font-weight:400\">Title</span></h1><p dir=\"ltr\">" +
+            "<span style=\"font-weight:400\">Plain </span><span style=\"font-weight:700\">bold</span>" +
+            "<span style=\"font-weight:700\"> </span><span style=\"font-style:italic\">more</span></p>" +
+            "<ul><li dir=\"ltr\" aria-level=\"1\"><p dir=\"ltr\" role=\"presentation\">item</p></li></ul></b><br>"
+        assertEquals("= Title\n\nPlain *bold* /more/\n\n- item", paste(html, "", "").replace(Regex("\n{3,}"), "\n\n").trim())
+    }
+
+    @Test
+    fun googleDocsCopyKeepsNestedBoldAndUnderline() {
+        val docs = "<b id=\"docs-internal-guid-1\" style=\"font-weight:normal\"><p>hello <b>world</b> " +
+            "<span style=\"text-decoration:underline\">again</span> <a href=\"/u\" style=\"text-decoration:none\">" +
+            "<span style=\"text-decoration:underline\">link</span></a></p></b>"
+        assertEquals("hello *world* {_again_} [link](/u)", paste(docs, "", ""))
+    }
+
+    @Test
+    fun captionsLoseTheirStylesToo() {
+        val text = "<b style=\"color: red\">A</b> <a href=\"/u\" style=\"color: red\">link</a>"
+        for (html in listOf(
+            "<figure><img src=\"a.png\" alt=\"a\"><figcaption style=\"color: red\">$text</figcaption></figure>",
+            "<table><caption style=\"color: red\">$text</caption><tr><td>1</td></tr></table>",
+        )) {
+            val carve = paste(html, "", "")
+            assertTrue(carve, "*A* [link](/u)" in carve && "style" !in carve)
+        }
+    }
+
+    @Test
+    fun lineBreaksInsidePastedCodeStay() {
+        assertEquals("```\na\nb\n```\n\ntext", paste("<pre style=\"color: red\">a<br title=\"x > y\">b</pre><p>text</p>", "", ""))
+    }
+
+    @Test
+    fun codeCopiedFromAnEditorStaysText() {
+        fun read(html: String) = TransferContent.read(object : Transferable {
+            override fun getTransferDataFlavors() = arrayOf(DataFlavor.fragmentHtmlFlavor, DataFlavor.stringFlavor)
+            override fun isDataFlavorSupported(flavor: DataFlavor) = flavor in transferDataFlavors
+            override fun getTransferData(flavor: DataFlavor) = if (flavor == DataFlavor.stringFlavor) "f()" else html
+        })
+        assertNull(
+            read(
+                "<meta charset='utf-8'><div style=\"color: #d4d4d4;font-family: 'Fira Code', monospace;white-space: pre;\">" +
+                    "<div><span style=\"color: #dcdcaa;\">f</span>()</div></div>",
+            ),
+        )
+        assertNull(
+            read(
+                "<html><head><meta http-equiv=\"content-type\" content=\"text/html; charset=UTF-8\"></head><body>" +
+                    "<pre style=\"background-color:#2b2b2b;color:#a9b7c6;\"><span>f</span>()</pre></body></html>",
+            ),
+        )
+        val pre = "<pre style=\"background-color:#eee\">x</pre>"
+        for (rich in listOf("$pre<p><a href=\"/u\">link</a></p>", "$pre<div>text</div>", " ".repeat(100_000) + "<p>x</p>")) {
+            assertNotNull(rich.take(60), read(rich))
+        }
+        assertNull(read("<!-- x -->\n".repeat(20_000) + pre))
+        assertEquals("```\nf()\n```", requireNotNull(read("<pre style=\"color: rgb(0, 0, 0);\">f()</pre>")).convert(parent, "i"))
+    }
+
+    @Test
+    fun tabIndentedTextStaysText() {
+        for (text in listOf("\tfoo()", "\tif (a)\n\treturn b\n", "\ta\tb\n\tc\td")) {
+            assertNull(text, TransferContent.read(StringSelection(text)))
+        }
+        val crosstab = TransferContent.read(StringSelection("\tQ1\nNorth\t120"))
+        assertTrue(crosstab is TransferContent.Cells)
+    }
+
+    @Test
+    fun spreadsheetSelectionWithAnEmptyFirstColumnStaysATable() {
+        val flavors = arrayOf(DataFlavor.imageFlavor, DataFlavor.fragmentHtmlFlavor, DataFlavor.stringFlavor)
+        val sheet = object : Transferable {
+            override fun getTransferDataFlavors() = flavors
+            override fun isDataFlavorSupported(flavor: DataFlavor) = flavor in flavors
+            override fun getTransferData(flavor: DataFlavor): Any = when (flavor) {
+                DataFlavor.stringFlavor -> "\tA\n\t1\n"
+                DataFlavor.imageFlavor -> BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB)
+                else -> "<table><tr><td></td><td>A</td></tr><tr><td></td><td>1</td></tr></table>"
+            }
+        }
+        assertTrue(TransferContent.read(sheet) is TransferContent.Cells)
+    }
+
+    @Test
     fun cellsCannotBecomeSpansOrComments() {
         val content = requireNotNull(TransferContent.read(StringSelection("A\tB\n2\t<\n3\tabc %% remainder")))
         val html = CarveConverter.toHtml(requireNotNull(content.convert(parent, "images")))

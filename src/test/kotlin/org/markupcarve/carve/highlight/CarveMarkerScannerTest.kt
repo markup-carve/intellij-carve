@@ -58,6 +58,13 @@ class CarveMarkerScannerTest {
     }
 
     @Test
+    fun proseWithALaterMarkerInAnItemIsNoCode() {
+        val source = "- p\n  2.{.a}{.b} ```js\n  text\n- next\n"
+        assertFalse(CarveMarkerScanner.inFence(source, source.indexOf("text")))
+        assertEquals(emptyList<IntRange>(), CarveMarkerScanner.verbatimRanges(source))
+    }
+
+    @Test
     fun equalsSignsInProseAreNoHeading() {
         for (text in listOf("==\n", "== \n", "==T\n", "=\tT\n", "======= T\n", "{= mark =}\n", "a\n= b\n- c\n")) {
             assertEquals(text, none, covered(text))
@@ -856,10 +863,20 @@ class CarveMarkerScannerTest {
     @Test
     fun anAttributeBlockWithNoContentAfterItIsNotAMarker() {
         // MARKER REQUIRES CONTENT applies past the block too: `1.{#x}` alone is a
-        // paragraph (#54), and two glued blocks are a paragraph even with content.
+        // paragraph (#54), also behind two blocks.
         assertEquals(emptyList<Pair<String, TextAttributesKey>>(), covered("1.{#x}\n"))
         assertEquals(emptyList<Pair<String, TextAttributesKey>>(), covered("-{#x}\n"))
-        assertEquals(emptyList<Pair<String, TextAttributesKey>>(), covered("1.{#x}{.y} item\n"))
+        assertEquals(emptyList<Pair<String, TextAttributesKey>>(), covered("1.{#x}{.y}\n"))
+        assertEquals(listOf("1." to CarveColors.LIST_MARKER), covered("1.{#x}{.y} item\n"))
+        assertEquals(listOf("-" to CarveColors.LIST_MARKER), covered("-{#x}{.y} item\n"))
+        assertEquals(listOf("A." to CarveColors.LIST_MARKER), covered("A.{#x}{.y}  item\n"))
+        assertEquals(emptyList<Pair<String, TextAttributesKey>>(), covered("1.{#x}{} item\n"))
+        // The space behind the blocks is a literal one, as behind a bare marker (C2-B-033).
+        for (line in listOf("-{.a}", "-{#x}{.y}", "*{#x}{.y}", "1.{.a}", "1.{#x}{.y}", "a){#x}{.y}", ".{#x}{.y}")) {
+            assertEquals(line, emptyList<Pair<String, TextAttributesKey>>(), covered("$line\titem\n"))
+        }
+        assertEquals(listOf("-" to CarveColors.LIST_MARKER), covered("- -{#x}{.y}\titem\n"))
+        assertEquals(listOf("-" to CarveColors.LIST_MARKER), covered("-{#x}{.y} \titem\n"))
     }
 
     /**
@@ -1109,5 +1126,25 @@ class CarveMarkerScannerTest {
         assertEquals(100_001, scan(row).size)
         assertTrue(scan(deep).size >= 8_000)
         assertTrue((System.nanoTime() - started) / 1_000_000 < 10_000)
+    }
+
+    @Test
+    fun aBlockAloneOnItsLineLeavesNoParagraphOpen() {
+        val d = '$'
+        val blocks = listOf(
+            "{{ a.crv }}", "{{ a.js @code:js @lines:1-2 }}", "{{ \"a b.crv\"#s }}", "{{ ${d}v }}", "{{  ${d}v  }}", "{${d}v}: 1", "{${d}2 .a :en}{.c}: 1",
+            "::youtube[id]", "::youtube[id]{width=1}", "::a[b[c]]", "::a[`]`]", "::a[x`y]", "{${d}v${" .a".repeat(10_000)}}: 1",
+        )
+        for (block in blocks) {
+            for ((next, key) in listOf("# H" to CarveColors.HEADING_MARKER, "- a" to CarveColors.LIST_MARKER)) {
+                val source = "$block\n$next"
+                assertEquals(source, listOf(key), CarveMarkerScanner.scan(source).filter { it.range.startOffset > block.length }.map { it.key })
+                val inText = "text\n$source"
+                assertEquals(inText, emptyList<Any>(), CarveMarkerScanner.scan(inText).filter { it.range.startOffset > block.length + 5 })
+            }
+        }
+        for (text in listOf("{{ a.crv }} text", "{{ a.crv }}{{ b.crv }}", "::youtube[id] text", "{${d}v} text")) {
+            assertEquals(text, emptyList<Any>(), CarveMarkerScanner.scan("$text\n# H"))
+        }
     }
 }

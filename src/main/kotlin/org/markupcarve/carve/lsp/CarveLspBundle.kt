@@ -118,24 +118,48 @@ object NodeLocator {
         }
     }
 
-    /** The floor of the bundled carve-lsp and carve-js (`engines.node`). */
-    const val MIN_MAJOR = 20
+    /** The oldest Node.js the bundled server supports (`engines.node` of carve-js 0.2.4). */
+    val MIN_VERSION = KotlinVersion(20, 19)
 
-    /** The major version `node --version` reports, or null if it cannot be read. */
-    fun majorVersion(nodePath: String): Int? = try {
+    /** [MIN_VERSION] as the user reads it. */
+    const val MIN_VERSION_TEXT = "20.19"
+
+    /** The version `node --version` reports, or null if it cannot be read. */
+    fun version(nodePath: String): KotlinVersion? = try {
         val process = ProcessBuilder(nodePath, "--version").redirectErrorStream(true).start()
         if (!process.waitFor(5, TimeUnit.SECONDS)) {
             process.destroyForcibly()
             null
         } else {
-            parseMajor(process.inputStream.bufferedReader().readText())
+            parseVersion(process.inputStream.bufferedReader().readText())
         }
     } catch (_: Exception) {
         null
     }
 
-    fun parseMajor(versionOutput: String): Int? =
-        Regex("""^\s*v?(\d+)\.""").find(versionOutput)?.groupValues?.get(1)?.toIntOrNull()
+    /**
+     * Why the Node.js at [nodePath] cannot run the server, or null if it can. An older Node starts the server, then
+     * fails every analysis on missing built-ins (String.isWellFormed). An unreadable version is let through.
+     */
+    fun tooOldReason(nodePath: String): String? {
+        val version = version(nodePath) ?: return null
+        if (version >= MIN_VERSION) return null
+        return "Node.js $version at $nodePath is too old for the Carve language server, " +
+            "which needs Node.js $MIN_VERSION_TEXT or newer. " +
+            "Install a newer Node.js, or set its path in Settings | Tools | Carve."
+    }
+
+    fun majorVersion(nodePath: String): Int? = version(nodePath)?.major
+
+    /** Null for output that names no version, or a part above [KotlinVersion.MAX_COMPONENT_VALUE]. */
+    fun parseVersion(versionOutput: String): KotlinVersion? {
+        val parts = Regex("""^\s*v?(\d+)\.(\d+)\.(\d+)""").find(versionOutput)
+            ?.groupValues?.drop(1)?.map { it.toIntOrNull() ?: return null } ?: return null
+        if (parts.any { it > KotlinVersion.MAX_COMPONENT_VALUE }) return null
+        return KotlinVersion(parts[0], parts[1], parts[2])
+    }
+
+    fun parseMajor(versionOutput: String): Int? = parseVersion(versionOutput)?.major
 
     private fun isWindows(): Boolean =
         System.getProperty("os.name").orEmpty().lowercase().contains("win")

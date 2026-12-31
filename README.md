@@ -5,7 +5,7 @@
 [![Build](https://img.shields.io/github/actions/workflow/status/markup-carve/intellij-carve/build.yml?branch=main)](https://github.com/markup-carve/intellij-carve/actions/workflows/build.yml)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-Write, preview, check, and export Carve documents in JetBrains IDEs. The plugin is free, open source, and works offline for editing, preview, and built-in checks. Plugin version 0.2.3 targets JetBrains IDE 2025.1 and later. See the [Carve documentation](https://markup-carve.github.io/carve/) for the markup language.
+Write, preview, check, and export Carve documents in JetBrains IDEs. The plugin is free, open source, and works offline for editing, preview, and built-in checks. Plugin version 0.2.4 targets JetBrains IDE 2025.1 and later. See the [Carve documentation](https://markup-carve.github.io/carve/) for the markup language.
 
 ## Features
 
@@ -14,12 +14,12 @@ Write, preview, check, and export Carve documents in JetBrains IDEs. The plugin 
 - The preview enables the standard 0.2 extensions it can draw (details, spoiler, tabs, code groups, list tables, math, mermaid, charts, `:cite[...]` citations with a `references` list, `:term[...]` glossary links, `:index[...]` entries and SVG `img` fences drawn as images) and links bare URLs. The `cwiki` template writes the 0.2 heading reference `[Heading][]`.
 - Import and export commands.
 - In-process diagnostics for Carve files up to 50 KB, even without Node.js or LSP4IJ. Larger files skip fallback diagnostics; LSP4IJ with Node.js provides diagnostics at any size, quick fixes, completion, and navigation.
-- With LSP4IJ, right-click in a Carve editor and choose **Show Backlinks** or **Show Document Graph**. In **Carve Links**, press Enter or double-click to open a backlink at its first matching use, a graph document, or a link target. Unresolved links open their source. Run the action again to refresh.
+- With LSP4IJ, right-click in a Carve editor and choose **Show Backlinks** or **Show Document Graph**. In **Carve Links**, press Enter or double-click to open a backlink at its source, a graph document, or a link target. Unresolved links open their source. Run the action again to refresh.
 
 ## Install
 
 Install [Carve from JetBrains Marketplace](https://plugins.jetbrains.com/plugin/32204-carve). Install LSP4IJ to enable language server features.
-The language server needs Node.js 20 or newer. It uses the executable set under **Settings | Tools | Carve**, then the IDE's configured local Node.js interpreter when JavaScript support is installed, then `node` on `PATH`.
+The language server needs Node.js 20.19 or newer. It uses the executable set under **Settings | Tools | Carve**, then the IDE's configured local Node.js interpreter when JavaScript support is installed, then `node` on `PATH`.
 
 ## Usage
 
