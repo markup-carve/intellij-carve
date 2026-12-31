@@ -82,6 +82,21 @@ class TransferContentTest {
     }
 
     @Test
+    fun spreadsheetSelectionWithAnEmptyFirstColumnStaysATable() {
+        val flavors = arrayOf(DataFlavor.imageFlavor, DataFlavor.fragmentHtmlFlavor, DataFlavor.stringFlavor)
+        val sheet = object : Transferable {
+            override fun getTransferDataFlavors() = flavors
+            override fun isDataFlavorSupported(flavor: DataFlavor) = flavor in flavors
+            override fun getTransferData(flavor: DataFlavor): Any = when (flavor) {
+                DataFlavor.stringFlavor -> "\tA\n\t1\n"
+                DataFlavor.imageFlavor -> BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB)
+                else -> "<table><tr><td></td><td>A</td></tr><tr><td></td><td>1</td></tr></table>"
+            }
+        }
+        assertTrue(TransferContent.read(sheet) is TransferContent.Cells)
+    }
+
+    @Test
     fun cellsCannotBecomeSpansOrComments() {
         val content = requireNotNull(TransferContent.read(StringSelection("A\tB\n2\t<\n3\tabc %% remainder")))
         val html = CarveConverter.toHtml(requireNotNull(content.convert(parent, "images")))

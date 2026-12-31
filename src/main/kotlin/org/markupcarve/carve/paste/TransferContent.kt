@@ -115,7 +115,7 @@ internal sealed interface TransferContent {
             } else ""
             if (raw.length > LIMIT) return null
             val plain = raw.replace("\r\n", "\n").replace('\r', '\n')
-            cells(plain)?.let { return it }
+            cells(plain, data.isDataFlavorSupported(DataFlavor.imageFlavor))?.let { return it }
             if (data.isDataFlavorSupported(DataFlavor.imageFlavor)) {
                 val image = data.getTransferData(DataFlavor.imageFlavor) as? Image
                 if (image != null) return Picture(image)
@@ -137,12 +137,13 @@ internal sealed interface TransferContent {
             return if (html.isBlank()) null else Html(plain, html)
         }
 
-        private fun cells(plain: String): Cells? {
+        private fun cells(plain: String, hasImage: Boolean): Cells? {
             if ('\t' !in plain) return null
             val rows = plain.removeSuffix("\n").split('\n').map { it.split('\t') }
             if (rows.first().size < 2 || rows.any { it.size != rows.first().size }) return null
-            // An empty first column is indented text, such as code copied from a terminal.
-            if (rows.all { it.first().isBlank() }) return null
+            if (rows.all { row -> row.all { it.isBlank() } }) return null
+            // Text indented by tabs has an empty first column too; only a spreadsheet adds a picture.
+            if (!hasImage && rows.all { it.first().isBlank() }) return null
             return Cells(plain, rows)
         }
     }
