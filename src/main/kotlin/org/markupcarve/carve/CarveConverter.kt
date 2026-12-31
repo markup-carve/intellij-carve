@@ -314,7 +314,6 @@ object CarveConverter {
         })
     """.trimIndent()
 
-    /** `(source) -> [{ start, end, braced }]`: the writer braces a span that stands between two letters. */
     private const val PASTE_JS = """
         (function (carve, html) {
           // Google Docs wraps a copy in a <b> that is not bold.
@@ -372,6 +371,7 @@ object CarveConverter {
         })
     """
 
+    /** `(source) -> [{ start, end, braced }]`: the writer braces a span that stands between two letters. */
     private val EDGE_SPANS_JS = """
         (function (source) {
           var tree = carve.parse(source);
