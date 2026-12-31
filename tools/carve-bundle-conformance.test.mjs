@@ -179,3 +179,10 @@ test('an html table with a width on a later column imports without an attribute 
   assert.equal(source, '| a | b |\n')
   assert.deepEqual([...diagnostics].map(({ code, path }) => `${code} ${path}`), ['field-unspellable /children/0/columns'])
 })
+
+test('the preview links the hosts that tools/lsp-smoke.mjs expects from the server', () => {
+  const shared = String(render('{#id}\n![a](a.png)\n^ Figure #: One\n\n{#id}\n= Head\n\nSee </#id>.\n'))
+  assert.ok(shared.includes('<a href="#id">Figure 1</a>'), shared)
+  const caption = String(render('{$ref}: </#X>\n\n= X\n\n![pic](pic.png)\n^ Figure #: {{ $ref }}'))
+  assert.ok(caption.includes('<figcaption>Figure 1: <a href="#X">X</a></figcaption>'), caption)
+})
