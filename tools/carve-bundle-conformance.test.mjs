@@ -135,3 +135,47 @@ test('a bare address keeps its closing parenthesis and its fragment', () => {
   const tags = [`${site} #tag`, `${site}\n#tag`, `(${site}a)#tag`, `(${site}#a)#tag`, 'http://#tag', '#tag/#other']
   for (const source of tags) assert.match(String(preview(source)), /<strong>#(tag|other)<\/strong>/, source)
 })
+
+// GraalJS has no TextEncoder, so there the bundle runs on its own polyfill.
+const bare = vm.createContext({})
+vm.runInContext(bundle, bare)
+
+test('the bundle formats and renders without a host TextEncoder', () => {
+  const format = vm.runInContext('carve.format', bare)
+  const hostFormat = vm.runInContext('carve.format', context)
+  const bareRender = vm.runInContext('carve.render', bare)
+  // The engine takes another path from 128 characters on, and reads chunks of 4096 there.
+  for (const length of [126, 127, 128, 129, 4095, 4096, 4097]) {
+    for (const last of ['a', 'é', '€', '😀']) {
+      const source = 'a'.repeat(length - last.length) + last
+      for (const input of [source, source + '\n']) {
+        const label = `${input.length} characters with ${last}`
+        assert.equal(format(input), hostFormat(input), label)
+        assert.equal(String(bareRender(input)), String(render(input)), label)
+      }
+    }
+  }
+})
+
+test('the TextEncoder polyfill fills a target like the platform does', () => {
+  const encoder = vm.runInContext('new TextEncoder()', bare)
+  const target = vm.runInContext('(size) => new Uint8Array(size)', bare)
+  for (const source of ['', 'abc', 'aé', 'a€b', 'a😀b', '😀😀', '\ud83d', 'a\ude00b', '\ud83d\ud83d\ude00']) {
+    for (let size = 0; size <= 10; size++) {
+      const expected = new Uint8Array(size)
+      const want = new TextEncoder().encodeInto(source, expected)
+      const actual = target(size)
+      const got = encoder.encodeInto(source, actual)
+      const label = `${JSON.stringify(source)} into ${size} bytes`
+      assert.deepEqual([got.read, got.written], [want.read, want.written], label)
+      assert.deepEqual([...actual], [...expected], label)
+    }
+  }
+})
+
+test('an html table with a width on a later column imports without an attribute line', () => {
+  const html = '<table><colgroup><col><col style="width:30%"></colgroup><tr><td>a</td><td>b</td></tr></table>'
+  const { source, diagnostics } = vm.runInContext('carve.importers.importDocument', context)(html, { from: 'html' })
+  assert.equal(source, '| a | b |\n')
+  assert.deepEqual([...diagnostics].map(({ code, path }) => `${code} ${path}`), ['field-unspellable /children/0/columns'])
+})

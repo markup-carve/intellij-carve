@@ -201,4 +201,16 @@ class CarveConverterTest {
         assertTrue("raw block shows as source: $html", html.contains("&lt;script&gt;"))
         assertTrue("raw span shows as source: $html", html.contains("&lt;img"))
     }
+
+    @Test
+    fun testLongTextRendersAndImportsWithoutAHostTextEncoder() {
+        // GraalJS has no TextEncoder. The engine asks the bundle's polyfill from 128 characters on, in chunks of 4096.
+        for (length in listOf(127, 128, 4096, 4097)) {
+            for (last in listOf("a", "é", "€", "😀")) {
+                val text = "a".repeat(length - last.length) + last
+                assertEquals("<p>$text</p>", CarveConverter.renderHtml(text).getOrThrow().trim())
+                assertEquals("$text\n", CarveConverter.importToCarve("<p>$text</p>", CarveImportFormat.HTML).getOrThrow())
+            }
+        }
+    }
 }
