@@ -7,9 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.2.4] - 2026-12-30
+## [0.2.4] - 2026-12-31
 
-This release adds formatting shortcuts, paste conversion and link updates on rename to the Carve editor, and the editor colors every Carve construct the way the preview renders it.
+This release adds formatting shortcuts, paste conversion and link updates on rename to the Carve editor, and the colors in the editor are much closer to what the preview renders.
 
 ### Breaking
 
@@ -17,7 +17,7 @@ This release adds formatting shortcuts, paste conversion and link updates on ren
 
 ### Fixes
 
-- The editor colors every Carve construct in light and dark themes, including heading text, `:::` blocks, attributes, mentions, tags and includes, and leaves text such as `/usr/local/` plain. The colors have their own entries under **Settings | Editor | Color Scheme | Carve** (#416).
+- The editor colors Carve in light and dark themes, including heading text, `:::` blocks, attributes, mentions, tags and includes, and leaves text such as `/usr/local/` plain. The colors have their own entries under **Settings | Editor | Color Scheme | Carve** (#416).
 - List, heading and quote markers get their color only where the preview shows a list, heading or quote. This covers `=` headings, items below a `+` line or a quote, `:::` blocks inside items, indented code fences, and fences and tables inside definitions (#387, #411, #413, #415).
 - A backtick without its partner, a `#` or `|` inside a paragraph, and `^` lines that caption nothing stay plain. Code spans that run over several lines, task boxes of numbered items and markers of nested items are colored (#419).
 - Headings below a list keep their color, and the text of an indented heading has the heading color, also inside nested list items (#420, #421, #422).
