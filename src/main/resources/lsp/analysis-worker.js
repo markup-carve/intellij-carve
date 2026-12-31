@@ -60820,8 +60820,10 @@ function codepointColumnToUtf16(lineText, column) {
 var indexedLine;
 var indexed = {};
 function lineIndex(lineText) {
-  if (lineText === indexedLine)
+  if (lineText === indexedLine) {
+    indexedLine = lineText;
     return indexed;
+  }
   indexedLine = lineText;
   indexed = {};
   if (!/[\uD800-\uDFFF]/.test(lineText))
@@ -60875,8 +60877,8 @@ var indexedBytes;
 function indexBytes(source) {
   if (source !== indexedSource) {
     indexedBytes = indexedBytes?.patch(source) ?? new ByteOffsetIndex(source);
-    indexedSource = source;
   }
+  indexedSource = source;
   return indexedBytes;
 }
 function activateByteIndex(index2) {
@@ -61145,15 +61147,23 @@ function refuse3(seam, key, refusal2) {
     seam.refused.set(key, [refusal2]);
 }
 var RESOLVER_CODES = /* @__PURE__ */ new Set(["include-not-found", "include-outside-root", "include-unreadable"]);
-var DEFAULT_MAX_RESOLVER_CALLS = 1e3;
 var DEFAULT_MAX_WARNINGS = 100;
 var ENGINE_MAX_DEPTH = 16;
+var ENGINE_MAX_BYTES = 8 * 1024 * 1024;
+var ENGINE_MAX_INCLUDES = 1e3;
+function effectiveLimit(value, ceiling = Infinity) {
+  if (typeof value !== "number" || !(value >= 0))
+    return void 0;
+  return Number.isInteger(value) || value === Infinity ? Math.min(value, ceiling) : void 0;
+}
 var NON_TEXT = /\0|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 function v2IncludeConfig(options, seam) {
   const resolver = options.resolver;
   if (!resolver)
     return void 0;
-  const maxCalls = options.maxResolverCalls ?? DEFAULT_MAX_RESOLVER_CALLS;
+  const maxCalls = effectiveLimit(options.maxResolverCalls, ENGINE_MAX_INCLUDES) ?? ENGINE_MAX_INCLUDES;
+  const maxDepth = effectiveLimit(options.maxDepth, ENGINE_MAX_DEPTH);
+  const maxBytes = effectiveLimit(options.maxBytes, ENGINE_MAX_BYTES);
   let calls = 0;
   const depths2 = /* @__PURE__ */ new Map();
   const root = options.sourcePath === void 0 ? [] : [options.sourcePath];
@@ -61196,7 +61206,7 @@ function v2IncludeConfig(options, seam) {
     if (seam) {
       if (!NON_TEXT.test(text2))
         seam.bytes += utf8Length(text2);
-      if (options.maxBytes !== void 0 && seam.bytes > options.maxBytes)
+      if (maxBytes !== void 0 && seam.bytes > maxBytes)
         seam.spent = true;
       if (result.watch !== void 0)
         seam.watch.set(result.id, result.watch);
@@ -61213,8 +61223,8 @@ function v2IncludeConfig(options, seam) {
   return {
     resolver: v2,
     ...options.sourcePath !== void 0 ? { file: options.sourcePath } : {},
-    ...options.maxDepth !== void 0 ? { depth: Math.min(options.maxDepth, ENGINE_MAX_DEPTH) } : {},
-    ...options.maxBytes !== void 0 ? { bytes: options.maxBytes } : {}
+    ...maxDepth !== void 0 ? { depth: maxDepth } : {},
+    ...maxBytes !== void 0 ? { bytes: maxBytes } : {}
   };
 }
 function resolveIncludes(source, options = {}) {
@@ -61381,9 +61391,11 @@ function walkNodes(root, visit4) {
       return;
     if (typed)
       ancestors.push(node);
-    for (const [name, child] of Object.entries(node))
-      if (name !== "pos" && name !== "attrs")
+    for (const name in node) {
+      const child = node[name];
+      if (typeof child === "object" && child !== null && name !== "pos" && name !== "attrs")
         walk(child);
+    }
     if (typed)
       ancestors.pop();
   };
@@ -62616,12 +62628,21 @@ var nodeIncludePaths = {
 };
 
 // node_modules/@markup-carve/carve-lsp/dist/include-settings.js
-function usableIncludeRoot(value) {
+function usableIncludeRoot(value, folder) {
   if (value.trim() === "")
     return { ignored: "blank" };
-  if (!import_node_path3.default.isAbsolute(value))
-    return { ignored: "relative" };
-  return { root: value };
+  if (import_node_path3.default.isAbsolute(value))
+    return { root: value };
+  if (folder === void 0)
+    return { ignored: "no-folder" };
+  try {
+    const root = (0, import_node_fs2.realpathSync)(import_node_path3.default.resolve(folder, value));
+    if (!(0, import_node_fs2.statSync)(root).isDirectory())
+      return { ignored: "missing" };
+    return contains2((0, import_node_fs2.realpathSync)(folder), root) ? { root } : { ignored: "outside" };
+  } catch {
+    return { ignored: "missing" };
+  }
 }
 function fsPath(uri) {
   if (!uri.startsWith("file:"))
@@ -62658,8 +62679,11 @@ function includeOptionsFor(input) {
   const documentPath = fsPath(input.uri);
   if (documentPath === void 0)
     return void 0;
-  const override = input.settings.includeRoot === void 0 ? void 0 : usableIncludeRoot(input.settings.includeRoot).root;
-  const declared = override ?? workspaceRootFor(documentPath, input.workspaceRoots);
+  const folder = workspaceRootFor(documentPath, input.workspaceRoots);
+  const relative = folder === void 0 ? void 0 : input.settings.folderRoots?.get(folder);
+  if (relative && usableIncludeRoot(relative.value, folder).root !== relative.root)
+    return void 0;
+  const declared = usableIncludeRoot(input.settings.includeRoot ?? "").root ?? relative?.root ?? folder;
   const configured = declared ?? (0, import_node_path3.dirname)(documentPath);
   let root;
   try {
@@ -62690,8 +62714,12 @@ function includeOptionsFor(input) {
   return options;
 }
 function previewIncludeOptionsFor(input) {
-  const configured = input.settings.includeRoot;
-  if (configured === void 0 || usableIncludeRoot(configured).root === void 0)
+  const documentPath = fsPath(input.uri);
+  if (documentPath === void 0)
+    return void 0;
+  const folder = workspaceRootFor(documentPath, input.workspaceRoots);
+  const relative = folder === void 0 ? void 0 : input.settings.folderRoots?.get(folder);
+  if (usableIncludeRoot(input.settings.includeRoot ?? "").root === void 0 && relative === void 0)
     return void 0;
   return includeOptionsFor(input);
 }
