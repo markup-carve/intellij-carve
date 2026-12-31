@@ -11,6 +11,7 @@ function replaceOnce(pattern, replacement) {
 }
 // xrefWinner: the first registered host of an id stays the winner.
 replaceOnce(/if \(!(known\d*) \|\| placeOf\d*\(winner\d*\) < placeOf\d*\(\1\)\)/, 'if (!$1)');
+if (source.match(/const \{ registered, written \} = this\.hostOrders\(\);/g)?.length !== 1) throw new Error('Review elect in carve-lsp');
 // elect: the same order between the hosts of one id.
 replaceOnce(/return first\d*\(pool\d*\.filter\(.*\), \((\w+), (\w+)\) => precedes\d*\((written\d*), \1\.pos, \2\.pos\)\);/, statement => statement
   .replace(/=> (precedes\d*)\(written\d*, (\w+)\.pos, (\w+)\.pos\)\);$/, '=> $2.heading === $3.heading ? $1(registered, $2.pos, $3.pos) : $2.heading);'));

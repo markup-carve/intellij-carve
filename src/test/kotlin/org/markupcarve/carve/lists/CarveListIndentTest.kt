@@ -201,6 +201,15 @@ class CarveListIndentTest {
     }
 
     @Test
+    fun `a selected sibling without an answer goes along with the item before it`() {
+        // carve-lsp 0.2.5 refuses to outdent line 2, which holds a block attached with a plus line.
+        val text = "- p\n  1. a\n  2. b\n  +\n  para\n"
+        val first = listOf(edit(1, 0, "1. ", 5), edit(2, 0, "   1. ", 5), edit(3, 0, " "), edit(4, 0, " "))
+        val answers = CarveListIndent.withoutSelectedSiblings(text, listOf(1, 2), listOf(first, emptyList()))
+        assertEquals(first, CarveListIndent.mergeEdits(answers))
+    }
+
+    @Test
     fun `a selected child still moves with its parent`() {
         for (text in listOf("- p\n  - a\n    - b\n", "> - p\n>   - a\n>     - b\n", "- p\n\t- a\n\t\t- b\n")) {
             val parent = listOf(edit(1, 0, "", 2), edit(2, 0, "", 2))

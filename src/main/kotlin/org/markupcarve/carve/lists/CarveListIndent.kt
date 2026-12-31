@@ -179,6 +179,7 @@ object CarveListIndent {
     /**
      * The answers for [lines] without the edits of siblings that are selected too. An outdented item
      * takes its following siblings along as children, but a selected sibling moves by its own answer.
+     * A sibling the server gave no edit for has to go along, or its line would become the item's text.
      */
     fun withoutSelectedSiblings(text: String, lines: List<Int>, answers: List<List<TextEdit>>): List<List<TextEdit>> {
         if (lines.size != answers.size) return answers
@@ -186,7 +187,8 @@ object CarveListIndent {
         val columns = lines.map { markerColumn(source.getOrElse(it) { "" }) }
         return answers.mapIndexed { index, answer ->
             // A nested item's marker sits right of its parent's, a sibling's does not.
-            val sibling = (index + 1 until lines.size).firstOrNull { columns[it] <= columns[index] }
+            val sibling = (index + 1 until lines.size)
+                .firstOrNull { answers[it].isNotEmpty() && columns[it] <= columns[index] }
                 ?: return@mapIndexed answer
             answer.filter { it.start.line < lines[sibling] }
         }
