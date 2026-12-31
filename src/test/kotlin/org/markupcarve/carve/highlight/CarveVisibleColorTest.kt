@@ -439,6 +439,9 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "- %%%\n  hidden\n  %%%\n  -{.a}{.b} # H" to "",
             "- %%%\n  - x\n  %%%\n- c" to "c",
             "- %%%\n  hidden\n- b\n  %%%\n  -{.a}{.b} # H" to "b",
+            "- 1. a\n\n*{.c} %%%\n  hidden\n  %%%\n- b" to "ab",
+            ":: T\n: %%%\n  # hidden\n  %%%\n# K" to "",
+            "[^f]: %%%\n  # hidden\n  %%%\n# K" to "",
             // The heading of a definition or a footnote goes on over deeper lines.
             ":: Term\n: # H\n   2. b" to "",
             ":: Term\n: # H\n   more *b*\n  p" to "p",
@@ -452,6 +455,9 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "[^f]: > # H\n# K" to ">#H",
             ":: T\n: > x\n# K" to ">x#K",
             "- > %% x\n  2. a" to "a",
+            "- [^a]: # v\n  2. x" to ":#v2.x",
+            "[^x]:# H\n# K" to ":#H#K",
+            "[^x]:\t# H\n# K" to "#H#K",
             "{.c}{#i}\n# H" to "",
             // Headings below markers that the grammar does not see.
             "1. [x] 1. a\n   b\n1. = H" to "ab",

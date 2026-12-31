@@ -207,8 +207,8 @@ object CarveMarkerScanner {
         // That is a heading, and the grammar has left it or never held it.
         var isHeading = false
         var lostHeading = false
-        // A line above holds markers that the grammar does not see, so it may miss that an item is one.
-        var hidMarks = false
+        // The outermost item of a line whose markers the grammar does not see, so that it may misread the items inside.
+        var hidIn: Box? = null
         // Column of the item or definition whose rest a comment without a closer hides, -1 for the document and MAX_VALUE for none.
         var hiddenBelow = Int.MAX_VALUE
         // Line of the next `%%%` fence of a length, kept so that many openers do not each search the rest of the text.
@@ -318,8 +318,8 @@ object CarveMarkerScanner {
                 if (depth == 0 && blanked[marks.first().marker.first]) spans += Span(range(lineStart + start, last.marker), CarveColors.LIST_MARKER)
                 hidden.forEach { hide(range(lineStart + start, it), ' ') }
                 // Without the items above, the grammar would open a bold there.
-                if (hidMarks && text[last.marker.first] == '*' && !last.attrs.isEmpty()) hide(range(lineStart + start, last.marker), CarveGrammarText.TEXT)
-                hidMarks = hidMarks || hidden.isNotEmpty()
+                if (hidIn != null && hidIn === outer.firstOrNull() && text[last.marker.first] == '*' && !last.attrs.isEmpty()) hide(range(lineStart + start, last.marker), CarveGrammarText.TEXT)
+                if (hidden.isNotEmpty() && depth == 0) hidIn = outer.firstOrNull()
             }
 
             fun headingLine(start: Int) {
@@ -334,6 +334,19 @@ object CarveMarkerScanner {
                 isHeading = true
                 lostHeading = defines || line.lastIndexOf('\t', textAt) >= 0
                 if (hiddenBelow == Int.MAX_VALUE && textAt < line.length) headingText(range(lineStart, textAt until line.length), lostHeading)
+            }
+
+            // A comment on the line of a marker ends with its item, also without a closer.
+            fun skipComment(text: String) {
+                val run = COMMENT_FENCE.find(text)?.groupValues?.get(1) ?: return
+                val marker = outer.lastOrNull()?.marker ?: return
+                val close = if (hiddenBelow == Int.MAX_VALUE) commentClose(index, run.length) else null
+                if (close == null || (index + 1..close).any { lines[it].first.isNotBlank() && indent(lines[it].first) <= marker }) {
+                    hideRest(Int.MAX_VALUE)
+                } else {
+                    skipUntil = close
+                    verbatim(lines[index + 1].second..lines[close].second + lines[close].first.length)
+                }
             }
 
             if (line.isNotBlank() && indent(line) <= hiddenBelow) hiddenBelow = Int.MAX_VALUE
@@ -787,17 +800,7 @@ object CarveMarkerScanner {
                 if (!quotedList) region.inQuote = false
                 val textAt = itemTextStart(line)
                 val itemText = line.substring(textAt)
-                COMMENT_FENCE.find(itemText)?.let {
-                    val marker = outer.last().marker
-                    val close = if (hiddenBelow == Int.MAX_VALUE) commentClose(index, it.groupValues[1].length) else null
-                    // The comment ends with its item, also without a closer.
-                    if (close == null || (index + 1..close).any { at -> lines[at].first.isNotBlank() && indent(lines[at].first) <= marker }) {
-                        hideRest(Int.MAX_VALUE)
-                    } else {
-                        skipUntil = close
-                        verbatim(lines[index + 1].second..lines[close].second + lines[close].first.length)
-                    }
-                }
+                skipComment(itemText)
                 val itemDiv = DIV.find(itemText)
                 if (itemDiv != null) divs.track(outer, itemText, itemDiv.groupValues[1].length)
                 val itemTerm = DESCRIPTION_TERM.containsMatchIn(itemText)
@@ -847,8 +850,11 @@ object CarveMarkerScanner {
                 val content = line.substring(definition.range.last + 1)
                 val held = content.substring(itemTextStart(content).coerceAtLeast(0))
                 proseDepth = QUOTE_PREFIX.find(held)?.value?.count { it == '>' } ?: 0
-                val heldHeading = HEADING.find(held)
-                if (!opensParagraph(held)) paragraphOpen = false
+                // A footnote label takes a space behind it.
+                val separated = content.startsWith(' ') || !line.startsWith('[')
+                val heldHeading = if (separated) HEADING.find(held) else null
+                if (separated && !opensParagraph(held)) paragraphOpen = false
+                if (separated) skipComment(held)
                 if (heldHeading != null) {
                     val textAt = line.length - held.length
                     headingColumn = column(line, textAt)
@@ -939,7 +945,7 @@ object CarveMarkerScanner {
     /** Whether [text] is paragraph text behind its quote marks and list markers, so that the paragraph may go on below it. */
     private fun opensParagraph(text: String): Boolean {
         var at = text.indexOfFirst { it != ' ' && it != '\t' }.coerceAtLeast(0)
-        while (true) at = CarveItemSyntax.stepAt(text, at)?.next ?: break
+        while (true) at = CarveItemSyntax.stepAt(text, at)?.takeIf { it.kind != Kind.DEFINITION }?.next ?: break
         val block = text.substring(at)
         return !(HEADING.containsMatchIn(block) || DIV.containsMatchIn(block) || DESCRIPTION_TERM.containsMatchIn(block) ||
             ATTRIBUTE_LINE.matches(block) || TABLE_ROW.containsMatchIn(block) || THEMATIC_BREAK.matches(block) || COMMENT_LINE.containsMatchIn(block))
