@@ -31,6 +31,7 @@ This release adds formatting shortcuts, paste conversion and link updates on ren
 - Bare web addresses keep closing parentheses and `#fragments` that belong to them (#411).
 - Text styles work on items that start with a bare dot, scroll sync no longer jumps to footnotes at the end of the page, and includes no longer get a "no resolver" warning when the language server is off (#404).
 - With LSP4IJ, go to definition, find references and rename follow included files and numbered cross-references the way they render (#394).
+- In the preview, `::: steps` counts from the number its list starts at instead of 1. The preview now uses the carve-css 0.2.3 styles (#396).
 
 ### Improvements
 
