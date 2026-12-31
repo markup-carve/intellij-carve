@@ -137,6 +137,18 @@ object NodeLocator {
         null
     }
 
+    /**
+     * Why the Node.js at [nodePath] cannot run the server, or null if it can. An older Node starts the server, then
+     * fails every analysis on missing built-ins (String.isWellFormed). An unreadable version is let through.
+     */
+    fun tooOldReason(nodePath: String): String? {
+        val version = version(nodePath) ?: return null
+        if (version >= MIN_VERSION) return null
+        return "Node.js $version at $nodePath is too old for the Carve language server, " +
+            "which needs Node.js $MIN_VERSION_TEXT or newer. " +
+            "Install a newer Node.js, or set its path in Settings | Tools | Carve."
+    }
+
     fun majorVersion(nodePath: String): Int? = version(nodePath)?.major
 
     /** Null for output that names no version, or a part above [KotlinVersion.MAX_COMPONENT_VALUE]. */

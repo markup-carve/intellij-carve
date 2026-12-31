@@ -89,6 +89,14 @@ try {
   if (!targets.some(t => (t.uri ?? t.targetUri) === linkUri && (t.range ?? t.targetRange).start.line === 0)) {
     fail('Fragment link definition does not resolve to the heading');
   }
+  // The preview engine links `</#id>` to the heading here, so the server has to as well.
+  const sharedUri = 'file:///smoke/shared-id.crv';
+  send({ method: 'textDocument/didOpen', params: { textDocument: {
+    uri: sharedUri, languageId: 'carve', version: 1,
+    text: '{#id}\n![a](a.png)\n^ Figure #: One\n\n{#id}\n= Head\n\nSee </#id>.\n',
+  } } });
+  const shared = [await request('textDocument/definition', { textDocument: { uri: sharedUri }, position: { line: 7, character: 8 } }) ?? []].flat();
+  if ((shared[0]?.range ?? shared[0]?.targetRange)?.start.line !== 5) fail(`Cross-reference does not resolve to the heading: ${JSON.stringify(shared)}`);
   const rowsUri = 'file:///smoke/rows.crv';
   const rows = '| a | 1 |\n| b | 2 | %% two\n| c | 3 |\n';
   send({ method: 'textDocument/didOpen', params: { textDocument: { uri: rowsUri, languageId: 'carve', version: 1, text: rows } } });

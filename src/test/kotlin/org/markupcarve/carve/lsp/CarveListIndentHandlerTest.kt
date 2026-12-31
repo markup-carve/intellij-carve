@@ -84,6 +84,15 @@ class CarveListIndentHandlerTest : BasePlatformTestCase() {
         assertEquals("- a\n- b", myFixture.editor.document.text)
     }
 
+    fun `test Shift+Tab moves every selected sibling`() {
+        fun lead(line: Int, text: String) = TextEdit(Position(line, 0), Position(line, 5), text)
+        backend.answer = { listOf(listOf(lead(1, "1. "), lead(2, "   1. ")), listOf(lead(2, "2. "))) }
+        myFixture.configureByText("x.crv", "- parent\n<selection>  1. a\n  2. b</selection>")
+        press(IdeActions.ACTION_EDITOR_UNINDENT_SELECTION)
+        assertEquals(listOf(listOf(1, 2) to Direction.OUTDENT), backend.requests)
+        assertEquals("- parent\n1. a\n2. b", myFixture.editor.document.text)
+    }
+
     fun `test a continuation line is not a list line and keeps the default Tab`() {
         myFixture.configureByText("x.crv", "- a\n  <caret>")
         press(IdeActions.ACTION_EDITOR_TAB)

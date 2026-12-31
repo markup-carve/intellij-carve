@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Test
 import java.nio.file.Files
 
@@ -50,6 +51,19 @@ class NodeLocatorTest {
         assertFalse(tooOld("v22.0.0\n"))
         assertFalse(tooOld("v24.0.0-nightly20250101\n"))
         assertEquals("${NodeLocator.MIN_VERSION.major}.${NodeLocator.MIN_VERSION.minor}", NodeLocator.MIN_VERSION_TEXT)
+    }
+
+    @Test
+    fun `an old Node is named with its version`() {
+        assumeFalse(System.getProperty("os.name").lowercase().contains("win"))
+        fun node(version: String) = Files.createTempFile("node", "").toFile().apply {
+            writeText("#!/bin/sh\necho $version\n")
+            setExecutable(true)
+        }.path
+        val reason = NodeLocator.tooOldReason(node("v20.18.3")).orEmpty()
+        assertTrue(reason, reason.startsWith("Node.js 20.18.3 at ") && "20.19 or newer" in reason)
+        assertNull(NodeLocator.tooOldReason(node("v20.19.0")))
+        assertNull(NodeLocator.tooOldReason("/nonexistent/node"))
     }
 
     @Test

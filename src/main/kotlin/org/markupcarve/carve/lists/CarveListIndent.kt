@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets
 object CarveListIndent {
 
     const val COMMAND = "carve.listIndent"
+    private const val TAB_WIDTH = 4
 
     enum class Direction(val wire: String) { INDENT("indent"), OUTDENT("outdent") }
 
@@ -37,9 +38,9 @@ object CarveListIndent {
     // text, while a bare marker right after Enter (`- `, `3. `) counts: the server reads it
     // as the item it becomes. Container leads (quotes, a footnote label, a description
     // colon) may precede it. `+` is the continuation marker, not a bullet.
-    private val LIST_ITEM = Regex(
-        """^(?:[ \t]*>[ \t]?)*(?:[ \t]*\[\^[^\]]*\]:[ \t]+|[ \t]*:[ \t]+)?[ \t]*$MARKER(?:[ \t]|$)""",
-    )
+    private const val MARKER_LEAD = """^(?:[ \t]*>[ \t]?)*(?:[ \t]*\[\^[^\]]*\]:[ \t]+|[ \t]*:[ \t]+)?[ \t]*"""
+    private val LIST_ITEM = Regex("""$MARKER_LEAD$MARKER(?:[ \t]|$)""")
+    private val LEAD = Regex(MARKER_LEAD)
     private val THEMATIC_BREAK = Regex("""^[ \t]*(?:>[ \t]*)*([-*_])(?:[ \t]*\1){2,}[ \t]*$""")
 
     // An opener may sit on a list or description marker line, a closer may not.
@@ -174,6 +175,27 @@ object CarveListIndent {
         }
         return DRIVE.replace(decoded) { "file:///${it.groupValues[1].lowercase()}:" }
     }
+
+    /**
+     * The answers for [lines] without the edits of siblings that are selected too. An outdented item
+     * takes its following siblings along as children, but a selected sibling moves by its own answer.
+     */
+    fun withoutSelectedSiblings(text: String, lines: List<Int>, answers: List<List<TextEdit>>): List<List<TextEdit>> {
+        if (lines.size != answers.size) return answers
+        val source = text.split(LINE_BREAK)
+        val columns = lines.map { markerColumn(source.getOrElse(it) { "" }) }
+        return answers.mapIndexed { index, answer ->
+            // A nested item's marker sits right of its parent's, a sibling's does not.
+            val sibling = (index + 1 until lines.size).firstOrNull { columns[it] <= columns[index] }
+                ?: return@mapIndexed answer
+            answer.filter { it.start.line < lines[sibling] }
+        }
+    }
+
+    private fun markerColumn(line: String): Int =
+        LEAD.find(line)?.value.orEmpty().fold(0) { column, char ->
+            if (char == '\t') column + TAB_WIDTH - column % TAB_WIDTH else column + 1
+        }
 
     /**
      * One edit from the per-line answers. Each answer was computed against the

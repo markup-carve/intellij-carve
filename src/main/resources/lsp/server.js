@@ -130315,7 +130315,7 @@ var CrossrefModel = class _CrossrefModel {
           if (this.reachesPos(winner.node.pos) !== reached)
             return;
           const known = winners.get(winner.id);
-          if (!known || placeOf3(winner) < placeOf3(known))
+          if (!known)
             winners.set(winner.id, winner);
         };
         for (const { id: anchor2, heading: heading5 } of this.headingAnchors())
@@ -130474,7 +130474,7 @@ var CrossrefModel = class _CrossrefModel {
     const reached = candidates3.filter(({ pos }) => this.reachesPos(pos));
     const pool3 = reached.length > 0 ? reached : candidates3;
     const id = first(pool3, (a2, b3) => a2.heading === b3.heading ? precedes(registered, a2.pos, b3.pos) : a2.heading)?.id;
-    return first(pool3.filter((candidate2) => candidate2.id === id), (a2, b3) => precedes(written, a2.pos, b3.pos));
+    return first(pool3.filter((candidate2) => candidate2.id === id), (a2, b3) => a2.heading === b3.heading ? precedes(registered, a2.pos, b3.pos) : a2.heading);
   }
   /** Whether a root node is the host `id` resolves to. */
   owns(id, node) {
