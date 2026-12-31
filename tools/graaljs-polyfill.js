@@ -26,6 +26,27 @@
       }
       return new Uint8Array(out);
     };
+    g.TextEncoder.prototype.encodeInto = function (str, target) {
+      var read = 0;
+      var written = 0;
+      while (read < str.length) {
+        var c = str.codePointAt(read);
+        var size = c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+        if (written + size > target.length) break;
+        read += size === 4 ? 2 : 1;
+        // A lone surrogate becomes U+FFFD.
+        if (c >= 0xd800 && c <= 0xdfff) c = 0xfffd;
+        if (size === 1) {
+          target[written++] = c;
+          continue;
+        }
+        target[written++] = ((0xf00 >> size) & 0xff) | (c >> (6 * (size - 1)));
+        for (var shift = 6 * (size - 2); shift >= 0; shift -= 6) {
+          target[written++] = 0x80 | ((c >> shift) & 0x3f);
+        }
+      }
+      return { read: read, written: written };
+    };
   }
   if (typeof g.TextDecoder === 'undefined') {
     g.TextDecoder = function TextDecoder() {};

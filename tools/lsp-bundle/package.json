@@ -5,7 +5,7 @@
     "@markup-carve/carve-lsp": "0.2.5"
   },
   "overrides": {
-    "@markup-carve/carve": "0.2.3"
+    "@markup-carve/carve": "0.2.5"
   },
   "devDependencies": {
     "esbuild": "0.28.2"

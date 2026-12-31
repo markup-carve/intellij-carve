@@ -157,6 +157,13 @@ class CarveImportTest {
     }
 
     @Test
+    fun `a column width after a column without one leaves no attribute line above the table`() {
+        val html = "<table><colgroup><col><col style=\"width:30%\"></colgroup><tr><td>a</td><td>b</td></tr></table>"
+        val carve = CarveConverter.importToCarve(html, CarveImportFormat.HTML).getOrThrow()
+        assertEquals("| a | b |\n", carve)
+    }
+
+    @Test
     fun `the action is registered in the project view and tools menus`() {
         val pluginXml = File("src/main/resources/META-INF/plugin.xml").readText()
         val action = pluginXml.substringAfter("<action id=\"Carve.ImportAsCarve\"").substringBefore("</action>")
