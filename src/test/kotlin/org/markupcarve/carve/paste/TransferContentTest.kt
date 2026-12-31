@@ -99,6 +99,14 @@ class TransferContentTest {
     }
 
     @Test
+    fun googleDocsCopyKeepsNestedBoldAndUnderline() {
+        val docs = "<b id=\"docs-internal-guid-1\" style=\"font-weight:normal\"><p>hello <b>world</b> " +
+            "<span style=\"text-decoration:underline\">again</span> <a href=\"/u\" style=\"text-decoration:none\">" +
+            "<span style=\"text-decoration:underline\">link</span></a></p></b>"
+        assertEquals("hello *world* {_again_} [link](/u)", paste(docs, "", ""))
+    }
+
+    @Test
     fun codeCopiedFromAnEditorStaysText() {
         fun read(html: String) = TransferContent.read(object : Transferable {
             override fun getTransferDataFlavors() = arrayOf(DataFlavor.fragmentHtmlFlavor, DataFlavor.stringFlavor)
@@ -117,6 +125,11 @@ class TransferContentTest {
                     "<pre style=\"background-color:#2b2b2b;color:#a9b7c6;\"><span>f</span>()</pre></body></html>",
             ),
         )
+        val pre = "<pre style=\"background-color:#eee\">x</pre>"
+        for (rich in listOf("$pre<p><a href=\"/u\">link</a></p>", "$pre<div>text</div>", " ".repeat(100_000) + "<p>x</p>")) {
+            assertNotNull(rich.take(60), read(rich))
+        }
+        assertNull(read("<!-- x -->\n".repeat(20_000) + pre))
         assertEquals("```\nf()\n```", requireNotNull(read("<pre style=\"color: rgb(0, 0, 0);\">f()</pre>")).convert(parent, "i"))
     }
 

@@ -87,12 +87,21 @@ internal sealed interface TransferContent {
         /** In characters, like the IDE's own paste size check; larger clipboards keep the default paste. */
         const val LIMIT = 1 shl 20
 
-        /** Source code copied from VS Code or another JetBrains IDE: colored text, not a rich document. */
-        private val EDITOR_COPY = Regex(
-            """^(?:\s|<!--.*?-->|<head>.*?</head>|</?(?:html|body|meta)\b[^>]*>)*""" +
-                """<(?:div\b[^>]*\bstyle="[^"]*\bwhite-space:\s*pre\s*[;"]|pre\s+style="background-color:#)""",
-            setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+        private val dotAll = setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
+        private val HTML_PREFIX = Regex("""\s+|<!--.*?-->|<head>.*?</head>|</?(?:html|body|meta)\b[^>]*>""", dotAll)
+        private val EDITOR_BLOCK = Regex(
+            """<(?:div\b[^>]*\bstyle="[^"]*\bwhite-space:\s*pre\s*[;"]|pre\s+style="background-color:#)""", dotAll,
         )
+        private val RICH_TAG = Regex("""<(?!/?(?:div|span|br|pre|body|html)\b|!--)[a-z]""", dotAll)
+
+        /** Source code copied from VS Code or another JetBrains IDE: colored text, not a rich document. */
+        private fun isEditorCopy(html: String): Boolean {
+            // A loop, since a repeated group in a regex overflows the stack on long input.
+            var start = 0
+            while (true) start = HTML_PREFIX.matchAt(html, start)?.range?.last?.plus(1) ?: break
+            return EDITOR_BLOCK.matchesAt(html, start) && RICH_TAG.find(html, start) == null &&
+                html.substringAfter("</pre>", "").replace(HTML_PREFIX, "").isEmpty()
+        }
 
         private val extensions = setOf("png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif")
 
@@ -140,7 +149,7 @@ internal sealed interface TransferContent {
                 if (length > LIMIT) return null
                 String(buffer, 0, length)
             }
-            return if (html.isBlank() || EDITOR_COPY.containsMatchIn(html)) null else Html(plain, html)
+            return if (html.isBlank() || isEditorCopy(html)) null else Html(plain, html)
         }
 
         private fun cells(plain: String, hasImage: Boolean): Cells? {

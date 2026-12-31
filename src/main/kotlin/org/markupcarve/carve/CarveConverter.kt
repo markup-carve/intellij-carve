@@ -319,9 +319,14 @@ object CarveConverter {
         (function (carve, html) {
           // Google Docs wraps a copy in a <b> that is not bold.
           var docs = /<b\b[^>]*\bid="docs-internal-guid[^>]*>/i;
-          if (docs.test(html)) html = html.replace(docs, '<div style="x:y">').replace(/<\/b>/gi, '</div>');
+          if (docs.test(html)) {
+            var end = html.lastIndexOf('</b>');
+            if (end > 0) html = html.slice(0, end) + '</div>' + html.slice(end + 4);
+            html = html.replace(docs, '<div style="x:y">');
+          }
           var marks = { strong: /font-weight\s*:\s*(?:bold|[6-9]00)\b/i, emphasis: /font-style\s*:\s*italic\b/i,
-            strike: /text-decoration(?:-line)?\s*:[^;]*\bline-through\b/i };
+            strike: /text-decoration(?:-line)?\s*:[^;]*\bline-through\b/i,
+            underline: /text-decoration(?:-line)?\s*:[^;]*\bunderline\b/i };
           function bare(node) {
             return Object.keys(node).every(function (key) { return key === 'type' || key === 'children'; });
           }
@@ -338,7 +343,7 @@ object CarveConverter {
             }
             if (node.dir === 'ltr' || node.dir === 'auto') delete node.dir;
             var add = node.type === 'span' ? Object.keys(marks).filter(function (type) {
-              return marks[type].test(style) && outer.indexOf(type) < 0;
+              return marks[type].test(style) && outer.indexOf(type) < 0 && (type !== 'underline' || outer.indexOf('link') < 0);
             }) : [];
             var inner = outer.concat(node.type, add);
             Object.keys(node).forEach(function (key) {
