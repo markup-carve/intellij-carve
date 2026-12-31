@@ -107,6 +107,11 @@ class TransferContentTest {
     }
 
     @Test
+    fun lineBreaksInsidePastedCodeStay() {
+        assertEquals("```\na\nb\n```\n\ntext", paste("<pre style=\"color: red\">a<br>b</pre><p>text</p>", "", ""))
+    }
+
+    @Test
     fun codeCopiedFromAnEditorStaysText() {
         fun read(html: String) = TransferContent.read(object : Transferable {
             override fun getTransferDataFlavors() = arrayOf(DataFlavor.fragmentHtmlFlavor, DataFlavor.stringFlavor)

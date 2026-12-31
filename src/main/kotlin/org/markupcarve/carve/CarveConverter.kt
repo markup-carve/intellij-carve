@@ -324,6 +324,8 @@ object CarveConverter {
             if (end > 0) html = html.slice(0, end) + '</div>' + html.slice(end + 4);
             html = html.replace(docs, '<div style="x:y">');
           }
+          // The importer drops a <br> inside <pre>, which would join the lines.
+          html = html.replace(/<pre\b[\s\S]*?<\/pre>/gi, function (pre) { return pre.replace(/<br\b[^>]*>/gi, '\n'); });
           var marks = { strong: /font-weight\s*:\s*(?:bold|[6-9]00)\b/i, emphasis: /font-style\s*:\s*italic\b/i,
             strike: /text-decoration(?:-line)?\s*:[^;]*\bline-through\b/i,
             underline: /text-decoration(?:-line)?\s*:[^;]*\bunderline\b/i };
