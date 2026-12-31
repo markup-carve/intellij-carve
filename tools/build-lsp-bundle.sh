@@ -87,6 +87,7 @@ if [ "$carve_version" = 0.2.3 ]; then
   node "$here/tools/patch-lsp-crossref.mjs" "$out"
 fi
 node "$here/tools/patch-lsp-copy.mjs" "$out"
+node "$here/tools/patch-lsp-list-indent.mjs" "$out"
 printf 'carve-lsp %s\ncarve-lsp-release v%s\ncarve-js commit %s\ncarve-js-release %s\n' \
   "$lsp_sha" "$lsp_version" "$carve_sha" "$carve_version" > "$(dirname "$out")/VERSION"
 node --check "$out"

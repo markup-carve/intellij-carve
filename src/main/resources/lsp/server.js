@@ -161008,7 +161008,17 @@ function continuationLead(lead) {
 var ITEM_MARKER = /^([-*.]|(?:[0-9]+|[A-Za-z]+)[.)])((?:\{[^}\n]*\})?[ \t]+)/;
 var CONTAINER_LEAD = /^(?:[ \t]*> ?)*(?:[ \t]*\[\^[^\]]*\]: +|[ \t]*: +)?/;
 var QUOTE_LEVEL = /^[ \t]*> ?/;
-function listIndentEdits(source, line2, direction) {
+function listIndentAnswers(source, lines, direction) {
+  const answers = lines.map(() => null);
+  const moving = new Set();
+  // From the last line up: an item has to know which siblings below it move on their own.
+  for (let at = lines.length - 1; at >= 0; at--) {
+    answers[at] = listIndentEdits(source, lines[at], direction, moving);
+    if (answers[at]) moving.add(lines[at]);
+  }
+  return answers;
+}
+function listIndentEdits(source, line2, direction, moving = new Set()) {
   const lines3 = sourceLines3(source);
   const text5 = lines3[line2];
   if (text5 === void 0)
@@ -161092,14 +161102,16 @@ function listIndentEdits(source, line2, direction) {
     const after = listTree(result.text);
     const moved2 = after?.get(line2);
     if (moved2 && moved2.parent?.key === parent.parent?.key && moved2.container === parent.container && keepsDescendants(tree, after, item2) && attachmentsKept(result.text) && !markerOffColumn(result.text, line2)) {
-      const adopted = adoptSiblings(completed, tree, item2, shape, result, attached);
-      return adopted && attachmentsKept(adopted.text) ? adopted.edits : result.edits;
+      const adopted = adoptSiblings(completed, tree, item2, shape, result, attached, moving);
+      return adopted && attachmentsKept(adopted.text) ? adopted.edits.filter((edit) => edit.range.start.line < adopted.stop) : result.edits;
     }
   }
   return null;
 }
-function adoptSiblings(lines3, before3, item2, shape, moved2, attached) {
+function adoptSiblings(lines3, before3, item2, shape, moved2, attached, moving) {
   const siblings2 = item2.list.items.slice(item2.list.items.indexOf(item2) + 1);
+  const stop = siblings2.find((sibling) => moving.has(sibling.line))?.line ?? Infinity;
+  if (siblings2[0]?.line === stop) return null;
   const own4 = listTree(moved2.text)?.get(item2.line);
   if (!own4 || siblings2.length === 0)
     return null;
@@ -161145,7 +161157,7 @@ function adoptSiblings(lines3, before3, item2, shape, moved2, attached) {
   const parent = after?.get(item2.line);
   if (tabbed && verbatimText(text5) !== verbatimText(lines3.join("\n")))
     return null;
-  return parent && keepsDescendants(before3, after, item2) && siblings2.every((sibling) => after.get(sibling.line)?.parent?.key === parent.key && keepsDescendants(before3, after, sibling)) ? { edits, text: text5 } : null;
+  return parent && keepsDescendants(before3, after, item2) && siblings2.every((sibling) => after.get(sibling.line)?.parent?.key === parent.key && keepsDescendants(before3, after, sibling)) ? { edits, text: text5, stop } : null;
 }
 function verbatimText(source) {
   const values = [];
@@ -161244,8 +161256,17 @@ function shiftLines(next, edits, item2, shape, delta, marker, attached, tabbed =
       at3 += quote6[0].length;
       level++;
     }
-    if (level < shape.quotes || text5.slice(at3).trim() === "")
+    if (level < shape.quotes) continue;
+    if (text5.slice(at3).trim() === "") {
+      const blank = text5.length - at3;
+      if (tabbed || shift2 === 0 || !/^ +$/.test(text5.slice(at3))) continue;
+      const added = shift2 > 0 && blank >= content2 ? shift2 : 0;
+      const removed = shift2 < 0 ? Math.max(0, Math.min(-shift2, blank - content2 - shift2)) : 0;
+      if (added === 0 && removed === 0) continue;
+      edits.push({ range: { start: { line: line2, character: at3 }, end: { line: line2, character: at3 + removed } }, newText: " ".repeat(added) });
+      next[line2] = text5.slice(0, at3) + " ".repeat(blank + added - removed);
       continue;
+    }
     const width = columns2(/^[ \t]*/.exec(text5.slice(at3))[0]) < content2 ? delta : shift2;
     if (width === 0 || tabbed && width < 0)
       continue;
@@ -183356,11 +183377,12 @@ ${reviewSummary(plan, true)}`);
   return { ...result, applied: applied2 };
 }
 function listIndent(args) {
-  const { uri, line: line2, direction } = args ?? {};
-  if (typeof uri !== "string" || typeof line2 !== "number" || direction !== "indent" && direction !== "outdent")
+  const { uri, line: line2, lines, direction } = args ?? {};
+  if (typeof uri !== "string" || !(Array.isArray(lines) ? lines.every(Number.isInteger) : typeof line2 === "number") || direction !== "indent" && direction !== "outdent")
     return null;
   const document = documents.get(uri);
-  return document ? listIndentEdits(document.getText(), line2, direction) : null;
+  if (!document) return null;
+  return Array.isArray(lines) ? listIndentAnswers(document.getText(), lines, direction) : listIndentEdits(document.getText(), line2, direction);
 }
 connection.onRequest(import_node2.HoverRequest.type, (params) => {
   const document = documents.get(params.textDocument.uri);

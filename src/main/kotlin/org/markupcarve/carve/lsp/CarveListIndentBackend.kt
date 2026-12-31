@@ -56,16 +56,12 @@ object Lsp4ijListIndentBackend : CarveListIndentBackend {
                 )
             }
             item.initializedServer.thenCompose { server ->
-                val perLine = lines.map { line ->
-                    val params = ExecuteCommandParams(
-                        CarveListIndent.COMMAND,
-                        listOf(CarveListIndent.arguments(uri, line, direction)),
-                    )
-                    server.workspaceService.executeCommand(params)
-                        .thenApply { CarveListIndent.parseEdits(it, uri) }
-                }
-                CompletableFuture.allOf(*perLine.toTypedArray())
-                    .thenApply { CarveListIndentBackend.Answer(perLine.map { it.join() }) }
+                val params = ExecuteCommandParams(
+                    CarveListIndent.COMMAND,
+                    listOf(CarveListIndent.arguments(uri, lines, direction)),
+                )
+                server.workspaceService.executeCommand(params)
+                    .thenApply { CarveListIndentBackend.Answer(CarveListIndent.parseAnswers(it, uri, lines.size)) }
             }
         }
 

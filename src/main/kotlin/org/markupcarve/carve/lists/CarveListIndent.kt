@@ -1,6 +1,7 @@
 package org.markupcarve.carve.lists
 
 import com.google.gson.Gson
+import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import java.net.URLDecoder
@@ -41,6 +42,7 @@ object CarveListIndent {
     private const val MARKER_LEAD = """^(?:[ \t]*>[ \t]?)*(?:[ \t]*\[\^[^\]]*\]:[ \t]+|[ \t]*:[ \t]+)?[ \t]*"""
     private val LIST_ITEM = Regex("""$MARKER_LEAD$MARKER(?:[ \t]|$)""")
     private val LEAD = Regex(MARKER_LEAD)
+    private val QUOTES = Regex("""^(?:[ \t]*> ?)*""")
     private val THEMATIC_BREAK = Regex("""^[ \t]*(?:>[ \t]*)*([-*_])(?:[ \t]*\1){2,}[ \t]*$""")
 
     // An opener may sit on a list or description marker line, a closer may not.
@@ -105,6 +107,20 @@ object CarveListIndent {
         addProperty("uri", uri)
         addProperty("line", line)
         addProperty("direction", direction.wire)
+    }
+
+    /** The arguments for a selection, which the bundled server answers per line (`tools/patch-lsp-list-indent.mjs`). */
+    fun arguments(uri: String, lines: List<Int>, direction: Direction): JsonObject = JsonObject().apply {
+        addProperty("uri", uri)
+        add("lines", JsonArray().apply { lines.forEach(::add) })
+        addProperty("direction", direction.wire)
+    }
+
+    /** The per-line answers for a selection of [count] lines, or none when the result has another shape. */
+    fun parseAnswers(result: Any?, uri: String, count: Int): List<List<TextEdit>> {
+        val json = result as? JsonElement ?: Gson().toJsonTree(result)
+        if (!json.isJsonArray || json.asJsonArray.size() != count) return emptyList()
+        return json.asJsonArray.map { parseEdits(it, uri) }
     }
 
     /**
@@ -184,20 +200,30 @@ object CarveListIndent {
     fun withoutSelectedSiblings(text: String, lines: List<Int>, answers: List<List<TextEdit>>): List<List<TextEdit>> {
         if (lines.size != answers.size) return answers
         val source = text.split(LINE_BREAK)
-        val columns = lines.map { markerColumn(source.getOrElse(it) { "" }) }
+        val places = lines.map { markerPlace(source.getOrElse(it) { "" }) }
         return answers.mapIndexed { index, answer ->
-            // A nested item's marker sits right of its parent's, a sibling's does not.
-            val sibling = (index + 1 until lines.size)
-                .firstOrNull { answers[it].isNotEmpty() && columns[it] <= columns[index] }
+            // A nested item's marker sits right of its parent's or in a further quote, a sibling's does not.
+            val sibling = (index + 1 until lines.size).firstOrNull {
+                answers[it].isNotEmpty() && places[it].quotes <= places[index].quotes &&
+                    places[it].column <= places[index].column
+            }
                 ?: return@mapIndexed answer
             answer.filter { it.start.line < lines[sibling] }
         }
     }
 
-    private fun markerColumn(line: String): Int =
-        LEAD.find(line)?.value.orEmpty().fold(0) { column, char ->
-            if (char == '\t') column + TAB_WIDTH - column % TAB_WIDTH else column + 1
-        }
+    private data class MarkerPlace(val quotes: Int, val column: Int)
+
+    /** The marker's column behind the quote markers, though tabs stop at columns of the whole line. */
+    private fun markerPlace(line: String): MarkerPlace {
+        val lead = LEAD.find(line)?.value.orEmpty()
+        val prefix = QUOTES.find(lead)?.value.orEmpty()
+        return MarkerPlace(prefix.count { it == '>' }, columns(lead) - columns(prefix))
+    }
+
+    private fun columns(lead: String): Int = lead.fold(0) { column, char ->
+        if (char == '\t') column + TAB_WIDTH - column % TAB_WIDTH else column + 1
+    }
 
     /**
      * One edit from the per-line answers. Each answer was computed against the

@@ -1,5 +1,6 @@
 package org.markupcarve.carve.lists
 
+import com.google.gson.Gson
 import com.google.gson.JsonParser
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -207,6 +208,42 @@ class CarveListIndentTest {
         val first = listOf(edit(1, 0, "1. ", 5), edit(2, 0, "   1. ", 5), edit(3, 0, " "), edit(4, 0, " "))
         val answers = CarveListIndent.withoutSelectedSiblings(text, listOf(1, 2), listOf(first, emptyList()))
         assertEquals(first, CarveListIndent.mergeEdits(answers))
+    }
+
+    @Test
+    fun `a selected sibling behind a shifted quote marker keeps its own answer`() {
+        // Answers of carve-lsp 0.2.5. The space before the second quote marker moves the item one column to the right.
+        val text = "> - p\n>   1. a\n >   2. b"
+        val first = listOf(edit(1, 2, "1. ", 7), edit(2, 3, "   1. ", 8))
+        val second = listOf(edit(2, 3, "2. ", 8))
+        val answers = CarveListIndent.withoutSelectedSiblings(text, listOf(1, 2), listOf(first, second))
+        assertEquals(first.take(1) + second, CarveListIndent.mergeEdits(answers))
+    }
+
+    @Test
+    fun `a selected item in a quote inside the item still moves with it`() {
+        val text = "- p\n  - a\n    > - x\n    > - y\n"
+        val parent = listOf(edit(1, 0, "", 2), edit(2, 0, "", 2), edit(3, 0, "", 2))
+        val quoted = listOf(edit(3, 6, "  "))
+        val answers = CarveListIndent.withoutSelectedSiblings(text, listOf(1, 3), listOf(parent, quoted))
+        assertEquals(parent, answers.first())
+    }
+
+    @Test
+    fun `a selection is one request with one answer per line`() {
+        assertEquals(
+            """{"uri":"file:///a.crv","lines":[1,2],"direction":"outdent"}""",
+            CarveListIndent.arguments("file:///a.crv", listOf(1, 2), Direction.OUTDENT).toString(),
+        )
+        val json = JsonParser.parseString(
+            """[[{"range":{"start":{"line":1,"character":0},"end":{"line":1,"character":2}},"newText":""}],null]""",
+        )
+        val answers = listOf(listOf(edit(1, 0, "", 2)), emptyList())
+        assertEquals(answers, CarveListIndent.parseAnswers(json, "file:///a.crv", 2))
+        // LSP4J hands over plain collections in some versions.
+        assertEquals(answers, CarveListIndent.parseAnswers(Gson().fromJson(json, Any::class.java), "file:///a.crv", 2))
+        assertEquals(emptyList<List<TextEdit>>(), CarveListIndent.parseAnswers(json, "file:///a.crv", 3))
+        assertEquals(emptyList<List<TextEdit>>(), CarveListIndent.parseAnswers(null, "file:///a.crv", 2))
     }
 
     @Test

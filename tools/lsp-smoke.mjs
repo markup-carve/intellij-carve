@@ -97,6 +97,52 @@ try {
   } } });
   const shared = [await request('textDocument/definition', { textDocument: { uri: sharedUri }, position: { line: 7, character: 8 } }) ?? []].flat();
   if ((shared[0]?.range ?? shared[0]?.targetRange)?.start.line !== 1) fail(`Cross-reference does not resolve to the figure: ${JSON.stringify(shared)}`);
+  // The preview engine expands a snippet inside a caption, so its cross-reference counts as a reference.
+  const captionUri = 'file:///smoke/caption-snippet.crv';
+  send({ method: 'textDocument/didOpen', params: { textDocument: {
+    uri: captionUri, languageId: 'carve', version: 1,
+    text: '{$ref}: </#X>\n\n= X\n\n![pic](pic.png)\n^ Figure #: {{ $ref }}',
+  } } });
+  const captionRefs = await request('textDocument/references', {
+    textDocument: { uri: captionUri }, position: { line: 2, character: 2 }, context: { includeDeclaration: false },
+  }) ?? [];
+  if (captionRefs.length !== 1 || captionRefs[0].range.start.line !== 0) fail(`Caption snippet reference is missing: ${JSON.stringify(captionRefs)}`);
+  let listCount = 0;
+  async function outdent(text, lines) {
+    const uri = `file:///smoke/list-${listCount++}.crv`;
+    send({ method: 'textDocument/didOpen', params: { textDocument: { uri, languageId: 'carve', version: 1, text } } });
+    return request('workspace/executeCommand', { command: 'carve.listIndent', arguments: [{ uri, lines, direction: 'outdent' }] });
+  }
+  function applied(text, edits) {
+    const rows = text.split('\n');
+    for (const { range, newText } of [...edits].sort((a, b) => b.range.start.line - a.range.start.line)) {
+      const row = rows[range.start.line];
+      rows[range.start.line] = row.slice(0, range.start.character) + newText + row.slice(range.end.character);
+    }
+    return rows.join('\n');
+  }
+  // One answer per selected line, each up to the next selected sibling that moves on its own.
+  const many = '- parent\n' + Array.from({ length: 180 }, (_, index) => `  ${index + 1}. item\n`).join('');
+  const manyAnswers = await outdent(many, Array.from({ length: 180 }, (_, index) => index + 1));
+  if (manyAnswers?.length !== 180 || manyAnswers.some(answer => answer?.length !== 1)) {
+    fail(`Outdent of 180 selected siblings answers with ${JSON.stringify(manyAnswers)?.length} characters`);
+  }
+  const quoted = '> - p\n>   1. a\n >   2. b\n>   3. c\n';
+  const quotedAnswers = await outdent(quoted, [1, 2]);
+  if (applied(quoted, (quotedAnswers ?? []).flat().filter(Boolean)) !== '> - p\n> 1. a\n > 2. b\n>    1. c\n') {
+    fail(`Selected siblings with a shifted quote marker do not both move: ${JSON.stringify(quotedAnswers)}`);
+  }
+  // Whitespace inside a fence moves with the fence, or it would become part of the code.
+  for (const [before, after] of [
+    ['1. parent\n   - a\n   - b\n     ```\n     x\n     \n       \n     y\n     ```\n',
+      '1. parent\n- a\n  - b\n    ```\n    x\n    \n      \n    y\n    ```\n'],
+    ['- parent\n  1. a\n  2. b\n     ```\n     x\n       \n     y\n     ```\n',
+      '- parent\n1. a\n   1. b\n      ```\n      x\n        \n      y\n      ```\n'],
+  ]) {
+    const answers = await outdent(before, [1]);
+    const moved = applied(before, (answers ?? []).flat().filter(Boolean));
+    if (moved !== after) fail(`Outdent changes the code of a sibling: ${JSON.stringify(moved)}`);
+  }
   const rowsUri = 'file:///smoke/rows.crv';
   const rows = '| a | 1 |\n| b | 2 | %% two\n| c | 3 |\n';
   send({ method: 'textDocument/didOpen', params: { textDocument: { uri: rowsUri, languageId: 'carve', version: 1, text: rows } } });
