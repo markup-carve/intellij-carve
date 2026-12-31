@@ -73,6 +73,15 @@ class TransferContentTest {
     }
 
     @Test
+    fun tabIndentedTextStaysText() {
+        for (text in listOf("\tfoo()", "\tif (a)\n\treturn b\n", "\ta\tb\n\tc\td")) {
+            assertNull(text, TransferContent.read(StringSelection(text)))
+        }
+        val crosstab = TransferContent.read(StringSelection("\tQ1\nNorth\t120"))
+        assertTrue(crosstab is TransferContent.Cells)
+    }
+
+    @Test
     fun cellsCannotBecomeSpansOrComments() {
         val content = requireNotNull(TransferContent.read(StringSelection("A\tB\n2\t<\n3\tabc %% remainder")))
         val html = CarveConverter.toHtml(requireNotNull(content.convert(parent, "images")))

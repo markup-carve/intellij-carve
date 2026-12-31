@@ -141,7 +141,8 @@ internal sealed interface TransferContent {
             if ('\t' !in plain) return null
             val rows = plain.removeSuffix("\n").split('\n').map { it.split('\t') }
             if (rows.first().size < 2 || rows.any { it.size != rows.first().size }) return null
-            if (rows.all { row -> row.all { it.isBlank() } }) return null
+            // An empty first column is indented text, such as code copied from a terminal.
+            if (rows.all { it.first().isBlank() }) return null
             return Cells(plain, rows)
         }
     }
