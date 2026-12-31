@@ -350,6 +350,7 @@ object CarveConverter {
             var inner = outer.concat(node.type, add);
             Object.keys(node).forEach(function (key) {
               var list = node[key];
+              if (list && list.type) { clean(list, inner); return; }
               if (!Array.isArray(list) || key === 'extensions') return;
               var out = [];
               list.forEach(function (child) {

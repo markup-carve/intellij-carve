@@ -107,6 +107,18 @@ class TransferContentTest {
     }
 
     @Test
+    fun captionsLoseTheirStylesToo() {
+        val text = "<b style=\"color: red\">A</b> <a href=\"/u\" style=\"color: red\">link</a>"
+        for (html in listOf(
+            "<figure><img src=\"a.png\" alt=\"a\"><figcaption style=\"color: red\">$text</figcaption></figure>",
+            "<table><caption style=\"color: red\">$text</caption><tr><td>1</td></tr></table>",
+        )) {
+            val carve = paste(html, "", "")
+            assertTrue(carve, "*A* [link](/u)" in carve && "style" !in carve)
+        }
+    }
+
+    @Test
     fun lineBreaksInsidePastedCodeStay() {
         assertEquals("```\na\nb\n```\n\ntext", paste("<pre style=\"color: red\">a<br title=\"x > y\">b</pre><p>text</p>", "", ""))
     }
