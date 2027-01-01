@@ -79,10 +79,10 @@ object CarveMarkerScanner {
     // Each `>` needs its space: `>+`, `>>+`, `> >+` and `>> +` are text (markup-carve/carve#3421).
     // `1. [ ] +` is text.
     private val FIRST_BLOCK_PLUS = LinePattern(
-        """^[ \t]*(?:(?:[-*][ \t]+(?:\[[ xX_/>!?-]\][ \t]+)?|$ORDERED_MARK[ \t]+|> |: [ \t]*|\[\^[^\]\n]+\]: [ \t]*))++(\+)[ \t]*$""",
+        """^[ \t]*(?:(?:[-*](?: \[[ xX_/>!?-]\][ \t]+|[ \t]+)|$ORDERED_MARK[ \t]+|> |: [ \t]*|\[\^[^\]\n]+\]: [ \t]*))++(\+)[ \t]*$""",
         { line, at -> line.indexOf('+', at) >= 0 },
     )
-    private val OPENER_STEP = Regex("""(?:([-*])[ \t]+(?:\[[ xX_/>!?-]\][ \t]+)?|($ORDERED_MARK)[ \t]+|(>)(?: |$)|(:|\[\^[^\]\n]+\]:) [ \t]*)""")
+    private val OPENER_STEP = Regex("""(?:([-*])(?: \[[ xX_/>!?-]\][ \t]+|[ \t]+)|($ORDERED_MARK)[ \t]+|(>)(?: |$)|(:|\[\^[^\]\n]+\]:) [ \t]*)""")
     private val CONTINUATION_ROW = LinePattern("""^\s*\+.*(?<!\\)(?:\\\\)*+\|""", "+")
     // A table row opens AND closes with a pipe; trailing attributes may follow the closer.
     // `| a | b` and `a | b |` are paragraphs in carve-js, and so is prose like `choose a | b`.

@@ -994,6 +994,18 @@ class CarveMarkerScannerTest {
         )) assertHeadingBelow(above)
     }
 
+    /** C2-B-046: a box behind further spaces is text, and so is the `+` behind it. */
+    @Test
+    fun aPlusBehindABoxThatIsTextIsText() {
+        val fence = "```" to CarveColors.FENCE_MARKER
+        for (head in listOf("- +", "-  +", "- [x] +", "- [x]  +", "-  [x] +", "1. -  [x] +", ": -  [x] +")) {
+            val source = (if (head[0] == ':') ":: T\n" else "") + "$head\n```\nb\n```\n"
+            val opens = Regex("<pre>.*</(?:li|dd)>", RegexOption.DOT_MATCHES_ALL).containsMatchIn(CarveConverter.toHtml(source))
+            assertEquals(source, opens, covered(source).any { it.first == "+" })
+            assertEquals(source, 2, covered(source).count { it == fence })
+        }
+    }
+
     /** C2-B-236: an id or another part that is no attribute makes no snippet definition. */
     @Test
     fun aHeadingBelowASnippetDefinitionWithAnIdIsText() {
