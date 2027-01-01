@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.markupcarve.carve.CarveConverter
 
 class CarveMarkerScannerTest {
 
@@ -968,6 +969,18 @@ class CarveMarkerScannerTest {
         for (lang in listOf("c#", "f#", "asp.net", "text/html")) {
             assertEquals(lang, fences(2), covered("```$lang\n# code\n```\n"))
         }
+    }
+
+    /** Whether a `# H` below [above] is a heading, as the scanner colors it and as the bundled engine renders it. */
+    private fun assertHeadingBelow(above: String) {
+        val source = "$above\n# H\n"
+        assertEquals(source, "<h1" in CarveConverter.toHtml(source), CarveColors.HEADING_MARKER in covered(source).map { it.second })
+    }
+
+    /** A tab is no space behind `:`, `::` or a footnote label, so the line is a paragraph. */
+    @Test
+    fun aTabBehindADefinitionMarkerMakesText() {
+        for (above in listOf(":: T\n:\tx", ":: T\n: \tx", ":\tx", "::\tT", ":: \tT", ":: T\n: d\n\n:\tx", "[^1]:\tx", "[^1]: \tx")) assertHeadingBelow(above)
     }
 
     @Test
