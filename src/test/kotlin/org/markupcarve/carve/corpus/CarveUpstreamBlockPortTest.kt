@@ -1,5 +1,6 @@
 package org.markupcarve.carve.corpus
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -178,6 +179,14 @@ class CarveUpstreamBlockPortTest {
         }
         assertLacks(":: T\n: . . x\n", ". . x", marker)
         assertHas(":: T\n: - [x] y\n", "[x]", "keyword.control.task-list.carve")
+    }
+
+    /** C2-B-202: a path in curly quotes may hold spaces. */
+    @Test
+    fun anIncludePathInCurlyQuotesIsOnePath() {
+        for (path in listOf("“a b.crv”", "“a}} #b @c”", "\"a b.crv\"", "a.crv")) assertHas("{{ $path @x:1 }}\n", path, "string.other.link.include.carve")
+        val scopes = CarveTextMateTokenizer.tokenize("{{ “a b.crv” }}\n").filter { "string.other.link.include.carve" in it.scope }
+        assertEquals("“a b.crv”", scopes.joinToString("") { it.text })
     }
 
     /** C2-I-036: a block glued to an inline is its attributes, in a heading too. */
