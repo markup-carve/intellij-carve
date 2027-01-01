@@ -6,6 +6,7 @@ import com.intellij.openapi.util.TextRange
 import org.markupcarve.carve.highlight.CarveItemSyntax.AFTER_MARKER
 import org.markupcarve.carve.highlight.CarveItemSyntax.ATTRS
 import org.markupcarve.carve.highlight.CarveItemSyntax.ATTR_BLOCK
+import org.markupcarve.carve.highlight.CarveItemSyntax.ATTR_ITEM
 import org.markupcarve.carve.highlight.CarveItemSyntax.BARE_DOT
 import org.markupcarve.carve.highlight.CarveItemSyntax.INITIAL_MARK
 import org.markupcarve.carve.highlight.CarveItemSyntax.Kind
@@ -120,12 +121,20 @@ object CarveMarkerScanner {
     private val DESCRIPTION = LinePattern("""^[ \t]*: """, ":")
     // Descriptions and footnotes, whose text is a paragraph.
     private val DEFINITION = LinePattern("""^[ \t]*(?:: |\[\^[^\]\n]+\]:(?!\t))""", ":[")
-    // An include, a snippet or a `::name[]` alone on its line is a block of its own. Their inside is not checked.
-    private val STANDALONE = LinePattern("""^[ \t]*(?:\{\{ [^{}\n]*+\}\}|::[A-Za-z_][-0-9A-Za-z_]*+\[.*\](?:$ATTRS)?)[ \t]*$""", "{:")
+    // A snippet use (C2-B-237) or an include (C2-B-201) alone on its line is a block of its own.
+    private val DIRECTIVE = LinePattern(
+        """^[ \t]*\{\{ +(?:\$[0-9A-Za-z_][-0-9A-Za-z_]*+|(?!\$[0-9A-Za-z_][-0-9A-Za-z_]*+ +\}\})(?:"(?:[^"\\\n]|\\.)*+"|[^#@}\s"][^#@}\s]*+)""" +
+            """(?: *#[0-9A-Za-z_][-0-9A-Za-z_]*+)?(?: *@[A-Za-z_][-0-9A-Za-z_]*+(?::(?:"(?:[^"\\\n]|\\.)*+"|'(?:[^'\\\n]|\\.)*+'|[^\s}@]++))?+)*+) +\}\}[ \t]*$""",
+        "{",
+    )
+    private val LEAF_OPEN = LinePattern("""^[ \t]*::(?:[A-Za-z_][-0-9A-Za-z_]*[0-9A-Za-z]|[A-Za-z])\[""", ":")
+    private val LEAF_END = Regex("""(?:\{ *\}|$ATTR_BLOCK)*+[ \t]*$""")
+    // An id makes no snippet definition (C2-B-236).
+    private const val SNIPPET_ITEM = "(?!#)$ATTR_ITEM"
     // A link reference, an abbreviation or a snippet definition is no paragraph, except in a div.
     private val REFERENCE = LinePattern(
         """^(?:\[(?!\^)(?! *\])[^\]\n]+\]: +\S+(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?(?:[ \t]+$ATTR_BLOCK)?[ \t]*$|\*\[[^\]\n]+\]: [ \t]*\S|""" +
-            """\{\$[^{}\n]++\}(?:\{[^{}\n]*+\})?+: +\S)""",
+            """\{\$[0-9A-Za-z_][-0-9A-Za-z_]*+(?:(?: +$SNIPPET_ITEM)++ *)?+\}(?:\{ *$SNIPPET_ITEM(?: +$SNIPPET_ITEM)*+ *\})*+: [ \t]*[^ \t])""",
         "[*{",
     )
     private val ATTRIBUTE_LINE = LinePattern("""^[ \t]*$ATTRS[ \t]*$""", "{")
@@ -742,7 +751,7 @@ object CarveMarkerScanner {
                 val itemHeading = body.substring(0, textAt).isNotBlank() && !lazyBody && HEADING.containsMatchIn(bodyText)
                 quotedHeading = itemHeading
                 val bodyIsText = body.isNotBlank() && heading == null && !itemHeading && DIV.find(bodyText) == null && !bodyTerm &&
-                    !THEMATIC_BREAK.matches(bodyText) && (paragraphOpen || !(ATTRIBUTE_LINE.matches(bodyText) || STANDALONE.matches(bodyText) || COMMENT_LINE.containsMatchIn(bodyText)))
+                    !THEMATIC_BREAK.matches(bodyText) && (paragraphOpen || !(ATTRIBUTE_LINE.matches(bodyText) || isStandalone(bodyText) || COMMENT_LINE.containsMatchIn(bodyText)))
                 paragraphOpen = quoteIsText || bodyIsText ||
                     (lazyBody && DIV.find(body) == null && !THEMATIC_BREAK.matches(body))
                 val beginsHere = proseDepth == 0 || (textAt > 0 && !lazyBody)
@@ -848,7 +857,7 @@ object CarveMarkerScanner {
                 if (line[0] == '*') { headingColumn = 0; isHeading = false }
                 continue
             }
-            val standalone = !paragraphOpen && STANDALONE.matches(line)
+            val standalone = !paragraphOpen && isStandalone(line)
             // A `+` right below an item's heading, table or attributes still belongs to the item.
             val plusInItem = lonePlus != null && (openHeading >= 0 || plusAttaches) && !plusBelowTerm && !line[0].isWhitespace() &&
                 followerAttaches(lines, index + 1, 0, indent(line), listOk = true)
@@ -967,7 +976,27 @@ object CarveMarkerScanner {
         while (true) at = CarveItemSyntax.stepAt(text, at)?.takeIf { it.kind != Kind.DEFINITION }?.next ?: break
         val block = text.substring(at)
         return !(HEADING.containsMatchIn(block) || DIV.containsMatchIn(block) || DESCRIPTION_TERM.containsMatchIn(block) ||
-            ATTRIBUTE_LINE.matches(block) || STANDALONE.matches(block) || TABLE_ROW.containsMatchIn(block) || THEMATIC_BREAK.matches(block) || COMMENT_LINE.containsMatchIn(block))
+            ATTRIBUTE_LINE.matches(block) || isStandalone(block) || TABLE_ROW.containsMatchIn(block) || THEMATIC_BREAK.matches(block) || COMMENT_LINE.containsMatchIn(block))
+    }
+
+    /** Whether [line] is a block of its own: a snippet use, an include or a leaf extension `::name[label]` (C2-B-239). */
+    private fun isStandalone(line: String): Boolean {
+        if (DIRECTIVE.matches(line)) return true
+        var at = LEAF_OPEN.find(line)?.range?.last?.plus(1) ?: return false
+        var depth = 1
+        while (depth > 0) {
+            when (line.getOrNull(at) ?: return false) {
+                '\\' -> at++
+                '[' -> depth++
+                ']' -> depth--
+                '`' -> {
+                    val run = BACKTICKS.matchAt(line, at)!!.value
+                    at = BACKTICKS.findAll(line, at + run.length).firstOrNull { it.value == run }?.range?.last ?: (at + run.length - 1)
+                }
+            }
+            at++
+        }
+        return at <= line.length && LEAF_END.matchesAt(line, at)
     }
 
     /** Whether [text], the first line of a block, takes a caption on the line below. */
