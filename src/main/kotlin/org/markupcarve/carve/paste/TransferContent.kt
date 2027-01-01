@@ -111,12 +111,16 @@ internal sealed interface TransferContent {
         )
         private val BODY = Regex("""<body\b""", RegexOption.IGNORE_CASE)
 
+        /** A comment, or an opening or closing tag of the element, whose slash is the group. */
+        private val GOOGLE_SHEET = Regex("""(?is)<!--(?:.*?-->|.*)|<(/?)google-sheets-html-origin(?=[\s>])""")
+
         /** Whether the [document] around [fragment] is a sheet: Excel marks the head, Google an element of the body. */
         private fun marksSheet(document: String, fragment: String): Boolean {
             if (SPREADSHEET.containsMatchIn(document.split(BODY, 2).first())) return true
-            val before = document.substringBefore("<!--StartFragment", document.substringBefore(fragment))
-            return before.lastIndexOf("<google-sheets-html-origin", ignoreCase = true) >
-                before.lastIndexOf("</google-sheets-html-origin", ignoreCase = true)
+            var start = document.indexOf("<!--StartFragment")
+            if (start < 0 && fragment.isNotEmpty()) start = document.indexOf(fragment)
+            if (start < 0) return false
+            return GOOGLE_SHEET.findAll(document.substring(0, start)).lastOrNull { it.groups[1] != null }?.groupValues?.get(1) == ""
         }
 
         private val extensions = setOf("png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif")

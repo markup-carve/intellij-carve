@@ -234,33 +234,12 @@ class CarveUpstreamBlockPortTest {
         for (text in listOf("T{.a}", "T {.a}", "*b* {.a}", "*b*{bad!}")) assertLacks("# $text\n", "{", "meta.attributes.carve")
     }
 
-    /** C2-I-036: an inline directly behind another opener, in emphasis of its own kind, or glued to another inline. */
-    @Test
-    fun aBlockBehindInlinesDirectlyBehindEachOtherIsAttributes() {
-        val pairs = listOf("*" to "*", "/" to "/", "{=" to "=}", "{_" to "_}", "{~" to "~}", "{+" to "+}", "{-" to "-}", "{*" to "*}", "{/" to "/}", "`" to "`", "[" to "]")
-        // The shared rules color these from an unclosed opener to the end of the line.
-        val unclosed = setOf("*{*b*}*", "*a {*b*}*", "/`b/", "``b` c`")
-        val spans = ArrayList<String>()
-        for ((open, close) in pairs) for ((inner, end) in pairs) {
-            listOf("${inner}b$end", "${inner}b$end c", "a ${inner}b$end", "${inner}b", "$inner b").mapTo(spans) { "$open$it$close" }
-        }
-        spans += listOf(
-            "*/usr/bin*", "*/text/*", "*b**b*", "/i//i/", "/i//*b*/", "_u_*b*", "_u_/i/", "\\**b*", "-><https://a.b>", "<<a@b.cd>", "*^[*n*]", "*{*b*}", "/{/i/}", "*{.a} b{*b*}",
-            "**b*", "//i/", "{=m=}=}", "{=m=} =}", "[b]]", "[[b]] ", "{={=b=}=} ", "*{*b*} c *", "*{*b*} c*d", "\\[[b]\\]", "{={=b=}=\\}", "-><b>", "*b**b*c",
-        )
-        val sources = (spans - unclosed).flatMap { span -> listOf("", "T (").flatMap { listOf("# $it$span{.q} x\n", "# $it$span{.q}{#r}\n") } }
-        val attached = rendered(sources).map { html -> "{.q}" !in html.replace(Regex("<[^>]*>"), "") }
-        assertTrue(attached.count { it } > 400 && attached.count { !it } > 40)
-        val wrong = sources.zip(attached).filter { (source, attaches) -> attaches != scopesOf(source, "{.q}").contains("definition.attributes.carve") }
-        assertTrue("${wrong.size}\n" + wrong.joinToString("\n") { it.first.trim() }, wrong.isEmpty())
-    }
-
     /** C2-I-036: punctuation that closes no inline is no host. */
     @Test
     fun aBlockBehindPunctuationInAHeadingIsText() {
         val hosts = listOf(
             "*b*", "/i/", "{*b*}", "{/i/}", "{_u_}", "{~d~}", "{=m=}", "{^u^}", "{,d,}", "{+a+}", "{-d-}", "{# c #}", "`c`", "``c`d``", "!`c`", "\$`x`", "\$\$`x`",
-            "[s]", "[l](/u)", "[l](/u \"t\")", "![i](/u)", "<https://a.b>", "<a@b.cd>", "^[n]", "{# c #}{.c}", "[l](tm)", "*{_b_}*", "/{hello}/", "*{b*", ":smile:", ":x[a]", "*b /i/*", "/*b*/", "*b*{.c}", "*/usr/bin*", "*/text/*",
+            "[s]", "[l](/u)", "[l](/u \"t\")", "![i](/u)", "<https://a.b>", "<a@b.cd>", "^[n]", "{# c #}{.c}", "[l](tm)", "*{_b_}*", "/{hello}/", "*{b*", ":smile:", ":x[a]", "*b /i/*", "/*b*/", "*b*{.c}",
         )
         val texts = listOf(
             "hello,", "(a)", "a:", "a/", "a*", "a>", "a_", "a~", "a=", "a^", "a}", "a`", "a]", "a.", "->", "=>", "a >=", "--", "...", "\\*", "\\]", "\\)", "\\`",

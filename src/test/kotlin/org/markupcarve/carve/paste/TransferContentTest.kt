@@ -240,9 +240,14 @@ class TransferContentTest {
         for (body in listOf("<google-sheets-html-origin><!--StartFragment-->$table<!--EndFragment--></google-sheets-html-origin>", "<google-sheets-html-origin>$table")) {
             assertTrue(body, clip("<html><body>$body</body></html>", table) is TransferContent.Cells)
         }
-        for (body in listOf("<google-sheets-html-origin>x</google-sheets-html-origin>$table", "$table<google-sheets-html-origin>x")) {
+        for (body in listOf(
+            "<google-sheets-html-origin>x</google-sheets-html-origin>$table", "$table<google-sheets-html-origin>x",
+            "<!--<google-sheets-html-origin>-->$table", "<google-sheets-html-originator>$table</google-sheets-html-originator>",
+        )) {
             assertTrue(body, clip("<html><body>$body</body></html>", table) is TransferContent.Html)
         }
+        // A fragment that the page spells in another way has no place in it.
+        assertTrue(clip("<html><body>$table<google-sheets-html-origin>x</body></html>", "$table\n") is TransferContent.Html)
         val marks = "<p>urn:schemas-microsoft-com:office:excel Excel.Sheet</p><a href=\"/Excel.Sheet\">x</a>"
         val about = "<td title=\"Excel.Sheet\">1</td><td>urn:schemas-microsoft-com:office:excel</td>"
         for ((all, part) in listOf("<html><body>$marks$table</body></html>" to table, "" to "$marks<table><tr>$about</tr></table>")) {
