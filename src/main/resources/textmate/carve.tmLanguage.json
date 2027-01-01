@@ -502,6 +502,34 @@
         }
       ]
     },
+    "heading-glued-host": {
+      "comment": "An inline that is a region, or an autolink, with the attribute blocks glued to it (C2-I-036). `\\G` is false once a region has closed, so the end takes the blocks only behind a formed one. `*/` and `>` close a match, which leaves `\\G` true.",
+      "begin": "(?=\\*(?![*{\\s])|/(?![/{\\s])|<(?![/{])|\\{[*/_~=^,+-]|\\^\\[)",
+      "end": "(?:(?!\\G)|\\G(?<=\\*/|>)(?!\\*(?![*{\\s])|/(?![/{\\s])|<(?![/{])|\\{[*/_~=^,+-]|\\^\\[))((?:\\{ *(?:[.#][-0-9A-Za-z_]+|:(?:[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*)?|[A-Za-z_][-0-9A-Za-z_]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\t \"'\\\\|}\\n]+)|[A-Za-z][-0-9A-Za-z_]*)(?: +(?:[.#][-0-9A-Za-z_]+|:(?:[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*)?|[A-Za-z_][-0-9A-Za-z_]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\t \"'\\\\|}\\n]+)|[A-Za-z][-0-9A-Za-z_]*))* *\\})*+)|(?=$)",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#opener-attribute-run"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#autolink"
+        },
+        {
+          "include": "#line-inline-footnotes"
+        },
+        {
+          "include": "#line-inline-critic-markup"
+        },
+        {
+          "include": "#line-inline-emphasis"
+        }
+      ]
+    },
     "heading-span-attributes": {
       "patterns": [
         {
@@ -510,7 +538,7 @@
         },
         {
           "name": "meta.attributes.carve",
-          "match": "(?:(?<=\\])|(?<=\\S[*/`)}>:_~=^,]))(?<![\\w\"\\'])(?<![^-+*.)\\]}:\\s][ \\t])(?:(?<=[^\\s])|(?=\\{(?:\"(?:\\\\.|[^\"\\\\\\n])*\"|\\'(?:\\\\.|[^\\'\\\\\\n])*\\'|[^{}\"\\'\\n])*\\}(?:[ \\t]*\\{(?:\"(?:\\\\.|[^\"\\\\\\n])*\"|\\'(?:\\\\.|[^\\'\\\\\\n])*\\'|[^{}\"\\'\\n])*\\})*[ \\t]*$))(\\{)(\\s*(?::(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)?|[.#][-0-9A-Za-z_]+|[A-Za-z_][\\w-]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\s\"'\\\\|}]+)|[A-Za-z][\\w-]*)(?:\\s+(?::(?:[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)?|[.#][-0-9A-Za-z_]+|[A-Za-z_][\\w-]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\s\"'\\\\|}]+)|[A-Za-z][\\w-]*))*\\s*)(\\})",
+          "match": "\\G(?<=[`):\\]]|#\\})(?<!^\\\\[!-/:-@\\[-`{-~]|[^\\\\]\\\\[!-/:-@\\[-`{-~]|^\\\\\\\\\\\\[!-/:-@\\[-`{-~]|[^\\\\]\\\\\\\\\\\\[!-/:-@\\[-`{-~])(?<![^\\]]\\(tm\\))(?:\\{ *(?:[.#][-0-9A-Za-z_]+|:(?:[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*)?|[A-Za-z_][-0-9A-Za-z_]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\t \"'\\\\|}\\n]+)|[A-Za-z][-0-9A-Za-z_]*)(?: +(?:[.#][-0-9A-Za-z_]+|:(?:[0-9A-Za-z]+(?:-[0-9A-Za-z]+)*)?|[A-Za-z_][-0-9A-Za-z_]*=(?:\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|[^\\t \"'\\\\|}\\n]+)|[A-Za-z][-0-9A-Za-z_]*))* *\\})++",
           "captures": {
             "0": {
               "patterns": [
@@ -554,6 +582,9 @@
                   "end": "$",
                   "contentName": "entity.name.section.carve",
                   "patterns": [
+                    {
+                      "include": "#heading-glued-host"
+                    },
                     {
                       "include": "#heading-inline"
                     }
@@ -843,6 +874,9 @@
             },
             "4": {
               "patterns": [
+                {
+                  "include": "#heading-glued-host"
+                },
                 {
                   "include": "#heading-inline"
                 }
@@ -1140,6 +1174,9 @@
           "contentName": "entity.name.section.carve",
           "patterns": [
             {
+              "include": "#heading-glued-host"
+            },
+            {
               "include": "#heading-inline"
             }
           ]
@@ -1191,6 +1228,9 @@
             },
             "4": {
               "patterns": [
+                {
+                  "include": "#heading-glued-host"
+                },
                 {
                   "include": "#heading-inline"
                 }
@@ -8903,6 +8943,9 @@
               "end": "$",
               "contentName": "entity.name.section.carve",
               "patterns": [
+                {
+                  "include": "#heading-glued-host"
+                },
                 {
                   "include": "#heading-inline"
                 }

@@ -229,6 +229,31 @@ class CarveUpstreamBlockPortTest {
         for (text in listOf("T{.a}", "T {.a}", "*b* {.a}", "*b*{bad!}")) assertLacks("# $text\n", "{", "meta.attributes.carve")
     }
 
+    /** C2-I-036: punctuation that closes no inline is no host. */
+    @Test
+    fun aBlockBehindPunctuationInAHeadingIsText() {
+        val hosts = listOf(
+            "*b*", "/i/", "{*b*}", "{/i/}", "{_u_}", "{~d~}", "{=m=}", "{^u^}", "{,d,}", "{+a+}", "{-d-}", "{# c #}", "`c`", "``c`d``", "!`c`", "\$`x`", "\$\$`x`",
+            "[s]", "[l](/u)", "[l](/u \"t\")", "![i](/u)", "<https://a.b>", "<a@b.cd>", "^[n]", "{# c #}{.c}", "[l](tm)", ":smile:", ":x[a]", "*b /i/*", "/*b*/", "*b*{.c}",
+        )
+        val texts = listOf(
+            "hello,", "(a)", "a:", "a/", "a*", "a>", "a_", "a~", "a=", "a^", "a}", "a`", "a]", "a.", "->", "=>", "a >=", "--", "...", "\\*", "\\]", "\\)", "\\`",
+            "@me", "#tag", "</#split>", "</#none>", "<b>", "<", "{% c %}", "`r`{=html}", "{{ a.crv }}", "{}", "(tm)", "a (c)", "*b*,", "/i/)", "[s]:", "`c`/", "[l](/u))", "(*b*)", "x}", "::", "a\\",
+        )
+        val block = "{.q}"
+        val sources = ArrayList<String>()
+        for (before in listOf("", "T (", "`c`", "<https://a.b>")) for (host in hosts + texts) for (after in listOf("", " w", "*")) {
+            sources += "# $before$host$block$after\n"
+        }
+        sources += hosts.map { "# $it{#q .r}{k=\"a}b\"}$block\n" }
+        val attached = rendered(sources).map { html -> block !in html.replace(Regex("<[^>]*>"), "") }
+        assertTrue(attached.count { it } > 300)
+        val wrong = sources.zip(attached).filter { (source, attaches) ->
+            attaches != scopesOf(source, block).contains("definition.attributes.carve")
+        }.map { it.first.trim() }
+        assertTrue("${wrong.size}\n${wrong.joinToString("\n")}", wrong.isEmpty())
+    }
+
     @Test
     fun aTermEndsAtEveryBlockInterrupter() {
         assertLacks(":: t\n   %%%abc\nx\n%%%\nafter\n", "after", "comment")

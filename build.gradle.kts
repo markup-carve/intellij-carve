@@ -530,10 +530,11 @@ val upstreamRulesUnrunnableHere = mapOf(
         CoveredLocally("fenced-code-languages", "fence-in-colon-container-5.crv"),
     "fence-attributes-rest" to CoveredLocally("opener-attribute-run", "opener-attribute-run.crv"),
     // Both begins look back over a variable length: the quote prefix, and the inline a block is glued
-    // to. Upstream includes `glued-attributes` in headings only.
+    // to. Upstream includes `glued-attributes` in headings only. Here `heading-glued-host` hands the
+    // blocks to `opener-attribute-run`.
     "description-list-in-quoted-item" to
         CoveredLocally("block-quote-body", "description-list-in-quoted-item.crv"),
-    "glued-attributes" to CoveredLocally("heading-span-attributes", "glued-attributes.crv"),
+    "glued-attributes" to CoveredLocally("opener-attribute-run", "glued-attributes.crv"),
     // Included from captures only. Here the checkbox is a capture of the item rule itself.
     "task-state" to CoveredLocally("lists", "task-states.crv"),
 )
