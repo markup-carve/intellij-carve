@@ -2,28 +2,37 @@ package org.markupcarve.carve.preview
 
 import java.nio.file.Path
 
-/** Keeps the renders of one preview in order. All but [start], [changed] and [isStale] belongs to the EDT. */
+/** Keeps the renders of one preview in order. What is not synchronized belongs to the EDT. */
 internal class CarvePreviewUpdates {
     private var started = 0
     private var shown = 0
     private var missed = false
+    private val unfinished = HashSet<Int>()
 
     /** The files that changed while a render ran, each with the newest render that may have read it before. */
     private val changes = HashMap<Path, Int>()
 
+    val running: Boolean @Synchronized get() = unfinished.isNotEmpty()
+
     /** The number of a new render, which has to be taken before the text is read. */
     @Synchronized
-    fun start(): Int = ++started
+    fun start(): Int = (++started).also(unfinished::add)
 
-    /** Notes a change on disk, since what a running render includes is known only when it ends. */
+    /** Notes changes on disk, since what a running render includes is known only when it ends. */
     @Synchronized
-    fun changed(path: Path) {
-        if (started > shown) changes[path] = started
+    fun changed(paths: Collection<Path>) {
+        if (unfinished.isNotEmpty()) paths.forEach { changes[it] = started }
     }
 
-    /** Whether a file that [render] [uses] may have changed after it was read. */
+    /** Ends [render], shown or not, and returns the files that may have changed after it read them. */
     @Synchronized
-    fun isStale(render: Int, uses: (Path) -> Boolean): Boolean = changes.any { (path, newest) -> newest >= render && uses(path) }
+    fun finish(render: Int): Set<Path> {
+        if (!unfinished.remove(render)) return emptySet()
+        val late = changes.filterValues { it >= render }.keys
+        val oldest = unfinished.minOrNull()
+        changes.values.removeIf { oldest == null || it < oldest }
+        return late
+    }
 
     /**
      * Whether the page takes [render]: not once it shows a newer one, and not before it has loaded, when its script
@@ -40,12 +49,7 @@ internal class CarvePreviewUpdates {
     }
 
     /** The page shows [render], with its script or as the document that it loads. */
-    @Synchronized
-    fun loaded(render: Int) {
-        shown = render
-        // A render that is older than the page is never shown.
-        changes.values.removeIf { it < render }
-    }
+    fun loaded(render: Int) { shown = render }
 
     /** Asks for a render when the page has loaded. */
     fun miss() { missed = true }

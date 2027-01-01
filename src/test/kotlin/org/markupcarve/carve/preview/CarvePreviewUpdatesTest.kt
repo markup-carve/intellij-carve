@@ -39,30 +39,39 @@ class CarvePreviewUpdatesTest {
     private val chapter = Path.of("/book/chapter.crv")
 
     @Test
-    fun `a file that changes during a render makes it stale`() {
-        val render = updates.start()
-        updates.changed(chapter)
-        assertTrue(updates.isStale(render) { it == chapter })
-        assertFalse("the render does not use the file", updates.isStale(render) { false })
-    }
-
-    @Test
-    fun `a render that starts after the change has read the new file`() {
+    fun `a change is kept for the renders that run`() {
         val older = updates.start()
-        updates.changed(chapter)
+        updates.changed(listOf(chapter))
         val newer = updates.start()
-        assertTrue(updates.isStale(older) { true })
-        assertFalse(updates.isStale(newer) { true })
-        updates.changed(chapter)
-        assertTrue(updates.isStale(newer) { true })
+        assertEquals(setOf(chapter), updates.finish(older))
+        assertEquals("it started after the change, so it has read the new file", emptySet<Path>(), updates.finish(newer))
+        val last = updates.start()
+        updates.changed(listOf(chapter))
+        assertEquals(setOf(chapter), updates.finish(last))
     }
 
     @Test
     fun `a change while no render runs is not kept`() {
+        assertFalse(updates.running)
+        updates.changed(listOf(chapter))
+        val older = updates.start()
+        val newer = updates.start()
+        assertTrue(updates.running)
+        assertEquals(emptySet<Path>(), updates.finish(newer))
+        assertTrue(updates.show(newer, pageReady = true))
+        updates.finish(older)
+        assertFalse(updates.show(older, pageReady = true))
+        assertFalse(updates.running)
+    }
+
+    @Test
+    fun `a render that the page rejects runs no longer`() {
         val render = updates.start()
-        assertTrue(updates.show(render, pageReady = true))
-        updates.changed(chapter)
-        assertFalse(updates.isStale(render) { true })
+        updates.finish(render)
+        assertFalse(updates.show(render, pageReady = false))
+        assertFalse(updates.running)
+        updates.changed(listOf(chapter))
+        assertEquals(emptySet<Path>(), updates.finish(render))
     }
 
     @Test
@@ -70,8 +79,6 @@ class CarvePreviewUpdatesTest {
         val shell = updates.start()
         updates.loaded(shell)
         assertFalse(updates.show(shell, pageReady = true))
-        updates.changed(chapter)
-        assertFalse(updates.isStale(shell) { true })
     }
 
     private val panel = File("src/main/kotlin/org/markupcarve/carve/preview/CarvePreviewPanel.kt").readText()
@@ -80,14 +87,27 @@ class CarvePreviewUpdatesTest {
 
     @Test
     fun `the panel looks for changed includes behind every render it shows`() {
-        assertTrue(panel.substringAfter("override fun after(").substringBefore("/** Last line").contains("updates::changed"))
+        assertTrue(panel.substringAfter("override fun after(").substringBefore("/** Last line").contains("updates.changed("))
         for (function in listOf("loadPreviewShell", "updatePreview")) {
             val body = body(function)
             val start = body.indexOf("updates.start()")
             assertTrue(function, start in 0 until body.indexOf("readDocumentText()"))
-            assertTrue(function, body.indexOf("watchIncludes(render, rendered.dependencies)") > start)
+            val finish = body.indexOf("invokeLater {\n                val changed = updates.finish(render)")
+            assertTrue("$function ends the render before anything can reject it", finish > start)
+            assertTrue(function, body.indexOf("includeDependencies = rendered.dependencies") > finish)
+            assertTrue(function, body.indexOf("updateIfIncluded(changed)") > finish)
+            assertTrue("$function ends a render that fails", body.contains("renderInPool(render)"))
         }
-        assertEquals(1, Regex("""\n +includeDependencies = """).findAll(panel).count())
+    }
+
+    /** Resolving a path reads the disk, and a checkout can change thousands. */
+    @Test
+    fun `the panel resolves changed paths off the EDT and only for a document with includes`() {
+        assertEquals(1, Regex("dependsOn").findAll(panel).count())
+        val check = panel.substringAfter("private fun updateIfIncluded(").substringBefore("\n    }\n")
+        val steps = listOf("if (watched.isEmpty() || paths.isEmpty()) return", "executeOnPooledThread", "dependsOn", "invokeLater").map(check::indexOf)
+        assertEquals(check, steps.sorted(), steps)
+        assertFalse(check, -1 in steps)
     }
 
     /** A bare list marker holds the render back, whatever asks for it. */
