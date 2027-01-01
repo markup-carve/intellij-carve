@@ -1,0 +1,45 @@
+> -> source.carve markup.quote.carve keyword.control.quote.carve
+  -> source.carve markup.quote.carve
+- -> source.carve markup.quote.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.quote.carve markup.list.unnumbered.carve
+:: -> source.carve markup.quote.carve markup.list.definition.term.carve keyword.control.list.begin.carve
+  -> source.carve markup.quote.carve markup.list.definition.term.carve
+Term -> source.carve markup.quote.carve
+\n -> source.carve
+> -> source.carve markup.quote.carve keyword.control.quote.carve
+  -> source.carve markup.quote.carve
+   -> source.carve markup.quote.carve markup.list.definition.carve
+: -> source.carve markup.quote.carve markup.list.definition.carve keyword.control.list.begin.carve
+  -> source.carve markup.quote.carve markup.list.definition.carve
+definition -> source.carve markup.quote.carve
+\n -> source.carve
+> -> source.carve markup.quote.carve keyword.control.quote.carve
+  -> source.carve markup.quote.carve
+   -> source.carve markup.quote.carve markup.list.definition.term.carve
+:: -> source.carve markup.quote.carve markup.list.definition.term.carve keyword.control.list.begin.carve
+  -> source.carve markup.quote.carve markup.list.definition.term.carve
+Next -> source.carve markup.quote.carve
+\n -> source.carve
+> -> source.carve markup.quote.carve keyword.control.quote.carve
+  -> source.carve markup.quote.carve
+   -> source.carve markup.quote.carve markup.list.definition.carve
+: -> source.carve markup.quote.carve markup.list.definition.carve keyword.control.list.begin.carve
+  -> source.carve markup.quote.carve markup.list.definition.carve
+more -> source.carve markup.quote.carve
+\n -> source.carve
+\n -> source.carve
+> -> source.carve markup.quote.carve keyword.control.quote.carve
+  -> source.carve markup.quote.carve
+1. -> source.carve markup.quote.carve markup.list.numbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.quote.carve markup.list.numbered.carve
+:: -> source.carve markup.quote.carve markup.list.definition.term.carve keyword.control.list.begin.carve
+  -> source.carve markup.quote.carve markup.list.definition.term.carve
+Term -> source.carve markup.quote.carve
+\n -> source.carve
+> -> source.carve markup.quote.carve keyword.control.quote.carve
+  -> source.carve markup.quote.carve
+    -> source.carve markup.quote.carve markup.list.definition.carve
+: -> source.carve markup.quote.carve markup.list.definition.carve keyword.control.list.begin.carve
+  -> source.carve markup.quote.carve markup.list.definition.carve
+definition -> source.carve markup.quote.carve
+\n -> source.carve

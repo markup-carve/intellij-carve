@@ -188,6 +188,18 @@ class CarveGrammarDeclarationTest {
             val fence = text.indexOf("  ```", item)
             return fence until text.length
         }
+        if (rule == "description-list-in-quoted-item") {
+            require(text.startsWith("> - :: "))
+            return 4 until 6
+        }
+        if (rule == "glued-attributes") {
+            require(text.startsWith("# ") && "*{" in text.substringBefore('\n'))
+            return text.indexOf("*{") + 1 until text.indexOf('}')
+        }
+        if (rule == "task-state") {
+            require(text.startsWith("- [ ] "))
+            return 2 until 5
+        }
         val opener = text.substringBefore('\n')
         val delimiter = opener.takeWhile { it == ':' }
         val width = if (rule.endsWith("-long-colon-container")) 6 else rule.substringAfterLast('-').toInt()
