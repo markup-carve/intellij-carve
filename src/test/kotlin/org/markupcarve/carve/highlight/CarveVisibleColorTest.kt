@@ -114,7 +114,7 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
         assertEquals(wrong.joinToString("\n"), 0, wrong.size)
     }
 
-    /** C2-I-028: an attribute value is no content, so a delimiter in it ends no run. */
+    /** C2-I-035: an attribute value is no content, so a delimiter in it ends no run. */
     fun testADelimiterInAnAttributeValueEndsNoRun() {
         fun run(source: String, scope: String): String {
             val inside = StringBuilder()

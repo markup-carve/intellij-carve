@@ -1,0 +1,9 @@
+- {{ parts/a.crv }}
+1. {{ parts/b.crv #intro @shift:1 }}
+
+> {{ parts/c.crv }}
+
+:: Term
+: {{ parts/d.crv }}
+
+[^a]: {{ parts/e.crv }}

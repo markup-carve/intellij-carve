@@ -165,6 +165,31 @@ class CarveUpstreamBlockPortTest {
         assertHas("  : ```js\n\n  *more*\n", "*more*", "markup.bold.carve")
     }
 
+    /** C2-B-058: a marker with content may stand behind another marker. */
+    @Test
+    fun aMarkerBehindAnotherMarkerIsAMarker() {
+        val marker = "keyword.control.list.begin.carve"
+        for (item in listOf("-", "*", "1.", "a)", "iv.")) {
+            for (source in listOf(":: T\n: $item x\n", "[^a]: $item x\n", "1. $item x\n", "- 1. $item x\n", "- :: T\n  : $item x\n")) {
+                assertHas(source, "$item x", marker)
+            }
+            assertLacks(":: T\n: word $item x\n", "$item x", marker)
+            assertLacks(":: T\n: *b* $item x\n", "$item x", marker)
+        }
+        assertLacks(":: T\n: . . x\n", ". . x", marker)
+        assertHas(":: T\n: - [x] y\n", "[x]", "keyword.control.task-list.carve")
+    }
+
+    /** C2-I-036: a block glued to an inline is its attributes, in a heading too. */
+    @Test
+    fun aBlockGluedToAnInlineInAHeadingIsAttributes() {
+        for (inline in listOf("*b*", "/i/", "`c`", "[s]", "[l](/u)", "{+a+}", "\$`x`", "<https://a.b>")) {
+            assertHas("# T $inline{.a} x\n", "{.a}", "meta.attributes.carve")
+            assertHas("- # T $inline{.a} x\n", "{.a}", "meta.attributes.carve")
+        }
+        for (text in listOf("T{.a}", "T {.a}", "*b* {.a}", "*b*{bad!}")) assertLacks("# $text\n", "{", "meta.attributes.carve")
+    }
+
     @Test
     fun aTermEndsAtEveryBlockInterrupter() {
         assertLacks(":: t\n   %%%abc\nx\n%%%\nafter\n", "after", "comment")

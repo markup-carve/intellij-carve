@@ -1,0 +1,36 @@
+- -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.list.unnumbered.carve
+[ ]  -> source.carve markup.list.unnumbered.carve keyword.control.task-list.carve
+open\n -> source.carve
+- -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.list.unnumbered.carve
+[x]  -> source.carve markup.list.unnumbered.carve keyword.control.task-list.carve
+done\n -> source.carve
+- -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.list.unnumbered.carve
+[/]  -> source.carve markup.list.unnumbered.carve keyword.control.task-list.carve
+progress\n -> source.carve
+- -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.list.unnumbered.carve
+[!]  -> source.carve markup.list.unnumbered.carve keyword.control.task-list.carve
+blocked\n -> source.carve
+- -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.list.unnumbered.carve
+[-]  -> source.carve markup.list.unnumbered.carve keyword.control.task-list.carve
+dropped\n -> source.carve
+- -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.list.unnumbered.carve
+[>]  -> source.carve markup.list.unnumbered.carve keyword.control.task-list.carve
+deferred\n -> source.carve
+- -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.list.unnumbered.carve
+[?]  -> source.carve markup.list.unnumbered.carve keyword.control.task-list.carve
+uncertain\n -> source.carve
+- -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.list.unnumbered.carve
+[_]  -> source.carve markup.list.unnumbered.carve keyword.control.task-list.carve
+open\n -> source.carve
+1. -> source.carve markup.list.numbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.list.numbered.carve
+[x]  -> source.carve markup.list.numbered.carve keyword.control.task-list.carve
+numbered\n -> source.carve
