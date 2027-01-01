@@ -301,6 +301,45 @@ class CarvePreviewHtmlTest {
         assertFalse(html.contains("el.replaceChildren"))
     }
 
+    /** Runs the chart part of the page over one `div.chart`, and returns what stands in the place of its script. */
+    private fun drawn(config: String): String {
+        val html = CarvePreviewHtml.create("<p>doc</p>", isDark = false, assetBase = CarvePreviewAssets.baseUrl(assetRoot), nonce = "n")
+        val code = "function renderCharts() {" + html.substringAfter("function renderCharts() {").substringBefore("function typesetMath()")
+        return Context.newBuilder("js").option("engine.WarnInterpreterOnly", "false").build().use { context ->
+            context.getBindings("js").putMember("source", config)
+            context.eval(
+                "js",
+                """
+                function node(tag) {
+                    return { tag: tag, children: [], textContent: '',
+                        appendChild: function (child) { this.children.push(child); child.parent = this; },
+                        replaceWith: function (other) { other.parent = this.parent; this.parent.children = [other]; } };
+                }
+                var chart = node('div'), script = node('script');
+                chart.appendChild(script);
+                chart.querySelector = function () { return script; };
+                script.textContent = source;
+                var document = { createElement: node };
+                function root() { return { querySelectorAll: function () { return [chart]; } }; }
+                function readToken() { return ''; }
+                var chartInstances = [];
+                var chartSeq = 0;
+                function Chart(canvas, config) { if (config.type === 'nope') throw new Error('no such type'); }
+                Chart.defaults = {};
+                $code
+                renderCharts();
+                chart.children[0].tag + ':' + (chart.children[0].children[0] || chart.children[0]).tag + ':' + chart.children[0].textContent
+                """,
+            ).asString()
+        }
+    }
+
+    @Test
+    fun `a chart that cannot be drawn shows its source`() {
+        assertEquals("div:canvas:", drawn("""{"type":"bar"}"""))
+        for (config in listOf("bar: 1\n", "", "[1]", "null", "3", """{"type":"nope"}""")) assertEquals("pre:pre:$config", drawn(config))
+    }
+
     @Test
     fun `only the scaffold's scripts carry the nonce`() {
         val nonce = "testNonce123"
