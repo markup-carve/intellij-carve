@@ -114,6 +114,32 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
         assertEquals(wrong.joinToString("\n"), 0, wrong.size)
     }
 
+    /** C2-I-028: an attribute value is no content, so a delimiter in it ends no run. */
+    fun testADelimiterInAnAttributeValueEndsNoRun() {
+        fun run(source: String, scope: String): String {
+            val inside = StringBuilder()
+            val lexer = highlighter.highlightingLexer
+            lexer.start(source)
+            while (lexer.tokenType != null) {
+                var at: TextMateScope? = (lexer.tokenType as? TextMateElementType)?.scope
+                while (at != null && at.scopeName != scope) at = at.parent
+                if (at != null) inside.append(source, lexer.tokenStart, lexer.tokenEnd)
+                lexer.advance()
+            }
+            return inside.toString()
+        }
+        for (value in listOf("\"a/b\"", "\"a/ b\"", "\"/a/\"", "'a/ b'", "a/b", "a/", "\"a\\\"/ b\"")) {
+            for (host in listOf("[text]", "[text](/u/v)", "`c`", ":kbd[x]")) {
+                val source = "/see $host{title=$value} now/"
+                assertEquals(source, run("$source rest", "markup.italic.carve"))
+                assertEquals(source, run("- $source rest", "markup.italic.carve"))
+                assertEquals(source, run("# $source rest", "markup.italic.carve"))
+                val bold = source.replace('/', '*')
+                assertEquals(bold, run("$bold rest", "markup.bold.carve"))
+            }
+        }
+    }
+
     fun testBlocksAboveDoNotTakeTheColorOfALaterHeading() {
         val scheme = schemes.first().second
         val above = listOf("- a\n\n" to "  ", "1. a\n\n" to "   ", "- a\n  - b\n\n" to "    ", "- a\n\n" to "", "> q\n\n" to "  ", "" to "")
