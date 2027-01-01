@@ -103,6 +103,10 @@ internal sealed interface TransferContent {
                 html.substringAfter("</pre>", "").replace(HTML_PREFIX, "").isEmpty()
         }
 
+        private val TABLE = Regex("""<table\b""", RegexOption.IGNORE_CASE)
+        /** What Google Sheets and Excel write into their HTML. A spreadsheet that adds a picture needs no mark. */
+        private val SPREADSHEET = Regex("""<google-sheets-html-origin\b|urn:schemas-microsoft-com:office:excel|\bExcel\.Sheet\b""", RegexOption.IGNORE_CASE)
+
         private val extensions = setOf("png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif")
 
         fun imageFile(file: File): PictureFile? =
@@ -130,15 +134,31 @@ internal sealed interface TransferContent {
             } else ""
             if (raw.length > LIMIT) return null
             val plain = raw.replace("\r\n", "\n").replace('\r', '\n')
-            cells(plain, data.isDataFlavorSupported(DataFlavor.imageFlavor))?.let { return it }
-            if (data.isDataFlavorSupported(DataFlavor.imageFlavor)) {
+            val hasImage = data.isDataFlavorSupported(DataFlavor.imageFlavor)
+            // A clipboard reader may be read only once, so cells and HTML share its text.
+            val html by lazy(LazyThreadSafetyMode.NONE) {
+                try { readHtml(data) } catch (_: IOException) { null } catch (_: UnsupportedFlavorException) { null }
+            }
+            if ('\t' in plain) {
+                val sheet = hasImage || html?.let(SPREADSHEET::containsMatchIn) == true
+                // Plain cells lose the links, the formatting and the alignment of a table from a web page.
+                val webTable = !sheet && html?.let { it.length <= LIMIT && TABLE.containsMatchIn(it) } == true
+                if (!webTable) cells(plain, sheet)?.let { return it }
+            }
+            if (hasImage) {
                 val image = data.getTransferData(DataFlavor.imageFlavor) as? Image
                 if (image != null) return Picture(image)
             }
+            val rich = html ?: return null
+            return if (rich.length > LIMIT || rich.isBlank() || isEditorCopy(rich)) null else Html(plain, rich)
+        }
+
+        /** The HTML flavor, cut behind [LIMIT] characters. */
+        private fun readHtml(data: Transferable): String? {
             val flavors = data.transferDataFlavors.filter { it.isMimeTypeEqual("text/html") }
             val flavor = flavors.firstOrNull { it.getParameter("document") == "fragment" }
                 ?: flavors.firstOrNull() ?: return null
-            val html = flavor.getReaderForText(data).use { reader ->
+            return flavor.getReaderForText(data).use { reader ->
                 val buffer = CharArray(LIMIT + 1)
                 var length = 0
                 while (length <= LIMIT) {
@@ -146,19 +166,16 @@ internal sealed interface TransferContent {
                     if (read < 0) break
                     length += read
                 }
-                if (length > LIMIT) return null
                 String(buffer, 0, length)
             }
-            return if (html.isBlank() || isEditorCopy(html)) null else Html(plain, html)
         }
 
-        private fun cells(plain: String, hasImage: Boolean): Cells? {
-            if ('\t' !in plain) return null
+        private fun cells(plain: String, sheet: Boolean): Cells? {
             val rows = plain.removeSuffix("\n").split('\n').map { it.split('\t') }
             if (rows.first().size < 2 || rows.any { it.size != rows.first().size }) return null
             if (rows.all { row -> row.all { it.isBlank() } }) return null
-            // Text indented by tabs has an empty first column too; only a spreadsheet adds a picture.
-            if (!hasImage && rows.all { it.first().isBlank() }) return null
+            // Text indented by tabs has an empty first column too.
+            if (!sheet && rows.all { it.first().isBlank() }) return null
             return Cells(plain, rows)
         }
     }
