@@ -90,6 +90,15 @@ class CarvePreviewUpdatesTest {
         assertEquals(1, Regex("""\n +includeDependencies = """).findAll(panel).count())
     }
 
+    /** A bare list marker holds the render back, whatever asks for it. */
+    @Test
+    fun `a replayed update goes through the hold`() {
+        for (function in listOf("updateTheme", "loadPreviewShell")) {
+            assertTrue(function, body(function).contains("updatePreviewUnlessHeld()"))
+            assertFalse(function, body(function).contains("updatePreview()"))
+        }
+    }
+
     /** The panel needs a browser, which the headless test IDE has not, so this pins its wiring in the source. */
     @Test
     fun `the panel asks before it writes to the page`() {

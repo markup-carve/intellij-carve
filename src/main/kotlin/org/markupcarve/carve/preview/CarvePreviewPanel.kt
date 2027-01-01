@@ -419,7 +419,7 @@ class CarvePreviewPanel(
         // Mermaid bakes the theme into the rendered SVG (and its source <pre> is
         // consumed on render), so a body-class swap alone leaves diagrams in the
         // old theme. Re-run the conversion + hydrate so diagrams repaint.
-        updatePreview()
+        updatePreviewUnlessHeld()
     }
 
     /**
@@ -576,7 +576,7 @@ class CarvePreviewPanel(
                 if (disposed) return@invokeLater
                 // An edit during the first render started a second one, and only one of them loads the page.
                 if (initialized) {
-                    updatePreview()
+                    updatePreviewUnlessHeld()
                     return@invokeLater
                 }
                 watchIncludes(render, rendered.dependencies)
