@@ -3,7 +3,9 @@ package org.markupcarve.carve.corpus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.markupcarve.carve.CarveConverter
 import java.io.File
 
@@ -16,6 +18,9 @@ import java.io.File
  * content on its own marker line.
  */
 class CarveUpstreamBlockPortTest {
+
+    @get:Rule
+    val temp = TemporaryFolder()
 
     private val row = "markup.table.row.carve"
     private val continuation = "markup.table.continuation.carve"
@@ -234,7 +239,7 @@ class CarveUpstreamBlockPortTest {
     fun aBlockBehindPunctuationInAHeadingIsText() {
         val hosts = listOf(
             "*b*", "/i/", "{*b*}", "{/i/}", "{_u_}", "{~d~}", "{=m=}", "{^u^}", "{,d,}", "{+a+}", "{-d-}", "{# c #}", "`c`", "``c`d``", "!`c`", "\$`x`", "\$\$`x`",
-            "[s]", "[l](/u)", "[l](/u \"t\")", "![i](/u)", "<https://a.b>", "<a@b.cd>", "^[n]", "{# c #}{.c}", "[l](tm)", ":smile:", ":x[a]", "*b /i/*", "/*b*/", "*b*{.c}",
+            "[s]", "[l](/u)", "[l](/u \"t\")", "![i](/u)", "<https://a.b>", "<a@b.cd>", "^[n]", "{# c #}{.c}", "[l](tm)", "*{_b_}*", "/{hello}/", "*{b*", ":smile:", ":x[a]", "*b /i/*", "/*b*/", "*b*{.c}",
         )
         val texts = listOf(
             "hello,", "(a)", "a:", "a/", "a*", "a>", "a_", "a~", "a=", "a^", "a}", "a`", "a]", "a.", "->", "=>", "a >=", "--", "...", "\\*", "\\]", "\\)", "\\`",
@@ -252,6 +257,51 @@ class CarveUpstreamBlockPortTest {
             attaches != scopesOf(source, block).contains("definition.attributes.carve")
         }.map { it.first.trim() }
         assertTrue("${wrong.size}\n${wrong.joinToString("\n")}", wrong.isEmpty())
+    }
+
+    /**
+     * `heading-glued-host` starts in front of an inline and must hand every other construct on: without it, all text but
+     * the attribute blocks keeps its scopes, over the corpus, the fixtures and pairs of constructs. What it adds is right.
+     */
+    @Test
+    fun theRuleForGluedAttributesChangesNothingElse() {
+        val path = "src/main/resources/textmate/carve.tmLanguage.json"
+        val without = temp.newFile("grammar.json")
+        val rule = Regex("""\{\s*"include":\s*"#heading-glued-host"\s*\},\s*""")
+        without.writeText(File(path).readText().replace(rule, ""))
+        assertFalse("#heading-glued-host" in without.readText())
+        val plain = CarveTextMateTokenizer.grammarFrom(without)
+        val parts = listOf(
+            "*{_b_}*", "/{hello}/", "*b*", "/i/", "{*b*}", "{_u_}", "{=m=}", "{-d-}", "{+a+}", "{--}", "{# c #}", "<=", "<--", "->", "=>", ">=", "<", "<b>", "<!-- ",
+            "<https://a.b>", "<a@b.cd>", "</#h>", "`c`", "`r`{=html}", "[s]", "[l](/u)", "^[n]", ":s:", "...", "--", "+-", "\\*", "\\<", "*", "/", "{", "{^", "/*b*/", "@me", "\"q\"",
+        )
+        val lines = parts.flatMap { a -> parts.flatMap { b -> listOf("$a$b", "$a$b{.q}") } } + listOf("left <= right", "left <-- right")
+        val headings = lines.map { "# $it x\n" }
+        val fences = lines.chunked(60).flatMap { some ->
+            listOf("  ", "  # ", "  :: T\n  : ").map { start -> some.joinToString("", "- ```carve\n", "  ```\n") { "$start$it\n" } }
+        }
+        val files = File("src/test/resources/fixtures").listFiles { file -> file.extension == "crv" }!!.map { it.readText() }
+        val block = Regex("""(?:\{(?:[.#][-\w]+|[a-z]+=[^}]*)\})+""")
+        fun scopes(tokens: List<CarveTextMateTokenizer.Token>) = tokens.flatMap { token -> List(token.text.length) { token.scope } }
+        val lost = ArrayList<String>()
+        val added = ArrayList<String>()
+        for (source in headings + fences + files + CarveCorpus.examples().map { it.input }) {
+            val before = scopes(plain.tokenize(source))
+            val after = scopes(CarveTextMateTokenizer.tokenize(source))
+            val blocks = block.findAll(source).flatMap { it.range }.toSet()
+            for (at in source.indices) if (before[at] != after[at]) {
+                val line = source.substring(source.lastIndexOf('\n', at - 1) + 1).substringBefore('\n')
+                if (at !in blocks || "attribute" !in after[at]) lost += line else if (source in headings) added += line
+            }
+        }
+        assertTrue(lost.distinct().joinToString("\n"), lost.isEmpty())
+        val right = added.distinct()
+        assertTrue("${right.size}", right.size > 300)
+        val wrong = right.zip(rendered(right.map { "$it\n" })).filter { "{.q}" in it.second.replace(Regex("<[^>]*>"), "") }
+        assertTrue(wrong.joinToString("\n") { it.first }, wrong.isEmpty())
+        for (host in listOf("*foo*", "/{hello}/", "<https://a.b>")) {
+            for (line in listOf("# $host{.a}", ":: T\n  : $host{.a}", "$host{.a}")) assertHas("- ```carve\n  $line\n  ```\n", "{.a}", "definition.attributes.carve")
+        }
     }
 
     @Test
