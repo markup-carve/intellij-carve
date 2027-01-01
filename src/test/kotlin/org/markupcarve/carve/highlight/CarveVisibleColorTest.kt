@@ -249,6 +249,12 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "![a](/u)\n^ c\n# b" to "",
             "::: figure\na\n:::\n^ c\n# b" to "a",
             "- | a |\n  ^ c\n  - b" to "ab",
+            // A tab is no space behind a definition marker.
+            ":: T\n:\tdef" to ":def",
+            ":: T\n: d\n\n:\tdef" to "d:def",
+            "::\tT" to "::T",
+            ":\tx" to ":x",
+            "- :\tx" to ":x",
             "a\n^ c\n# b" to "a^c#b",
             "| a |\n\n^ c\n# b" to "a^c#b",
             "::: note\na\n:::\n^ c\n# b" to "a^c#b",

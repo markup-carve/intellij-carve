@@ -78,10 +78,10 @@ object CarveMarkerScanner {
     // Each `>` needs its space: `>+`, `>>+`, `> >+` and `>> +` are text (markup-carve/carve#3421).
     // `1. [ ] +` is text.
     private val FIRST_BLOCK_PLUS = LinePattern(
-        """^[ \t]*(?:(?:[-*][ \t]+(?:\[[ xX_/>!?-]\][ \t]+)?|$ORDERED_MARK[ \t]+|> |:[ \t]+|\[\^[^\]\n]+\]:[ \t]+))++(\+)[ \t]*$""",
+        """^[ \t]*(?:(?:[-*][ \t]+(?:\[[ xX_/>!?-]\][ \t]+)?|$ORDERED_MARK[ \t]+|> |: [ \t]*|\[\^[^\]\n]+\]: [ \t]*))++(\+)[ \t]*$""",
         { line, at -> line.indexOf('+', at) >= 0 },
     )
-    private val OPENER_STEP = Regex("""(?:([-*])[ \t]+(?:\[[ xX_/>!?-]\][ \t]+)?|($ORDERED_MARK)[ \t]+|(>)(?: |$)|(:|\[\^[^\]\n]+\]:)[ \t]+)""")
+    private val OPENER_STEP = Regex("""(?:([-*])[ \t]+(?:\[[ xX_/>!?-]\][ \t]+)?|($ORDERED_MARK)[ \t]+|(>)(?: |$)|(:|\[\^[^\]\n]+\]:) [ \t]*)""")
     private val CONTINUATION_ROW = LinePattern("""^\s*\+.*(?<!\\)(?:\\\\)*+\|""", "+")
     // A table row opens AND closes with a pipe; trailing attributes may follow the closer.
     // `| a | b` and `a | b |` are paragraphs in carve-js, and so is prose like `choose a | b`.
@@ -113,10 +113,11 @@ object CarveMarkerScanner {
     )
     private val FIGURE_DIV = LinePattern("""^[ \t]*(:{3,})[ \t]*figure\b""", ":")
     private val DIV_CLOSE = LinePattern("""^[ \t]*(:{3,})[ \t]*$""", ":")
-    private val DESCRIPTION_TERM = LinePattern("""^[ \t]*::[ \t]+\S""", ":")
-    private val DESCRIPTION = LinePattern("""^[ \t]*:[ \t]""", ":")
+    // A tab directly behind the colons makes them text.
+    private val DESCRIPTION_TERM = LinePattern("""^[ \t]*:: [ \t]*\S""", ":")
+    private val DESCRIPTION = LinePattern("""^[ \t]*: """, ":")
     // Descriptions and footnotes, whose text is a paragraph.
-    private val DEFINITION = LinePattern("""^[ \t]*(?::[ \t]|\[\^[^\]\n]+\]:)""", ":[")
+    private val DEFINITION = LinePattern("""^[ \t]*(?:: |\[\^[^\]\n]+\]:(?!\t))""", ":[")
     // An include, a snippet or a `::name[]` alone on its line is a block of its own. Their inside is not checked.
     private val STANDALONE = LinePattern("""^[ \t]*(?:\{\{ [^{}\n]*+\}\}|::[A-Za-z_][-0-9A-Za-z_]*+\[.*\](?:$ATTRS)?)[ \t]*$""", "{:")
     // A link reference, an abbreviation or a snippet definition is no paragraph, except in a div.
