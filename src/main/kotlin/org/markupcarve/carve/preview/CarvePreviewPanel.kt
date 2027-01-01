@@ -104,6 +104,7 @@ class CarvePreviewPanel(
     @Volatile
     private var expectingShellLoad = false
 
+    private val updates = CarvePreviewUpdates()
     private val updatePending = AtomicBoolean(false)
     private val updateTimer: Timer
     private var initialized = false
@@ -118,9 +119,9 @@ class CarvePreviewPanel(
     /**
      * Targets the last render reached, resolved and merely attempted alike.
      *
-     * Written on the render thread and read on the VFS listener's thread, hence
-     * the volatile: a stale read here means a missed re-render, which is the
-     * one failure this set exists to prevent.
+     * Written with the render that the page shows and read on the VFS listener's
+     * thread, hence the volatile: a stale read here means a missed re-render,
+     * which is the one failure this set exists to prevent.
      */
     @Volatile
     private var includeDependencies: List<CarveIncludeExpansion.Dependency> = emptyList()
@@ -288,7 +289,9 @@ class CarvePreviewPanel(
                     pageReady = true
                     lastSyncedLine = -1 // fresh page: nothing has been synced to it yet
                     ApplicationManager.getApplication().invokeLater {
-                        if (!disposed) applyZoom(initial = true)
+                        if (disposed) return@invokeLater
+                        applyZoom(initial = true)
+                        if (updates.takeMissed()) updateTheme()
                     }
                 }
             },
@@ -390,7 +393,11 @@ class CarvePreviewPanel(
     }
 
     private fun updateTheme() {
-        if (disposed || !initialized) return
+        if (disposed) return
+        if (!pageReady) {
+            updates.miss()
+            return
+        }
         val isDark = isDarkTheme()
         ApplicationManager.getApplication().invokeLater {
             if (disposed) return@invokeLater
@@ -509,7 +516,9 @@ class CarvePreviewPanel(
             "function(errCode, errMsg) {}",
         )
 
-    private fun renderHtml(content: String): String {
+    private class Rendered(val html: String, val dependencies: List<CarveIncludeExpansion.Dependency> = emptyList())
+
+    private fun renderHtml(content: String): Rendered {
         val allowRawHtml = rawHtmlAllowed()
         val documentPath = runCatching { Path.of(file.path) }.getOrNull()
         val setup = documentPath?.let {
@@ -524,8 +533,7 @@ class CarvePreviewPanel(
             )
         }
         if (setup == null) {
-            includeDependencies = emptyList()
-            return CarveConverter.toHtml(content, project, sourceLine = true, allowRawHtml = allowRawHtml)
+            return Rendered(CarveConverter.toHtml(content, project, sourceLine = true, allowRawHtml = allowRawHtml))
         }
         val expanded = CarveConverter.toHtmlWithIncludes(
             carve = content,
@@ -537,11 +545,12 @@ class CarvePreviewPanel(
         if (expanded == null ||
             !CarvePreviewIncludes.needsBundledEngine(CarveSettings.getInstance(project).renderer, expanded)
         ) {
-            includeDependencies = emptyList()
-            return CarveConverter.toHtml(content, project, sourceLine = true, allowRawHtml = allowRawHtml)
+            return Rendered(CarveConverter.toHtml(content, project, sourceLine = true, allowRawHtml = allowRawHtml))
         }
-        includeDependencies = expanded.dependencies
-        return CarvePreviewIncludes.warningsHtml(expanded.warnings, expanded.suppressedWarnings) + expanded.html
+        return Rendered(
+            CarvePreviewIncludes.warningsHtml(expanded.warnings, expanded.suppressedWarnings) + expanded.html,
+            expanded.dependencies,
+        )
     }
 
     private fun rawHtmlAllowed(): Boolean =
@@ -553,7 +562,7 @@ class CarvePreviewPanel(
         val isDark = isDarkTheme()
         ApplicationManager.getApplication().executeOnPooledThread {
             if (disposed) return@executeOnPooledThread
-            val html = renderHtml(content)
+            val rendered = renderHtml(content)
             val css = userCss()
             // Both touch the disk on first use; neither may run on the EDT below.
             val assets = assetBase
@@ -561,6 +570,12 @@ class CarvePreviewPanel(
             val trustedHtml = rawHtmlAllowed()
             ApplicationManager.getApplication().invokeLater {
                 if (disposed) return@invokeLater
+                // An edit during the first render started a second one, and only one of them loads the page.
+                if (initialized) {
+                    updatePreview()
+                    return@invokeLater
+                }
+                includeDependencies = rendered.dependencies
                 // Load with the file's directory as the document URL so relative image
                 // paths (e.g. `![](logo.svg)`) resolve against the .crv file's folder.
                 pageReady = false
@@ -568,7 +583,7 @@ class CarvePreviewPanel(
                 copyToken = token
                 val baseUrl = file.parent?.let { "file://${it.path}/preview.html" }
                 val page = CarvePreviewHtml.create(
-                    initialHtml = html,
+                    initialHtml = rendered.html,
                     isDark = isDark,
                     assetBase = assets,
                     carveCss = carveStyles,
@@ -683,14 +698,17 @@ class CarvePreviewPanel(
             loadPreviewShell()
             return
         }
+        val render = updates.start()
         ApplicationManager.getApplication().executeOnPooledThread {
             if (disposed) return@executeOnPooledThread
             val content = readDocumentText()
                 ?: return@executeOnPooledThread
-            val html = renderHtml(content)
-            val escaped = escapeForJs(html)
+            val rendered = renderHtml(content)
+            val escaped = escapeForJs(rendered.html)
             ApplicationManager.getApplication().invokeLater {
                 if (disposed) return@invokeLater
+                if (!updates.show(render, pageReady)) return@invokeLater
+                includeDependencies = rendered.dependencies
                 browser.cefBrowser.executeJavaScript(
                     "updateContentHtml(`$escaped`);",
                     browser.cefBrowser.url,
