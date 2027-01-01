@@ -104,6 +104,7 @@ class CarvePreviewPanel(
     @Volatile
     private var expectingShellLoad = false
 
+    private val updates = CarvePreviewUpdates()
     private val updatePending = AtomicBoolean(false)
     private val updateTimer: Timer
     private var initialized = false
@@ -118,9 +119,9 @@ class CarvePreviewPanel(
     /**
      * Targets the last render reached, resolved and merely attempted alike.
      *
-     * Written on the render thread and read on the VFS listener's thread, hence
-     * the volatile: a stale read here means a missed re-render, which is the
-     * one failure this set exists to prevent.
+     * Written with the render that the page shows and read on the VFS listener's
+     * thread, hence the volatile: a stale read here means a missed re-render,
+     * which is the one failure this set exists to prevent.
      */
     @Volatile
     private var includeDependencies: List<CarveIncludeExpansion.Dependency> = emptyList()
@@ -132,13 +133,32 @@ class CarvePreviewPanel(
      */
     private val includeListener = object : BulkFileListener {
         override fun after(events: List<VFileEvent>) {
-            val watched = includeDependencies
-            if (watched.isEmpty()) return
-            val touched = events.any { event ->
-                val path = runCatching { Path.of(event.path) }.getOrNull()
-                path != null && CarvePreviewIncludes.dependsOn(watched, path)
+            if (includeDependencies.isEmpty() && !updates.running) return
+            val paths = events.mapNotNull { event -> runCatching { Path.of(event.path) }.getOrNull() }
+            updates.changed(paths)
+            updateIfIncluded(paths)
+        }
+    }
+
+    /** Renders again if the page includes one of [paths], which the disk has to resolve. */
+    private fun updateIfIncluded(paths: Collection<Path>) {
+        val watched = includeDependencies
+        if (watched.isEmpty() || paths.isEmpty()) return
+        ApplicationManager.getApplication().executeOnPooledThread {
+            if (disposed || paths.none { CarvePreviewIncludes.dependsOn(watched, it) }) return@executeOnPooledThread
+            ApplicationManager.getApplication().invokeLater { if (!disposed) scheduleUpdate() }
+        }
+    }
+
+    /** Runs [work], which ends [render] itself unless it fails. */
+    private fun renderInPool(render: Int, work: () -> Unit) {
+        ApplicationManager.getApplication().executeOnPooledThread {
+            try {
+                work()
+            } catch (e: Throwable) {
+                updates.finish(render)
+                throw e
             }
-            if (touched) scheduleUpdate()
         }
     }
 
@@ -288,7 +308,9 @@ class CarvePreviewPanel(
                     pageReady = true
                     lastSyncedLine = -1 // fresh page: nothing has been synced to it yet
                     ApplicationManager.getApplication().invokeLater {
-                        if (!disposed) applyZoom(initial = true)
+                        if (disposed) return@invokeLater
+                        applyZoom(initial = true)
+                        if (updates.takeMissed()) updateTheme()
                     }
                 }
             },
@@ -390,7 +412,11 @@ class CarvePreviewPanel(
     }
 
     private fun updateTheme() {
-        if (disposed || !initialized) return
+        if (disposed) return
+        if (!pageReady) {
+            updates.miss()
+            return
+        }
         val isDark = isDarkTheme()
         ApplicationManager.getApplication().invokeLater {
             if (disposed) return@invokeLater
@@ -409,7 +435,7 @@ class CarvePreviewPanel(
         // Mermaid bakes the theme into the rendered SVG (and its source <pre> is
         // consumed on render), so a body-class swap alone leaves diagrams in the
         // old theme. Re-run the conversion + hydrate so diagrams repaint.
-        updatePreview()
+        updatePreviewUnlessHeld()
     }
 
     /**
@@ -509,7 +535,9 @@ class CarvePreviewPanel(
             "function(errCode, errMsg) {}",
         )
 
-    private fun renderHtml(content: String): String {
+    private class Rendered(val html: String, val dependencies: List<CarveIncludeExpansion.Dependency> = emptyList())
+
+    private fun renderHtml(content: String): Rendered {
         val allowRawHtml = rawHtmlAllowed()
         val documentPath = runCatching { Path.of(file.path) }.getOrNull()
         val setup = documentPath?.let {
@@ -524,8 +552,7 @@ class CarvePreviewPanel(
             )
         }
         if (setup == null) {
-            includeDependencies = emptyList()
-            return CarveConverter.toHtml(content, project, sourceLine = true, allowRawHtml = allowRawHtml)
+            return Rendered(CarveConverter.toHtml(content, project, sourceLine = true, allowRawHtml = allowRawHtml))
         }
         val expanded = CarveConverter.toHtmlWithIncludes(
             carve = content,
@@ -537,11 +564,12 @@ class CarvePreviewPanel(
         if (expanded == null ||
             !CarvePreviewIncludes.needsBundledEngine(CarveSettings.getInstance(project).renderer, expanded)
         ) {
-            includeDependencies = emptyList()
-            return CarveConverter.toHtml(content, project, sourceLine = true, allowRawHtml = allowRawHtml)
+            return Rendered(CarveConverter.toHtml(content, project, sourceLine = true, allowRawHtml = allowRawHtml))
         }
-        includeDependencies = expanded.dependencies
-        return CarvePreviewIncludes.warningsHtml(expanded.warnings, expanded.suppressedWarnings) + expanded.html
+        return Rendered(
+            CarvePreviewIncludes.warningsHtml(expanded.warnings, expanded.suppressedWarnings) + expanded.html,
+            expanded.dependencies,
+        )
     }
 
     private fun rawHtmlAllowed(): Boolean =
@@ -549,18 +577,28 @@ class CarvePreviewPanel(
 
     private fun loadPreviewShell() {
         if (disposed) return
+        val render = updates.start()
         val content = readDocumentText() ?: ""
         val isDark = isDarkTheme()
-        ApplicationManager.getApplication().executeOnPooledThread {
-            if (disposed) return@executeOnPooledThread
-            val html = renderHtml(content)
+        renderInPool(render) {
+            if (disposed) return@renderInPool
+            val rendered = renderHtml(content)
             val css = userCss()
             // Both touch the disk on first use; neither may run on the EDT below.
             val assets = assetBase
             val carveStyles = carveCss()
             val trustedHtml = rawHtmlAllowed()
             ApplicationManager.getApplication().invokeLater {
+                val changed = updates.finish(render)
                 if (disposed) return@invokeLater
+                // An edit during the first render started a second one, and only one of them loads the page.
+                if (initialized) {
+                    updatePreviewUnlessHeld()
+                    return@invokeLater
+                }
+                includeDependencies = rendered.dependencies
+                updateIfIncluded(changed)
+                updates.loaded(render)
                 // Load with the file's directory as the document URL so relative image
                 // paths (e.g. `![](logo.svg)`) resolve against the .crv file's folder.
                 pageReady = false
@@ -568,7 +606,7 @@ class CarvePreviewPanel(
                 copyToken = token
                 val baseUrl = file.parent?.let { "file://${it.path}/preview.html" }
                 val page = CarvePreviewHtml.create(
-                    initialHtml = html,
+                    initialHtml = rendered.html,
                     isDark = isDark,
                     assetBase = assets,
                     carveCss = carveStyles,
@@ -683,14 +721,22 @@ class CarvePreviewPanel(
             loadPreviewShell()
             return
         }
-        ApplicationManager.getApplication().executeOnPooledThread {
-            if (disposed) return@executeOnPooledThread
+        val render = updates.start()
+        renderInPool(render) {
+            if (disposed) return@renderInPool
             val content = readDocumentText()
-                ?: return@executeOnPooledThread
-            val html = renderHtml(content)
-            val escaped = escapeForJs(html)
+            if (content == null) {
+                updates.finish(render)
+                return@renderInPool
+            }
+            val rendered = renderHtml(content)
+            val escaped = escapeForJs(rendered.html)
             ApplicationManager.getApplication().invokeLater {
+                val changed = updates.finish(render)
                 if (disposed) return@invokeLater
+                if (!updates.show(render, pageReady)) return@invokeLater
+                includeDependencies = rendered.dependencies
+                updateIfIncluded(changed)
                 browser.cefBrowser.executeJavaScript(
                     "updateContentHtml(`$escaped`);",
                     browser.cefBrowser.url,

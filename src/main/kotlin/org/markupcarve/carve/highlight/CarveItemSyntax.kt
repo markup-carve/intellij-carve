@@ -30,7 +30,7 @@ internal object CarveItemSyntax {
     const val BARE_DOT = """\.(?!(?:$ATTRS)?[ \t]+\. )"""
 
     private val STEP = StepPattern(
-        """(?:([-*]|$ORDERED_MARK|$BARE_DOT)((?:$ATTRS)?)( [ \t]*)|(>)(?: |$)|(:|\[\^[^\]\n]+\]:)[ \t]+)""",
+        """(?:([-*]|$ORDERED_MARK|$BARE_DOT)((?:$ATTRS)?)( [ \t]*)|(>)(?: |$)|(:|\[\^[^\]\n]+\]:) [ \t]*)""",
         { line, at -> line[at] in "-*>:[" || ORDERED_LEAD.accepts(line, at) },
     )
     private val BOX = StepPattern("""\[[ xX_/>!?-]\] [ \t]*(?=[^ \t])""") { line, at -> line[at] == '[' }

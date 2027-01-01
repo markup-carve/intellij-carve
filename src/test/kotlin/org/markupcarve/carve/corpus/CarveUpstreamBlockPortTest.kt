@@ -1,8 +1,12 @@
 package org.markupcarve.carve.corpus
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.markupcarve.carve.CarveConverter
 import java.io.File
 
 /**
@@ -14,6 +18,9 @@ import java.io.File
  * content on its own marker line.
  */
 class CarveUpstreamBlockPortTest {
+
+    @get:Rule
+    val temp = TemporaryFolder()
 
     private val row = "markup.table.row.carve"
     private val continuation = "markup.table.continuation.carve"
@@ -163,6 +170,138 @@ class CarveUpstreamBlockPortTest {
         // C2-B-074: no term above it, so `<p>: ```js</p>`.
         assertLacks("  : ```js\n\n  *more*\n", "```js", fenced)
         assertHas("  : ```js\n\n  *more*\n", "*more*", "markup.bold.carve")
+    }
+
+    /** C2-B-058: a marker with content may stand behind another marker. */
+    @Test
+    fun aMarkerBehindAnotherMarkerIsAMarker() {
+        val marker = "keyword.control.list.begin.carve"
+        for (item in listOf("-", "*", "1.", "a)", "iv.")) {
+            for (source in listOf(":: T\n: $item x\n", "[^a]: $item x\n", "1. $item x\n", "- 1. $item x\n", "- :: T\n  : $item x\n")) {
+                assertHas(source, "$item x", marker)
+            }
+            assertLacks(":: T\n: word $item x\n", "$item x", marker)
+            assertLacks(":: T\n: *b* $item x\n", "$item x", marker)
+        }
+        assertLacks(":: T\n: . . x\n", ". . x", marker)
+        assertHas(":: T\n: - [x] y\n", "[x]", "keyword.control.task-list.carve")
+    }
+
+    /** C2-B-202: a path in curly quotes may hold spaces. */
+    @Test
+    fun anIncludePathInCurlyQuotesIsOnePath() {
+        for (path in listOf("“a b.crv”", "“a}} #b @c”", "\"a b.crv\"", "a.crv")) assertHas("{{ $path @x:1 }}\n", path, "string.other.link.include.carve")
+        val scopes = CarveTextMateTokenizer.tokenize("{{ “a b.crv” }}\n").filter { "string.other.link.include.carve" in it.scope }
+        assertEquals("“a b.crv”", scopes.joinToString("") { it.text })
+    }
+
+    /** C2-B-046, C2-B-040: a box has only the space of its marker in front of it, which is two behind `A.`. */
+    @Test
+    fun aTaskBoxNeedsTheExactSpaceOfItsMarker() {
+        val cases = ArrayList<Pair<String, String>>()
+        for (prefix in listOf("", "- ", "- 1. ", ":: T\n: ", "> ")) {
+            for (marker in listOf("-", "*", "1.", "2)", ".", "a.", "a)", "A.", "B)", "iv.", "IV.")) {
+                for (spaces in 1..3) for (state in listOf("[x] y", "[ ] y", "[-]  y", "[x]y", "[y] y")) {
+                    cases += "$prefix$marker${" ".repeat(spaces)}$state\n" to state.substringBefore(']') + "]"
+                }
+            }
+        }
+        val boxes = rendered(cases.map { it.first }).map { "<input" in it }
+        assertTrue(boxes.count { it } > 100)
+        for ((case, box) in cases.zip(boxes)) {
+            val (source, state) = case
+            if (box) assertHas(source, state, "keyword.control.task-list.carve") else assertLacks(source, state, "keyword.control.task-list.carve")
+        }
+        assertLacks("[^a]: -  [x] y\n", "[x]", "keyword.control.task-list.carve")
+    }
+
+    /** The HTML of each of [sources], from one document for many, since a run of the engine for each takes minutes. */
+    private fun rendered(sources: List<String>): List<String> = sources.chunked(100).flatMap { renderedTogether(it) }
+
+    private fun renderedTogether(sources: List<String>): List<String> {
+        val html = CarveConverter.toHtml(sources.joinToString("") { "$it\n\n###### split\n\n" }).split("<h6>split ")
+        assertEquals(sources.size, html.size - 1)
+        return html.dropLast(1)
+    }
+
+    /** C2-I-036: a block glued to an inline is its attributes, in a heading too. */
+    @Test
+    fun aBlockGluedToAnInlineInAHeadingIsAttributes() {
+        for (inline in listOf("*b*", "/i/", "`c`", "[s]", "[l](/u)", "{+a+}", "\$`x`", "<https://a.b>")) {
+            assertHas("# T $inline{.a} x\n", "{.a}", "meta.attributes.carve")
+            assertHas("- # T $inline{.a} x\n", "{.a}", "meta.attributes.carve")
+        }
+        for (text in listOf("T{.a}", "T {.a}", "*b* {.a}", "*b*{bad!}")) assertLacks("# $text\n", "{", "meta.attributes.carve")
+    }
+
+    /** C2-I-036: punctuation that closes no inline is no host. */
+    @Test
+    fun aBlockBehindPunctuationInAHeadingIsText() {
+        val hosts = listOf(
+            "*b*", "/i/", "{*b*}", "{/i/}", "{_u_}", "{~d~}", "{=m=}", "{^u^}", "{,d,}", "{+a+}", "{-d-}", "{# c #}", "`c`", "``c`d``", "!`c`", "\$`x`", "\$\$`x`",
+            "[s]", "[l](/u)", "[l](/u \"t\")", "![i](/u)", "<https://a.b>", "<a@b.cd>", "^[n]", "{# c #}{.c}", "[l](tm)", "*{_b_}*", "/{hello}/", "*{b*", ":smile:", ":x[a]", "*b /i/*", "/*b*/", "*b*{.c}",
+        )
+        val texts = listOf(
+            "hello,", "(a)", "a:", "a/", "a*", "a>", "a_", "a~", "a=", "a^", "a}", "a`", "a]", "a.", "->", "=>", "a >=", "--", "...", "\\*", "\\]", "\\)", "\\`",
+            "@me", "#tag", "</#split>", "</#none>", "<b>", "<", "{% c %}", "`r`{=html}", "{{ a.crv }}", "{}", "(tm)", "a (c)", "*b*,", "/i/)", "[s]:", "`c`/", "[l](/u))", "(*b*)", "x}", "::", "a\\",
+        )
+        val block = "{.q}"
+        val sources = ArrayList<String>()
+        for (before in listOf("", "T (", "`c`", "<https://a.b>")) for (host in hosts + texts) for (after in listOf("", " w", "*")) {
+            sources += "# $before$host$block$after\n"
+        }
+        sources += hosts.map { "# $it{#q .r}{k=\"a}b\"}$block\n" }
+        val attached = rendered(sources).map { html -> block !in html.replace(Regex("<[^>]*>"), "") }
+        assertTrue(attached.count { it } > 300)
+        val wrong = sources.zip(attached).filter { (source, attaches) ->
+            attaches != scopesOf(source, block).contains("definition.attributes.carve")
+        }.map { it.first.trim() }
+        assertTrue("${wrong.size}\n${wrong.joinToString("\n")}", wrong.isEmpty())
+    }
+
+    /**
+     * `heading-glued-host` starts in front of an inline and must hand every other construct on: without it, all text but
+     * the attribute blocks keeps its scopes, over the corpus, the fixtures and pairs of constructs. What it adds is right.
+     */
+    @Test
+    fun theRuleForGluedAttributesChangesNothingElse() {
+        val path = "src/main/resources/textmate/carve.tmLanguage.json"
+        val without = temp.newFile("grammar.json")
+        val rule = Regex("""\{\s*"include":\s*"#heading-glued-host"\s*\},\s*""")
+        without.writeText(File(path).readText().replace(rule, ""))
+        assertFalse("#heading-glued-host" in without.readText())
+        val plain = CarveTextMateTokenizer.grammarFrom(without)
+        val parts = listOf(
+            "*{_b_}*", "/{hello}/", "*b*", "/i/", "{*b*}", "{_u_}", "{=m=}", "{-d-}", "{+a+}", "{--}", "{# c #}", "<=", "<--", "->", "=>", ">=", "<", "<b>", "<!-- ",
+            "<https://a.b>", "<a@b.cd>", "</#h>", "`c`", "`r`{=html}", "[s]", "[l](/u)", "^[n]", ":s:", "...", "--", "+-", "\\*", "\\<", "*", "/", "{", "{^", "/*b*/", "@me", "\"q\"",
+        )
+        val lines = parts.flatMap { a -> parts.flatMap { b -> listOf("$a$b", "$a$b{.q}") } } + listOf("left <= right", "left <-- right")
+        val headings = lines.map { "# $it x\n" }
+        val fences = lines.chunked(60).flatMap { some ->
+            listOf("  ", "  # ", "  :: T\n  : ").map { start -> some.joinToString("", "- ```carve\n", "  ```\n") { "$start$it\n" } }
+        }
+        val files = File("src/test/resources/fixtures").listFiles { file -> file.extension == "crv" }!!.map { it.readText() }
+        val block = Regex("""(?:\{(?:[.#][-\w]+|[a-z]+=[^}]*)\})+""")
+        fun scopes(tokens: List<CarveTextMateTokenizer.Token>) = tokens.flatMap { token -> List(token.text.length) { token.scope } }
+        val lost = ArrayList<String>()
+        val added = ArrayList<String>()
+        for (source in headings + fences + files + CarveCorpus.examples().map { it.input }) {
+            val before = scopes(plain.tokenize(source))
+            val after = scopes(CarveTextMateTokenizer.tokenize(source))
+            val blocks = block.findAll(source).flatMap { it.range }.toSet()
+            for (at in source.indices) if (before[at] != after[at]) {
+                val line = source.substring(source.lastIndexOf('\n', at - 1) + 1).substringBefore('\n')
+                if (at !in blocks || "attribute" !in after[at]) lost += line else if (source in headings) added += line
+            }
+        }
+        assertTrue(lost.distinct().joinToString("\n"), lost.isEmpty())
+        val right = added.distinct()
+        assertTrue("${right.size}", right.size > 300)
+        val wrong = right.zip(rendered(right.map { "$it\n" })).filter { "{.q}" in it.second.replace(Regex("<[^>]*>"), "") }
+        assertTrue(wrong.joinToString("\n") { it.first }, wrong.isEmpty())
+        for (host in listOf("*foo*", "/{hello}/", "<https://a.b>")) {
+            for (line in listOf("# $host{.a}", ":: T\n  : $host{.a}", "$host{.a}")) assertHas("- ```carve\n  $line\n  ```\n", "{.a}", "definition.attributes.carve")
+        }
     }
 
     @Test

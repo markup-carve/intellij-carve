@@ -114,6 +114,32 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
         assertEquals(wrong.joinToString("\n"), 0, wrong.size)
     }
 
+    /** C2-I-035: an attribute value is no content, so a delimiter in it ends no run. */
+    fun testADelimiterInAnAttributeValueEndsNoRun() {
+        fun run(source: String, scope: String): String {
+            val inside = StringBuilder()
+            val lexer = highlighter.highlightingLexer
+            lexer.start(source)
+            while (lexer.tokenType != null) {
+                var at: TextMateScope? = (lexer.tokenType as? TextMateElementType)?.scope
+                while (at != null && at.scopeName != scope) at = at.parent
+                if (at != null) inside.append(source, lexer.tokenStart, lexer.tokenEnd)
+                lexer.advance()
+            }
+            return inside.toString()
+        }
+        for (value in listOf("\"a/b\"", "\"a/ b\"", "\"/a/\"", "'a/ b'", "a/b", "a/", "\"a\\\"/ b\"")) {
+            for (host in listOf("[text]", "[text](/u/v)", "`c`", ":kbd[x]")) {
+                val source = "/see $host{title=$value} now/"
+                assertEquals(source, run("$source rest", "markup.italic.carve"))
+                assertEquals(source, run("- $source rest", "markup.italic.carve"))
+                assertEquals(source, run("# $source rest", "markup.italic.carve"))
+                val bold = source.replace('/', '*')
+                assertEquals(bold, run("$bold rest", "markup.bold.carve"))
+            }
+        }
+    }
+
     fun testBlocksAboveDoNotTakeTheColorOfALaterHeading() {
         val scheme = schemes.first().second
         val above = listOf("- a\n\n" to "  ", "1. a\n\n" to "   ", "- a\n  - b\n\n" to "    ", "- a\n\n" to "", "> q\n\n" to "  ", "" to "")
@@ -249,6 +275,19 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "![a](/u)\n^ c\n# b" to "",
             "::: figure\na\n:::\n^ c\n# b" to "a",
             "- | a |\n  ^ c\n  - b" to "ab",
+            // A tab is no space behind a definition marker.
+            ":: T\n:\tdef" to ":def",
+            ":: T\n: d\n\n:\tdef" to "d:def",
+            "::\tT" to "::T",
+            ":\tx" to ":x",
+            "- :\tx" to ":x",
+            // A bare run of at least the opener's length closes a comment.
+            "%%%\nx\n%%%%\ny" to "y",
+            "%%%\nx\n%%% n\ny\n%%%\nz" to "z",
+            "- %%%\n  x\n  %%%%\n  y" to "y",
+            "> %%%\n> x\n> %%%%\n> y" to "y",
+            ":: T\n: d\n\n  %%%\n  x\n  %%%%\n  y" to "dy",
+            ":: T\n: d\n\n  %%%\n  x\n  %%% n\n  y\n  %%%\n  z" to "dz",
             "a\n^ c\n# b" to "a^c#b",
             "| a |\n\n^ c\n# b" to "a^c#b",
             "::: note\na\n:::\n^ c\n# b" to "a^c#b",

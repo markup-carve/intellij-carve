@@ -103,6 +103,26 @@ internal sealed interface TransferContent {
                 html.substringAfter("</pre>", "").replace(HTML_PREFIX, "").isEmpty()
         }
 
+        private val TABLE = Regex("""<table\b""", RegexOption.IGNORE_CASE)
+        /** What Google Sheets and Excel write into their HTML. A spreadsheet that adds a picture needs no mark. */
+        private val SPREADSHEET = Regex(
+            """<google-sheets-html-origin\b|<html\b[^>]*\burn:schemas-microsoft-com:office:excel\b|<meta\b[^>]*\bExcel\.Sheet\b""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val BODY = Regex("""<body\b""", RegexOption.IGNORE_CASE)
+
+        /** A comment, or an opening or closing tag of the element, whose slash is the group. */
+        private val GOOGLE_SHEET = Regex("""(?is)<!--(?:.*?-->|.*)|<(/?)google-sheets-html-origin(?=[\s>])""")
+
+        /** Whether the [document] around [fragment] is a sheet: Excel marks the head, Google an element of the body. */
+        private fun marksSheet(document: String, fragment: String): Boolean {
+            if (SPREADSHEET.containsMatchIn(document.split(BODY, 2).first())) return true
+            var start = document.indexOf("<!--StartFragment")
+            if (start < 0 && fragment.isNotEmpty()) start = document.indexOf(fragment)
+            if (start < 0) return false
+            return GOOGLE_SHEET.findAll(document.substring(0, start)).lastOrNull { it.groups[1] != null }?.groupValues?.get(1) == ""
+        }
+
         private val extensions = setOf("png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif")
 
         fun imageFile(file: File): PictureFile? =
@@ -130,15 +150,31 @@ internal sealed interface TransferContent {
             } else ""
             if (raw.length > LIMIT) return null
             val plain = raw.replace("\r\n", "\n").replace('\r', '\n')
-            cells(plain, data.isDataFlavorSupported(DataFlavor.imageFlavor))?.let { return it }
-            if (data.isDataFlavorSupported(DataFlavor.imageFlavor)) {
+            val hasImage = data.isDataFlavorSupported(DataFlavor.imageFlavor)
+            val flavors = data.transferDataFlavors.filter { it.isMimeTypeEqual("text/html") }
+            val fragment = flavors.firstOrNull { it.getParameter("document") == "fragment" } ?: flavors.firstOrNull()
+            // A clipboard reader may be read only once, so cells and HTML share its text.
+            val html by lazy(LazyThreadSafetyMode.NONE) { fragment?.let { readHtml(data, it) } }
+            if ('\t' in plain) {
+                // A fragment may leave out the mark around it.
+                val sheet = hasImage || html?.let(SPREADSHEET::containsMatchIn) == true ||
+                    flavors.firstOrNull { it != fragment && it.getParameter("document") == "all" }
+                        ?.let { readHtml(data, it) }?.let { marksSheet(it, html.orEmpty()) } == true
+                // Plain cells lose the links, the formatting and the alignment of a table from a web page.
+                val webTable = !sheet && html?.let { it.length <= LIMIT && TABLE.containsMatchIn(it) } == true
+                if (!webTable) cells(plain, sheet)?.let { return it }
+            }
+            if (hasImage) {
                 val image = data.getTransferData(DataFlavor.imageFlavor) as? Image
                 if (image != null) return Picture(image)
             }
-            val flavors = data.transferDataFlavors.filter { it.isMimeTypeEqual("text/html") }
-            val flavor = flavors.firstOrNull { it.getParameter("document") == "fragment" }
-                ?: flavors.firstOrNull() ?: return null
-            val html = flavor.getReaderForText(data).use { reader ->
+            val rich = html ?: return null
+            return if (rich.length > LIMIT || rich.isBlank() || isEditorCopy(rich)) null else Html(plain, rich)
+        }
+
+        /** The text of an HTML [flavor], cut behind [LIMIT] characters. */
+        private fun readHtml(data: Transferable, flavor: DataFlavor): String? = try {
+            flavor.getReaderForText(data).use { reader ->
                 val buffer = CharArray(LIMIT + 1)
                 var length = 0
                 while (length <= LIMIT) {
@@ -146,19 +182,20 @@ internal sealed interface TransferContent {
                     if (read < 0) break
                     length += read
                 }
-                if (length > LIMIT) return null
                 String(buffer, 0, length)
             }
-            return if (html.isBlank() || isEditorCopy(html)) null else Html(plain, html)
+        } catch (_: IOException) {
+            null
+        } catch (_: UnsupportedFlavorException) {
+            null
         }
 
-        private fun cells(plain: String, hasImage: Boolean): Cells? {
-            if ('\t' !in plain) return null
+        private fun cells(plain: String, sheet: Boolean): Cells? {
             val rows = plain.removeSuffix("\n").split('\n').map { it.split('\t') }
             if (rows.first().size < 2 || rows.any { it.size != rows.first().size }) return null
             if (rows.all { row -> row.all { it.isBlank() } }) return null
-            // Text indented by tabs has an empty first column too; only a spreadsheet adds a picture.
-            if (!hasImage && rows.all { it.first().isBlank() }) return null
+            // Text indented by tabs has an empty first column too.
+            if (!sheet && rows.all { it.first().isBlank() }) return null
             return Cells(plain, rows)
         }
     }

@@ -218,12 +218,13 @@ function carvePatterns(include, key) {
       patterns: [
         { match: String.raw`^[ \t]*(:) +`, name: 'markup.list.definition.carve',
           captures: { 1: { name: 'keyword.control.list.begin.carve' } } },
+        { include: '#heading-glued-host' },
         { include: '#heading-inline' },
       ] },
     { match: String.raw`^[ \t]*((?:[0-9]+|[a-zA-Z]|[ivxlcdm]+|[IVXLCDM]+)[.)]|\.) +`,
       name: 'markup.list.numbered.carve', captures: { 1: { name: 'keyword.control.list.begin.carve' } } },
     { match: String.raw`^[ \t]*%%.*$`, name: 'comment.line.percent.carve' },
-    { include: '#heading-inline' })
+    { include: '#heading-glued-host' }, { include: '#heading-inline' })
 }
 
 function embeddedPatterns(id, scopes, key) {

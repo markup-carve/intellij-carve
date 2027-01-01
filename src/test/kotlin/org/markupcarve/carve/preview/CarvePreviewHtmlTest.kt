@@ -301,6 +301,69 @@ class CarvePreviewHtmlTest {
         assertFalse(html.contains("el.replaceChildren"))
     }
 
+    /** Runs the chart part of the page with the bundled Chart.js over one `div.chart`, and returns what stands in the place of its script. */
+    private fun drawn(config: String): String {
+        val html = CarvePreviewHtml.create("<p>doc</p>", isDark = false, assetBase = CarvePreviewAssets.baseUrl(assetRoot), nonce = "n")
+        val code = "function renderCharts() {" + html.substringAfter("function renderCharts() {").substringBefore("function typesetMath()")
+        return Context.newBuilder("js").option("engine.WarnInterpreterOnly", "false").build().use { context ->
+            context.getBindings("js").putMember("source", config)
+            context.eval(
+                "js",
+                """
+                var window = globalThis;
+                window.addEventListener = window.removeEventListener = window.requestAnimationFrame = function () {};
+                window.getComputedStyle = function () { return { getPropertyValue: function () { return ''; } }; };
+                window.ResizeObserver = window.MutationObserver = function () { this.observe = this.disconnect = function () {}; };
+                function node(tag) {
+                    return { tag: tag, children: [], textContent: '', style: {}, width: 300, height: 150,
+                        // Chart.js draws only on a canvas that is in the document.
+                        isConnected: true, ownerDocument: { defaultView: window }, get parentNode() { return this.parent; },
+                        getAttribute: function () { return null; }, setAttribute: function () {},
+                        addEventListener: function () {}, removeEventListener: function () {},
+                        getBoundingClientRect: function () { return { width: 300, height: 150 }; },
+                        getContext: function () {
+                            var own = { canvas: this, measureText: function () { return { width: 1 }; } };
+                            return new Proxy(own, { get: function (target, key) { return key in target ? target[key] : function () {}; } });
+                        },
+                        appendChild: function (child) { this.children.push(child); child.parent = this; },
+                        replaceWith: function (other) { other.parent = this.parent; this.parent.children = [other]; } };
+                }
+                var chart = node('div'), script = node('script');
+                chart.appendChild(script);
+                chart.querySelector = function () { return script; };
+                script.textContent = source;
+                var document = { createElement: node };
+                """,
+            )
+            context.eval("js", File("src/main/resources/preview-assets/chart/chart.umd.min.js").readText())
+            context.eval(
+                "js",
+                """
+                function root() { return { querySelectorAll: function () { return [chart]; } }; }
+                function readToken() { return ''; }
+                var chartInstances = [];
+                var chartSeq = 0;
+                $code
+                renderCharts();
+                chart.children[0].tag + ':' + (chart.children[0].children[0] || chart.children[0]).tag + ':' + chart.children[0].textContent
+                """,
+            ).asString()
+        }
+    }
+
+    @Test
+    fun `a chart that cannot be drawn shows its source`() {
+        for (config in listOf(
+            """{"type":"bar"}""", """{"type":"bar","data":{"labels":["a"],"datasets":[{"data":[1]}]}}""",
+            """{"type":"pie","data":{"datasets":[]}}""", """{"data":{"datasets":[{"type":"line","data":[1]}]}}""",
+        )) assertEquals(config, "div:canvas:", drawn(config))
+        for (config in listOf(
+            "bar: 1\n", "", "[1]", "null", "3", "{}", """{"type":"nope"}""", """{"type":"nope","data":{"datasets":[]}}""",
+            """{"type":"nope","data":{"datasets":[{"data":[1]}]}}""", """{"type":"bar","data":{"datasets":[{"type":"nope","data":[1]}]}}""",
+            """{"type":"constructor"}""", """{"type":"bar","data":3}""",
+        )) assertEquals("pre:pre:$config", drawn(config))
+    }
+
     @Test
     fun `only the scaffold's scripts carry the nonce`() {
         val nonce = "testNonce123"

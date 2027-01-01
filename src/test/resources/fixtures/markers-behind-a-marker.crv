@@ -1,0 +1,13 @@
+:: Term
+: - item
+: 1. one
+: - [x] task
+
+> - quoted item
+> 1. quoted number
+
+[^a]: - in a note
+
+- - nested
+- 1. nested
+- - [ ] task

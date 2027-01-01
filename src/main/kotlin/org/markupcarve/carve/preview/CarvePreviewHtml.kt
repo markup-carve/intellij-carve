@@ -922,15 +922,25 @@ ${CarveCodeHighlight.SCRIPT}
                 // A `::: chart` container has the same class and holds whole charts.
                 var script = el.querySelector(':scope > script[type="application/json"]');
                 if (!script) return;
-                var config;
-                try { config = JSON.parse(script.textContent || ''); } catch (e) { return; }
                 var canvas = document.createElement('canvas');
                 canvas.id = 'carve-chart-' + (chartSeq++);
                 // Chart.js sizes a chart by its parent, so text beside the canvas would make it grow without end.
                 var box = document.createElement('div');
                 box.appendChild(canvas);
                 script.replaceWith(box);
-                try { chartInstances.push(new Chart(canvas, config)); } catch (e) {}
+                try {
+                    var config = JSON.parse(script.textContent);
+                    // Chart.js takes these without an error and draws nothing.
+                    if (Object(config) !== config || Array.isArray(config)) throw new TypeError('not a chart config');
+                    var datasets = config.data && config.data.datasets;
+                    // Throws for an unknown type, which the constructor does only with a dataset.
+                    if (!datasets || !datasets.length) Chart.registry.getController(config.type);
+                    chartInstances.push(new Chart(canvas, config));
+                } catch (e) {
+                    var source = document.createElement('pre');
+                    source.textContent = script.textContent;
+                    box.replaceWith(source);
+                }
             });
         }
 

@@ -174,6 +174,90 @@ class TransferContentTest {
         assertTrue(TransferContent.read(sheet) is TransferContent.Cells)
     }
 
+    private fun clip(text: String, html: String, image: Boolean = false): TransferContent? {
+        val flavors = listOfNotNull(DataFlavor.imageFlavor.takeIf { image }, DataFlavor.fragmentHtmlFlavor, DataFlavor.stringFlavor).toTypedArray()
+        return TransferContent.read(object : Transferable {
+            override fun getTransferDataFlavors() = flavors
+            override fun isDataFlavorSupported(flavor: DataFlavor) = flavor in flavors
+            override fun getTransferData(flavor: DataFlavor): Any = when (flavor) {
+                DataFlavor.stringFlavor -> text
+                DataFlavor.imageFlavor -> BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB)
+                else -> html
+            }
+        })
+    }
+
+    @Test
+    fun aTableCopiedFromAWebPageKeepsItsFormatting() {
+        val html = "<meta charset='utf-8'><table><thead><tr><th style=\"text-align: right\">A</th><th>B</th></tr></thead>" +
+            "<tbody><tr><td style=\"text-align: right\"><b>1</b></td><td><a href=\"https://example.com/\">x</a></td></tr></tbody></table>"
+        val content = requireNotNull(clip("A\tB\n1\tx", html))
+        assertEquals("|={>} A |= B |\n| *1* | [x](https://example.com/) |", content.convert(parent, "images"))
+        // Without a table the cells are all that the clipboard says about the columns.
+        assertTrue(clip("A\tB\n1\tx", "<span>A B 1 x</span>") is TransferContent.Cells)
+        val large = "<table><tr><td>" + "x".repeat(TransferContent.LIMIT) + "</td></tr></table>"
+        assertTrue(clip("A\tB\n1\tx", large) is TransferContent.Cells)
+    }
+
+    @Test
+    fun aSpreadsheetCopyGetsAHeaderRowWithoutAnImage() {
+        val table = "<table><tr><td></td><td>A</td></tr><tr><td></td><td>1</td></tr></table>"
+        val sheets = listOf(
+            "<meta charset='utf-8'><google-sheets-html-origin><style type=\"text/css\">td {border: 1px}</style>$table",
+            "<html xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><head></head><body>$table</body></html>",
+            "<html><head><meta name=ProgId content=Excel.Sheet></head><body>$table</body></html>",
+        )
+        for (html in sheets) {
+            assertEquals(html, "|=  |= A |\n|  | 1 |", clip("\tA\n\t1", html)?.convert(parent, "images"))
+            assertEquals(html, "|= A |= B |\n| 1 | 2 |", clip("A\tB\n1\t2", html)?.convert(parent, "images"))
+        }
+        assertTrue(clip("\tA\n\t1", table) is TransferContent.Html)
+        assertTrue(clip("A\tB\n1\t2", table, image = true) is TransferContent.Cells)
+    }
+
+    /** The JDK offers both flavors on Windows, and the fragment has nothing of the head around it. */
+    @Test
+    fun aSpreadsheetMarkOutsideTheFragmentCounts() {
+        fun clip(all: String, fragment: String): TransferContent? {
+            val flavors = arrayOf(DataFlavor.fragmentHtmlFlavor, DataFlavor.allHtmlFlavor, DataFlavor.stringFlavor)
+            return TransferContent.read(object : Transferable {
+                override fun getTransferDataFlavors() = flavors
+                override fun isDataFlavorSupported(flavor: DataFlavor) = flavor in flavors
+                override fun getTransferData(flavor: DataFlavor): Any = when (flavor) {
+                    DataFlavor.stringFlavor -> "A\tB\n1\t2"
+                    DataFlavor.allHtmlFlavor -> all
+                    else -> fragment
+                }
+            })
+        }
+        val table = "<table><tr><td>A</td><td>B</td></tr><tr><td><b>1</b></td><td>2</td></tr></table>"
+        for (head in listOf(
+            "<html xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><head></head>",
+            "<html><head><meta name=ProgId content=Excel.Sheet></head>",
+        )) {
+            assertEquals(head, "|= A |= B |\n| 1 | 2 |", clip("$head<body>$table</body></html>", table)?.convert(parent, "i"))
+        }
+        for (body in listOf("<google-sheets-html-origin><!--StartFragment-->$table<!--EndFragment--></google-sheets-html-origin>", "<google-sheets-html-origin>$table")) {
+            assertTrue(body, clip("<html><body>$body</body></html>", table) is TransferContent.Cells)
+        }
+        for (body in listOf(
+            "<google-sheets-html-origin>x</google-sheets-html-origin>$table", "$table<google-sheets-html-origin>x",
+            "<!--<google-sheets-html-origin>-->$table", "<google-sheets-html-originator>$table</google-sheets-html-originator>",
+        )) {
+            assertTrue(body, clip("<html><body>$body</body></html>", table) is TransferContent.Html)
+        }
+        // A fragment that the page spells in another way has no place in it.
+        assertTrue(clip("<html><body>$table<google-sheets-html-origin>x</body></html>", "$table\n") is TransferContent.Html)
+        val marks = "<p>urn:schemas-microsoft-com:office:excel Excel.Sheet</p><a href=\"/Excel.Sheet\">x</a>"
+        val about = "<td title=\"Excel.Sheet\">1</td><td>urn:schemas-microsoft-com:office:excel</td>"
+        for ((all, part) in listOf("<html><body>$marks$table</body></html>" to table, "" to "$marks<table><tr>$about</tr></table>")) {
+            assertTrue(all, clip(all, part) is TransferContent.Html)
+        }
+        // The page around a web table stays out of the text.
+        val web = clip("<html><body><p>around</p>$table</body></html>", table)
+        assertEquals("| A | B |\n| *1* | 2 |", web?.convert(parent, "i"))
+    }
+
     @Test
     fun cellsCannotBecomeSpansOrComments() {
         val content = requireNotNull(TransferContent.read(StringSelection("A\tB\n2\t<\n3\tabc %% remainder")))

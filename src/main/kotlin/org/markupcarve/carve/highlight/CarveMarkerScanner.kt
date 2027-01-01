@@ -6,6 +6,7 @@ import com.intellij.openapi.util.TextRange
 import org.markupcarve.carve.highlight.CarveItemSyntax.AFTER_MARKER
 import org.markupcarve.carve.highlight.CarveItemSyntax.ATTRS
 import org.markupcarve.carve.highlight.CarveItemSyntax.ATTR_BLOCK
+import org.markupcarve.carve.highlight.CarveItemSyntax.ATTR_ITEM
 import org.markupcarve.carve.highlight.CarveItemSyntax.BARE_DOT
 import org.markupcarve.carve.highlight.CarveItemSyntax.INITIAL_MARK
 import org.markupcarve.carve.highlight.CarveItemSyntax.Kind
@@ -78,10 +79,10 @@ object CarveMarkerScanner {
     // Each `>` needs its space: `>+`, `>>+`, `> >+` and `>> +` are text (markup-carve/carve#3421).
     // `1. [ ] +` is text.
     private val FIRST_BLOCK_PLUS = LinePattern(
-        """^[ \t]*(?:(?:[-*][ \t]+(?:\[[ xX_/>!?-]\][ \t]+)?|$ORDERED_MARK[ \t]+|> |:[ \t]+|\[\^[^\]\n]+\]:[ \t]+))++(\+)[ \t]*$""",
+        """^[ \t]*(?:(?:[-*](?: \[[ xX_/>!?-]\][ \t]+|[ \t]+)|$ORDERED_MARK[ \t]+|> |: [ \t]*|\[\^[^\]\n]+\]: [ \t]*))++(\+)[ \t]*$""",
         { line, at -> line.indexOf('+', at) >= 0 },
     )
-    private val OPENER_STEP = Regex("""(?:([-*])[ \t]+(?:\[[ xX_/>!?-]\][ \t]+)?|($ORDERED_MARK)[ \t]+|(>)(?: |$)|(:|\[\^[^\]\n]+\]:)[ \t]+)""")
+    private val OPENER_STEP = Regex("""(?:([-*])(?: \[[ xX_/>!?-]\][ \t]+|[ \t]+)|($ORDERED_MARK)[ \t]+|(>)(?: |$)|(:|\[\^[^\]\n]+\]:) [ \t]*)""")
     private val CONTINUATION_ROW = LinePattern("""^\s*\+.*(?<!\\)(?:\\\\)*+\|""", "+")
     // A table row opens AND closes with a pipe; trailing attributes may follow the closer.
     // `| a | b` and `a | b |` are paragraphs in carve-js, and so is prose like `choose a | b`.
@@ -96,6 +97,8 @@ object CarveMarkerScanner {
     // A `>` marker per level, each followed by a space or the line end (`> > x`).
     private val QUOTE_PREFIX = LinePattern("""^[ \t]*>(?: |$)(?:[ \t]*+>(?: |$))*+""", ">")
     private val COMMENT_FENCE = LinePattern("""^[ \t]*(%{3,})""", "%")
+    // A bare run of at least the opener's length, at any indent (C2-B-109, C2-B-110).
+    private val COMMENT_CLOSE = LinePattern("""^[ \t]*(%{3,})[ \t]*$""", "%")
     private val COMMENT_LINE = LinePattern("""^[ \t]*%%""", "%")
     // Front matter: a bare or typed `---` opener on the first line, closed by a bare `---`.
     private val FRONT_MATTER_OPEN = Regex("""^---(?: ?[A-Za-z0-9]+)?[ \t]*$""")
@@ -113,16 +116,27 @@ object CarveMarkerScanner {
     )
     private val FIGURE_DIV = LinePattern("""^[ \t]*(:{3,})[ \t]*figure\b""", ":")
     private val DIV_CLOSE = LinePattern("""^[ \t]*(:{3,})[ \t]*$""", ":")
-    private val DESCRIPTION_TERM = LinePattern("""^[ \t]*::[ \t]+\S""", ":")
-    private val DESCRIPTION = LinePattern("""^[ \t]*:[ \t]""", ":")
+    // A tab directly behind the colons makes them text.
+    private val DESCRIPTION_TERM = LinePattern("""^[ \t]*:: [ \t]*\S""", ":")
+    private val DESCRIPTION = LinePattern("""^[ \t]*: """, ":")
     // Descriptions and footnotes, whose text is a paragraph.
-    private val DEFINITION = LinePattern("""^[ \t]*(?::[ \t]|\[\^[^\]\n]+\]:)""", ":[")
-    // An include, a snippet or a `::name[]` alone on its line is a block of its own. Their inside is not checked.
-    private val STANDALONE = LinePattern("""^[ \t]*(?:\{\{ [^{}\n]*+\}\}|::[A-Za-z_][-0-9A-Za-z_]*+\[.*\](?:$ATTRS)?)[ \t]*$""", "{:")
+    private val DEFINITION = LinePattern("""^[ \t]*(?:: |\[\^[^\]\n]+\]:(?!\t))""", ":[")
+    private const val INCLUDE_OPTIONS =
+        """(?: *@[A-Za-z_][-0-9A-Za-z_]*+(?::(?:"(?:[^"\\\n]|\\.)*+"|'(?:[^'\\\n]|\\.)*+'|(?!["'])[^ \t\n}@]++))?+)*+"""
+    // A snippet use (C2-B-237) or an include (C2-B-201) alone on its line is a block of its own.
+    private val DIRECTIVE = LinePattern(
+        """^[ \t]*\{\{ +(?:\$[0-9A-Za-z_][-0-9A-Za-z_]*+|(?!\$[0-9A-Za-z_][-0-9A-Za-z_]*+ +\}\})(?:"(?:[^"\\\n]|\\.)++"|“[^”\n]++”|[^ #@}"“\n]++)""" +
+            """$INCLUDE_OPTIONS(?: *#[0-9A-Za-z_][-0-9A-Za-z_]*+)?$INCLUDE_OPTIONS) +\}\}[ \t]*$""",
+        "{",
+    )
+    private val LEAF_OPEN = LinePattern("""^[ \t]*::(?:[A-Za-z_][-0-9A-Za-z_]*[0-9A-Za-z]|[A-Za-z])\[""", ":")
+    private val LEAF_END = Regex("""(?:\{ *\}|$ATTR_BLOCK)*+[ \t]*$""")
+    // An id makes no snippet definition (C2-B-236).
+    private const val SNIPPET_ITEM = "(?!#)$ATTR_ITEM"
     // A link reference, an abbreviation or a snippet definition is no paragraph, except in a div.
     private val REFERENCE = LinePattern(
         """^(?:\[(?!\^)(?! *\])[^\]\n]+\]: +\S+(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?(?:[ \t]+$ATTR_BLOCK)?[ \t]*$|\*\[[^\]\n]+\]: [ \t]*\S|""" +
-            """\{\$[^{}\n]++\}(?:\{[^{}\n]*+\})?+: +\S)""",
+            """\{\$[0-9A-Za-z_][-0-9A-Za-z_]*+(?:(?: +$SNIPPET_ITEM)++ *)?+\}(?:\{ *$SNIPPET_ITEM(?: +$SNIPPET_ITEM)*+ *\})*+: [ \t]*[^ \t])""",
         "[*{",
     )
     private val ATTRIBUTE_LINE = LinePattern("""^[ \t]*$ATTRS[ \t]*$""", "{")
@@ -218,11 +232,11 @@ object CarveMarkerScanner {
         var hidIn: Box? = null
         // Column of the item or definition whose rest a comment without a closer hides, -1 for the document and MAX_VALUE for none.
         var hiddenBelow = Int.MAX_VALUE
-        // Line of the next `%%%` fence of a length, kept so that many openers do not each search the rest of the text.
+        // Line that closes a `%%%` fence of a length, kept so that many openers do not each search the rest of the text.
         val commentCloses = HashMap<Int, Int>()
         fun commentClose(index: Int, length: Int): Int? {
             val known = commentCloses[length]?.takeIf { it > index } ?: (index + 1 until lines.size).firstOrNull {
-                COMMENT_FENCE.find(lines[it].first)?.groupValues?.get(1)?.length == length
+                (COMMENT_CLOSE.find(lines[it].first)?.groupValues?.get(1)?.length ?: 0) >= length
             } ?: lines.size
             commentCloses[length] = known
             return known.takeIf { it < lines.size }
@@ -739,7 +753,7 @@ object CarveMarkerScanner {
                 val itemHeading = body.substring(0, textAt).isNotBlank() && !lazyBody && HEADING.containsMatchIn(bodyText)
                 quotedHeading = itemHeading
                 val bodyIsText = body.isNotBlank() && heading == null && !itemHeading && DIV.find(bodyText) == null && !bodyTerm &&
-                    !THEMATIC_BREAK.matches(bodyText) && (paragraphOpen || !(ATTRIBUTE_LINE.matches(bodyText) || STANDALONE.matches(bodyText) || COMMENT_LINE.containsMatchIn(bodyText)))
+                    !THEMATIC_BREAK.matches(bodyText) && (paragraphOpen || !(ATTRIBUTE_LINE.matches(bodyText) || isStandalone(bodyText) || COMMENT_LINE.containsMatchIn(bodyText)))
                 paragraphOpen = quoteIsText || bodyIsText ||
                     (lazyBody && DIV.find(body) == null && !THEMATIC_BREAK.matches(body))
                 val beginsHere = proseDepth == 0 || (textAt > 0 && !lazyBody)
@@ -845,7 +859,7 @@ object CarveMarkerScanner {
                 if (line[0] == '*') { headingColumn = 0; isHeading = false }
                 continue
             }
-            val standalone = !paragraphOpen && STANDALONE.matches(line)
+            val standalone = !paragraphOpen && isStandalone(line)
             // A `+` right below an item's heading, table or attributes still belongs to the item.
             val plusInItem = lonePlus != null && (openHeading >= 0 || plusAttaches) && !plusBelowTerm && !line[0].isWhitespace() &&
                 followerAttaches(lines, index + 1, 0, indent(line), listOk = true)
@@ -964,7 +978,27 @@ object CarveMarkerScanner {
         while (true) at = CarveItemSyntax.stepAt(text, at)?.takeIf { it.kind != Kind.DEFINITION }?.next ?: break
         val block = text.substring(at)
         return !(HEADING.containsMatchIn(block) || DIV.containsMatchIn(block) || DESCRIPTION_TERM.containsMatchIn(block) ||
-            ATTRIBUTE_LINE.matches(block) || STANDALONE.matches(block) || TABLE_ROW.containsMatchIn(block) || THEMATIC_BREAK.matches(block) || COMMENT_LINE.containsMatchIn(block))
+            ATTRIBUTE_LINE.matches(block) || isStandalone(block) || TABLE_ROW.containsMatchIn(block) || THEMATIC_BREAK.matches(block) || COMMENT_LINE.containsMatchIn(block))
+    }
+
+    /** Whether [line] is a block of its own: a snippet use, an include or a leaf extension `::name[label]` (C2-B-239). */
+    private fun isStandalone(line: String): Boolean {
+        if (DIRECTIVE.matches(line)) return true
+        var at = LEAF_OPEN.find(line)?.range?.last?.plus(1) ?: return false
+        var depth = 1
+        while (depth > 0) {
+            when (line.getOrNull(at) ?: return false) {
+                '\\' -> at++
+                '[' -> depth++
+                ']' -> depth--
+                '`' -> {
+                    val run = BACKTICKS.matchAt(line, at)!!.value
+                    at = BACKTICKS.findAll(line, at + run.length).firstOrNull { it.value == run }?.range?.last ?: (at + run.length - 1)
+                }
+            }
+            at++
+        }
+        return at <= line.length && LEAF_END.matchesAt(line, at)
     }
 
     /** Whether [text], the first line of a block, takes a caption on the line below. */

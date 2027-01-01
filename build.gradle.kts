@@ -205,7 +205,7 @@ kotlin {
 
 val textmateDir = "src/main/resources/textmate"
 // Release builds compare with a published tag; the scheduled drift job overrides this with main.
-val upstreamGrammarRef = providers.gradleProperty("upstreamGrammarRef").getOrElse("v0.2.4")
+val upstreamGrammarRef = providers.gradleProperty("upstreamGrammarRef").getOrElse("v0.2.5")
 val grammarUrl =
     "https://raw.githubusercontent.com/markup-carve/vscode-carve/$upstreamGrammarRef/syntaxes/carve.tmLanguage.json"
 
@@ -493,6 +493,18 @@ val upstreamRulesCoveredLocally = mapOf(
     "description-body-at-top-level" to CoveredLocally("description-body", "definition-term-scope.crv"),
     "lists-at-top-level" to CoveredLocally("lists", "bare-dot-ordered-markers.crv"),
     "metadata-block" to CoveredLocally("frontmatter", "metadata-after-attributes.crv"),
+    // Measured against vscode-carve 0.2.5. Upstream keeps a second heading rule for a block that a
+    // lone `+` attaches to an item; here `headings` is reached from there as from anywhere else.
+    "headings-attached-to-an-item" to CoveredLocally("headings", "heading-attached-to-an-item.crv"),
+    // Upstream's `include-directive` is anchored on the line start and has a \G-anchored copy for
+    // the text behind a marker. This grammar's rule has no anchor, so one rule covers both.
+    "include-directive-behind-a-marker" to
+        CoveredLocally("include-directive", "include-directive-behind-a-marker.crv"),
+    // The cells of a `+` continuation row, where a span or header mark is text. Upstream splits
+    // them off its cell rule; here `table-row-cells` colors the pipes and the text of both rows.
+    "table-cell-text" to CoveredLocally("table-row-cells", "marker-line-block-openers.crv"),
+    // A term on an item's marker line. `lists` matches the marker and the `::` in one go.
+    "term-behind-a-marker" to CoveredLocally("lists", "term-behind-a-marker.crv"),
 )
 
 // Upstream rule -> the local rule that highlights the same construct, for upstream rules
@@ -517,6 +529,14 @@ val upstreamRulesUnrunnableHere = mapOf(
     "fenced-code-languages-in-colon-container-5" to
         CoveredLocally("fenced-code-languages", "fence-in-colon-container-5.crv"),
     "fence-attributes-rest" to CoveredLocally("opener-attribute-run", "opener-attribute-run.crv"),
+    // Both begins look back over a variable length: the quote prefix, and the inline a block is glued
+    // to. Upstream includes `glued-attributes` in headings only. Here `heading-glued-host` hands the
+    // blocks to `opener-attribute-run`.
+    "description-list-in-quoted-item" to
+        CoveredLocally("block-quote-body", "description-list-in-quoted-item.crv"),
+    "glued-attributes" to CoveredLocally("opener-attribute-run", "glued-attributes.crv"),
+    // Included from captures only. Here the checkbox is a capture of the item rule itself.
+    "task-state" to CoveredLocally("lists", "task-states.crv"),
 )
 
 // `rule=fixture;rule=fixture` - the one shape a system property can carry, and the shape

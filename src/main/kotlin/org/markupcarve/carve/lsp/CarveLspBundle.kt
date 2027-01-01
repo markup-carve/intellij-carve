@@ -118,7 +118,7 @@ object NodeLocator {
         }
     }
 
-    /** The oldest Node.js the bundled server supports (`engines.node` of carve-js 0.2.4). */
+    /** The oldest Node.js the bundled server supports (`engines.node` of the carve-js in it). */
     val MIN_VERSION = KotlinVersion(20, 19)
 
     /** [MIN_VERSION] as the user reads it. */

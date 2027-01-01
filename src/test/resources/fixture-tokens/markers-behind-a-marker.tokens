@@ -1,0 +1,54 @@
+:: -> source.carve markup.list.definition.term.carve keyword.control.list.begin.carve
+  -> source.carve markup.list.definition.term.carve
+Term\n -> source.carve entity.name.tag.definition.term.carve
+: -> source.carve markup.list.definition.carve keyword.control.list.begin.carve
+  -> source.carve markup.list.definition.carve
+- -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.list.unnumbered.carve
+item\n -> source.carve
+: -> source.carve markup.list.definition.carve keyword.control.list.begin.carve
+  -> source.carve markup.list.definition.carve
+1. -> source.carve markup.list.numbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.list.numbered.carve
+one\n -> source.carve
+: -> source.carve markup.list.definition.carve keyword.control.list.begin.carve
+  -> source.carve markup.list.definition.carve
+- -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.list.unnumbered.carve
+[x] -> source.carve markup.list.unnumbered.carve keyword.control.task-list.carve
+  -> source.carve markup.list.unnumbered.carve
+task\n -> source.carve
+\n -> source.carve
+> -> source.carve markup.quote.carve keyword.control.quote.carve
+  -> source.carve markup.quote.carve
+- -> source.carve markup.quote.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.quote.carve markup.list.unnumbered.carve
+quoted item -> source.carve markup.quote.carve
+\n -> source.carve
+> -> source.carve markup.quote.carve keyword.control.quote.carve
+  -> source.carve markup.quote.carve
+1. -> source.carve markup.quote.carve markup.list.numbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.quote.carve markup.list.numbered.carve
+quoted number -> source.carve markup.quote.carve
+\n -> source.carve
+\n -> source.carve
+[^a]: -> source.carve meta.footnote.definition.carve entity.name.reference.footnote.carve
+  -> source.carve meta.footnote.definition.carve
+- -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.list.unnumbered.carve
+in a note\n -> source.carve
+\n -> source.carve
+- -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.list.unnumbered.carve
+-  -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
+nested\n -> source.carve
+- -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.list.unnumbered.carve
+1. -> source.carve markup.list.numbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.list.numbered.carve
+nested\n -> source.carve
+- -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
+  -> source.carve markup.list.unnumbered.carve
+-  -> source.carve markup.list.unnumbered.carve keyword.control.list.begin.carve
+[ ]  -> source.carve markup.list.unnumbered.carve keyword.control.task-list.carve
+task\n -> source.carve
