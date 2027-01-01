@@ -2291,7 +2291,7 @@
       "patterns": [
         {
           "name": "markup.list.unnumbered.carve",
-          "match": "\\G(?<=[ \\t])([-*]) +(?:(\\[[ xX\\-_>/!?]\\]) +)?(?=[^ \\t\\n])",
+          "match": "\\G(?<=[ \\t])([-*])(?: (\\[[ xX\\-_>/!?]\\]) +| +)(?=[^ \\t\\n])",
           "captures": {
             "1": {
               "name": "keyword.control.list.begin.carve"
@@ -2303,7 +2303,7 @@
         },
         {
           "name": "markup.list.numbered.carve",
-          "match": "\\G(?<=[ \\t])((?:[0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)(?:\\)|(?<![A-Z])\\.(?= )|\\.(?=  ))|\\.(?! +\\. ))) +(?:(\\[[ xX\\-_>/!?]\\]) +)?(?=[^ \\t\\n])",
+          "match": "\\G(?<=[ \\t])((?:[0-9]+[.)]|(?:[A-Za-z]|[ivxlcdm]+|[IVXLCDM]+)(?:\\)|(?<![A-Z])\\.(?= )|\\.(?=  ))|\\.(?! +\\. )))(?: {1,2}(?<=[^ ] |[A-Z]\\.  )(\\[[ xX\\-_>/!?]\\]) +| +)(?=[^ \\t\\n])",
           "captures": {
             "1": {
               "name": "keyword.control.list.begin.carve"

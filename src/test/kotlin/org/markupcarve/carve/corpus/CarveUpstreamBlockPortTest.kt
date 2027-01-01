@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.markupcarve.carve.CarveConverter
 import java.io.File
 
 /**
@@ -187,6 +188,35 @@ class CarveUpstreamBlockPortTest {
         for (path in listOf("“a b.crv”", "“a}} #b @c”", "\"a b.crv\"", "a.crv")) assertHas("{{ $path @x:1 }}\n", path, "string.other.link.include.carve")
         val scopes = CarveTextMateTokenizer.tokenize("{{ “a b.crv” }}\n").filter { "string.other.link.include.carve" in it.scope }
         assertEquals("“a b.crv”", scopes.joinToString("") { it.text })
+    }
+
+    /** C2-B-046, C2-B-040: a box has only the space of its marker in front of it, which is two behind `A.`. */
+    @Test
+    fun aTaskBoxNeedsTheExactSpaceOfItsMarker() {
+        val cases = ArrayList<Pair<String, String>>()
+        for (prefix in listOf("", "- ", "- 1. ", ":: T\n: ", "> ")) {
+            for (marker in listOf("-", "*", "1.", "2)", ".", "a.", "a)", "A.", "B)", "iv.", "IV.")) {
+                for (spaces in 1..3) for (state in listOf("[x] y", "[ ] y", "[-]  y", "[x]y", "[y] y")) {
+                    cases += "$prefix$marker${" ".repeat(spaces)}$state\n" to state.substringBefore(']') + "]"
+                }
+            }
+        }
+        val boxes = rendered(cases.map { it.first }).map { "<input" in it }
+        assertTrue(boxes.count { it } > 100)
+        for ((case, box) in cases.zip(boxes)) {
+            val (source, state) = case
+            if (box) assertHas(source, state, "keyword.control.task-list.carve") else assertLacks(source, state, "keyword.control.task-list.carve")
+        }
+        assertLacks("[^a]: -  [x] y\n", "[x]", "keyword.control.task-list.carve")
+    }
+
+    /** The HTML of each of [sources], from one document for many, since a run of the engine for each takes minutes. */
+    private fun rendered(sources: List<String>): List<String> = sources.chunked(100).flatMap { renderedTogether(it) }
+
+    private fun renderedTogether(sources: List<String>): List<String> {
+        val html = CarveConverter.toHtml(sources.joinToString("") { "$it\n\n###### split\n\n" }).split("<h6>split ")
+        assertEquals(sources.size, html.size - 1)
+        return html.dropLast(1)
     }
 
     /** C2-I-036: a block glued to an inline is its attributes, in a heading too. */
