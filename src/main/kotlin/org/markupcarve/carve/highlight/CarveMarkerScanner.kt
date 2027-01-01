@@ -121,10 +121,12 @@ object CarveMarkerScanner {
     private val DESCRIPTION = LinePattern("""^[ \t]*: """, ":")
     // Descriptions and footnotes, whose text is a paragraph.
     private val DEFINITION = LinePattern("""^[ \t]*(?:: |\[\^[^\]\n]+\]:(?!\t))""", ":[")
+    private const val INCLUDE_OPTIONS =
+        """(?: *@[A-Za-z_][-0-9A-Za-z_]*+(?::(?:"(?:[^"\\\n]|\\.)*+"|'(?:[^'\\\n]|\\.)*+'|(?!["'])[^ \t\n}@]++))?+)*+"""
     // A snippet use (C2-B-237) or an include (C2-B-201) alone on its line is a block of its own.
     private val DIRECTIVE = LinePattern(
-        """^[ \t]*\{\{ +(?:\$[0-9A-Za-z_][-0-9A-Za-z_]*+|(?!\$[0-9A-Za-z_][-0-9A-Za-z_]*+ +\}\})(?:"(?:[^"\\\n]|\\.)*+"|[^#@}\s"][^#@}\s]*+)""" +
-            """(?: *#[0-9A-Za-z_][-0-9A-Za-z_]*+)?(?: *@[A-Za-z_][-0-9A-Za-z_]*+(?::(?:"(?:[^"\\\n]|\\.)*+"|'(?:[^'\\\n]|\\.)*+'|[^\s}@]++))?+)*+) +\}\}[ \t]*$""",
+        """^[ \t]*\{\{ +(?:\$[0-9A-Za-z_][-0-9A-Za-z_]*+|(?!\$[0-9A-Za-z_][-0-9A-Za-z_]*+ +\}\})(?:"(?:[^"\\\n]|\\.)++"|“[^”\n]++”|[^ #@}"“\n]++)""" +
+            """$INCLUDE_OPTIONS(?: *#[0-9A-Za-z_][-0-9A-Za-z_]*+)?$INCLUDE_OPTIONS) +\}\}[ \t]*$""",
         "{",
     )
     private val LEAF_OPEN = LinePattern("""^[ \t]*::(?:[A-Za-z_][-0-9A-Za-z_]*[0-9A-Za-z]|[A-Za-z])\[""", ":")

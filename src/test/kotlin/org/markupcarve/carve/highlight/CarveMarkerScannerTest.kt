@@ -988,6 +988,8 @@ class CarveMarkerScannerTest {
         for (above in listOf(
             "{{ a.crv }}", "{{ a.crv}}", "{{a.crv }}", "{{  a.crv  }} ", "{{ }}", "{{  }}", "{{ a b }}", "{{ \"a b.crv\" }}", "{{ \"a{b}.crv\" }}",
             "{{ a.crv#s }}", "{{ a.crv #s @x }}", "{{ a.crv#s@shift:1 }}", "{{ a.crv @x:\"}}\" }}", "{{ a.crv @x:'a b' @y }}", "{{ #s }}", "{{ a.crv foo }}",
+            "{{ “a b.crv” }}", "{{ “a b.crv”#s @x }}", "{{ “a}} b” }}", "{{ “a\"b” }}", "{{ “a\\” }}", "{{ “” }}", "{{ “a b }}", "{{ “a” b }}", "{{ “a”b }}",
+            "{{“a b” }}", "{{ a“b }}", "{{ a”b }}", "{{ a\"b }}", "{{ \"\" }}", "{{ a\tb }}", "{{ a @x#s }}", "{{ a @x:\"b }}", "{{ a @x:“b” }}",
             "{{\ta.crv }}", "{{ a.crv }} x", "{{ \$v }}", "{{ \$v}}", "{{ \$v x }}", "{{ \$a.crv }}", "{{ \$v @shift:1 }}",
         )) assertHeadingBelow(above)
     }
