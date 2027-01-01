@@ -932,6 +932,9 @@ ${CarveCodeHighlight.SCRIPT}
                     var config = JSON.parse(script.textContent);
                     // Chart.js takes these without an error and draws nothing.
                     if (Object(config) !== config || Array.isArray(config)) throw new TypeError('not a chart config');
+                    var datasets = config.data && config.data.datasets;
+                    // Throws for an unknown type, which the constructor does only with a dataset.
+                    if (!datasets || !datasets.length) Chart.registry.getController(config.type);
                     chartInstances.push(new Chart(canvas, config));
                 } catch (e) {
                     var source = document.createElement('pre');
