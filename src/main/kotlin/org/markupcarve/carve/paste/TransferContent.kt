@@ -111,6 +111,14 @@ internal sealed interface TransferContent {
         )
         private val BODY = Regex("""<body\b""", RegexOption.IGNORE_CASE)
 
+        /** Whether the [document] around [fragment] is a sheet: Excel marks the head, Google an element of the body. */
+        private fun marksSheet(document: String, fragment: String): Boolean {
+            if (SPREADSHEET.containsMatchIn(document.split(BODY, 2).first())) return true
+            val before = document.substringBefore("<!--StartFragment", document.substringBefore(fragment))
+            return before.lastIndexOf("<google-sheets-html-origin", ignoreCase = true) >
+                before.lastIndexOf("</google-sheets-html-origin", ignoreCase = true)
+        }
+
         private val extensions = setOf("png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif")
 
         fun imageFile(file: File): PictureFile? =
@@ -144,10 +152,10 @@ internal sealed interface TransferContent {
             // A clipboard reader may be read only once, so cells and HTML share its text.
             val html by lazy(LazyThreadSafetyMode.NONE) { fragment?.let { readHtml(data, it) } }
             if ('\t' in plain) {
-                // Excel marks the head, which a fragment leaves out.
+                // A fragment may leave out the mark around it.
                 val sheet = hasImage || html?.let(SPREADSHEET::containsMatchIn) == true ||
                     flavors.firstOrNull { it != fragment && it.getParameter("document") == "all" }
-                        ?.let { readHtml(data, it) }?.let { SPREADSHEET.containsMatchIn(it.split(BODY, 2).first()) } == true
+                        ?.let { readHtml(data, it) }?.let { marksSheet(it, html.orEmpty()) } == true
                 // Plain cells lose the links, the formatting and the alignment of a table from a web page.
                 val webTable = !sheet && html?.let { it.length <= LIMIT && TABLE.containsMatchIn(it) } == true
                 if (!webTable) cells(plain, sheet)?.let { return it }
