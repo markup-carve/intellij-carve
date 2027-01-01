@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.nio.file.Path
 
 class CarvePreviewUpdatesTest {
     private val updates = CarvePreviewUpdates()
@@ -35,10 +36,63 @@ class CarvePreviewUpdatesTest {
         assertTrue(updates.show(updates.start(), pageReady = true))
     }
 
+    private val chapter = Path.of("/book/chapter.crv")
+
+    @Test
+    fun `a file that changes during a render makes it stale`() {
+        val render = updates.start()
+        updates.changed(chapter)
+        assertTrue(updates.isStale(render) { it == chapter })
+        assertFalse("the render does not use the file", updates.isStale(render) { false })
+    }
+
+    @Test
+    fun `a render that starts after the change has read the new file`() {
+        val older = updates.start()
+        updates.changed(chapter)
+        val newer = updates.start()
+        assertTrue(updates.isStale(older) { true })
+        assertFalse(updates.isStale(newer) { true })
+        updates.changed(chapter)
+        assertTrue(updates.isStale(newer) { true })
+    }
+
+    @Test
+    fun `a change while no render runs is not kept`() {
+        val render = updates.start()
+        assertTrue(updates.show(render, pageReady = true))
+        updates.changed(chapter)
+        assertFalse(updates.isStale(render) { true })
+    }
+
+    @Test
+    fun `the render that loads the page counts as shown`() {
+        val shell = updates.start()
+        updates.loaded(shell)
+        assertFalse(updates.show(shell, pageReady = true))
+        updates.changed(chapter)
+        assertFalse(updates.isStale(shell) { true })
+    }
+
+    private val panel = File("src/main/kotlin/org/markupcarve/carve/preview/CarvePreviewPanel.kt").readText()
+
+    private fun body(function: String) = panel.substringAfter("private fun $function() {").substringBefore("\n    }\n")
+
+    @Test
+    fun `the panel looks for changed includes behind every render it shows`() {
+        assertTrue(panel.substringAfter("override fun after(").substringBefore("/** Last line").contains("updates::changed"))
+        for (function in listOf("loadPreviewShell", "updatePreview")) {
+            val body = body(function)
+            val start = body.indexOf("updates.start()")
+            assertTrue(function, start in 0 until body.indexOf("readDocumentText()"))
+            assertTrue(function, body.indexOf("watchIncludes(render, rendered.dependencies)") > start)
+        }
+        assertEquals(1, Regex("""\n +includeDependencies = """).findAll(panel).count())
+    }
+
     /** The panel needs a browser, which the headless test IDE has not, so this pins its wiring in the source. */
     @Test
     fun `the panel asks before it writes to the page`() {
-        val panel = File("src/main/kotlin/org/markupcarve/carve/preview/CarvePreviewPanel.kt").readText()
         val write = panel.indexOf("updateContentHtml(`")
         assertEquals("one place writes the content", write, panel.lastIndexOf("updateContentHtml(`"))
         val check = panel.indexOf("if (!updates.show(render, pageReady)) return@invokeLater")

@@ -133,14 +133,17 @@ class CarvePreviewPanel(
      */
     private val includeListener = object : BulkFileListener {
         override fun after(events: List<VFileEvent>) {
+            val paths = events.mapNotNull { event -> runCatching { Path.of(event.path) }.getOrNull() }
+            paths.forEach(updates::changed)
             val watched = includeDependencies
-            if (watched.isEmpty()) return
-            val touched = events.any { event ->
-                val path = runCatching { Path.of(event.path) }.getOrNull()
-                path != null && CarvePreviewIncludes.dependsOn(watched, path)
-            }
-            if (touched) scheduleUpdate()
+            if (watched.isNotEmpty() && paths.any { CarvePreviewIncludes.dependsOn(watched, it) }) scheduleUpdate()
         }
+    }
+
+    /** Watches what [render] includes, and asks for another one if a file of it changed meanwhile. */
+    private fun watchIncludes(render: Int, dependencies: List<CarveIncludeExpansion.Dependency>) {
+        includeDependencies = dependencies
+        if (updates.isStale(render) { CarvePreviewIncludes.dependsOn(dependencies, it) }) scheduleUpdate()
     }
 
     /** Last line pushed to the preview, so an unchanged scroll does not re-run JS. */
@@ -558,6 +561,7 @@ class CarvePreviewPanel(
 
     private fun loadPreviewShell() {
         if (disposed) return
+        val render = updates.start()
         val content = readDocumentText() ?: ""
         val isDark = isDarkTheme()
         ApplicationManager.getApplication().executeOnPooledThread {
@@ -575,7 +579,8 @@ class CarvePreviewPanel(
                     updatePreview()
                     return@invokeLater
                 }
-                includeDependencies = rendered.dependencies
+                watchIncludes(render, rendered.dependencies)
+                updates.loaded(render)
                 // Load with the file's directory as the document URL so relative image
                 // paths (e.g. `![](logo.svg)`) resolve against the .crv file's folder.
                 pageReady = false
@@ -708,7 +713,7 @@ class CarvePreviewPanel(
             ApplicationManager.getApplication().invokeLater {
                 if (disposed) return@invokeLater
                 if (!updates.show(render, pageReady)) return@invokeLater
-                includeDependencies = rendered.dependencies
+                watchIncludes(render, rendered.dependencies)
                 browser.cefBrowser.executeJavaScript(
                     "updateContentHtml(`$escaped`);",
                     browser.cefBrowser.url,
