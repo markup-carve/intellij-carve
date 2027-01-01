@@ -135,12 +135,15 @@ internal sealed interface TransferContent {
             if (raw.length > LIMIT) return null
             val plain = raw.replace("\r\n", "\n").replace('\r', '\n')
             val hasImage = data.isDataFlavorSupported(DataFlavor.imageFlavor)
+            val flavors = data.transferDataFlavors.filter { it.isMimeTypeEqual("text/html") }
+            val fragment = flavors.firstOrNull { it.getParameter("document") == "fragment" } ?: flavors.firstOrNull()
             // A clipboard reader may be read only once, so cells and HTML share its text.
-            val html by lazy(LazyThreadSafetyMode.NONE) {
-                try { readHtml(data) } catch (_: IOException) { null } catch (_: UnsupportedFlavorException) { null }
-            }
+            val html by lazy(LazyThreadSafetyMode.NONE) { fragment?.let { readHtml(data, it) } }
             if ('\t' in plain) {
-                val sheet = hasImage || html?.let(SPREADSHEET::containsMatchIn) == true
+                // Excel marks the head, which a fragment leaves out.
+                val sheet = hasImage || html?.let(SPREADSHEET::containsMatchIn) == true ||
+                    flavors.firstOrNull { it != fragment && it.getParameter("document") == "all" }
+                        ?.let { readHtml(data, it) }?.let(SPREADSHEET::containsMatchIn) == true
                 // Plain cells lose the links, the formatting and the alignment of a table from a web page.
                 val webTable = !sheet && html?.let { it.length <= LIMIT && TABLE.containsMatchIn(it) } == true
                 if (!webTable) cells(plain, sheet)?.let { return it }
@@ -153,12 +156,9 @@ internal sealed interface TransferContent {
             return if (rich.length > LIMIT || rich.isBlank() || isEditorCopy(rich)) null else Html(plain, rich)
         }
 
-        /** The HTML flavor, cut behind [LIMIT] characters. */
-        private fun readHtml(data: Transferable): String? {
-            val flavors = data.transferDataFlavors.filter { it.isMimeTypeEqual("text/html") }
-            val flavor = flavors.firstOrNull { it.getParameter("document") == "fragment" }
-                ?: flavors.firstOrNull() ?: return null
-            return flavor.getReaderForText(data).use { reader ->
+        /** The text of an HTML [flavor], cut behind [LIMIT] characters. */
+        private fun readHtml(data: Transferable, flavor: DataFlavor): String? = try {
+            flavor.getReaderForText(data).use { reader ->
                 val buffer = CharArray(LIMIT + 1)
                 var length = 0
                 while (length <= LIMIT) {
@@ -168,6 +168,10 @@ internal sealed interface TransferContent {
                 }
                 String(buffer, 0, length)
             }
+        } catch (_: IOException) {
+            null
+        } catch (_: UnsupportedFlavorException) {
+            null
         }
 
         private fun cells(plain: String, sheet: Boolean): Cells? {

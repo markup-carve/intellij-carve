@@ -215,6 +215,33 @@ class TransferContentTest {
         assertTrue(clip("A\tB\n1\t2", table, image = true) is TransferContent.Cells)
     }
 
+    /** The JDK offers both flavors on Windows, and the fragment has nothing of the head around it. */
+    @Test
+    fun aSpreadsheetMarkOutsideTheFragmentCounts() {
+        fun clip(all: String, fragment: String): TransferContent? {
+            val flavors = arrayOf(DataFlavor.fragmentHtmlFlavor, DataFlavor.allHtmlFlavor, DataFlavor.stringFlavor)
+            return TransferContent.read(object : Transferable {
+                override fun getTransferDataFlavors() = flavors
+                override fun isDataFlavorSupported(flavor: DataFlavor) = flavor in flavors
+                override fun getTransferData(flavor: DataFlavor): Any = when (flavor) {
+                    DataFlavor.stringFlavor -> "A\tB\n1\t2"
+                    DataFlavor.allHtmlFlavor -> all
+                    else -> fragment
+                }
+            })
+        }
+        val table = "<table><tr><td>A</td><td>B</td></tr><tr><td><b>1</b></td><td>2</td></tr></table>"
+        for (head in listOf(
+            "<html xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><head></head>",
+            "<html><head><meta name=ProgId content=Excel.Sheet></head>",
+        )) {
+            assertEquals(head, "|= A |= B |\n| 1 | 2 |", clip("$head<body>$table</body></html>", table)?.convert(parent, "i"))
+        }
+        // The page around a web table stays out of the text.
+        val web = clip("<html><body><p>around</p>$table</body></html>", table)
+        assertEquals("| A | B |\n| *1* | 2 |", web?.convert(parent, "i"))
+    }
+
     @Test
     fun cellsCannotBecomeSpansOrComments() {
         val content = requireNotNull(TransferContent.read(StringSelection("A\tB\n2\t<\n3\tabc %% remainder")))
