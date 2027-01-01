@@ -174,6 +174,47 @@ class TransferContentTest {
         assertTrue(TransferContent.read(sheet) is TransferContent.Cells)
     }
 
+    private fun clip(text: String, html: String, image: Boolean = false): TransferContent? {
+        val flavors = listOfNotNull(DataFlavor.imageFlavor.takeIf { image }, DataFlavor.fragmentHtmlFlavor, DataFlavor.stringFlavor).toTypedArray()
+        return TransferContent.read(object : Transferable {
+            override fun getTransferDataFlavors() = flavors
+            override fun isDataFlavorSupported(flavor: DataFlavor) = flavor in flavors
+            override fun getTransferData(flavor: DataFlavor): Any = when (flavor) {
+                DataFlavor.stringFlavor -> text
+                DataFlavor.imageFlavor -> BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB)
+                else -> html
+            }
+        })
+    }
+
+    @Test
+    fun aTableCopiedFromAWebPageKeepsItsFormatting() {
+        val html = "<meta charset='utf-8'><table><thead><tr><th style=\"text-align: right\">A</th><th>B</th></tr></thead>" +
+            "<tbody><tr><td style=\"text-align: right\"><b>1</b></td><td><a href=\"https://example.com/\">x</a></td></tr></tbody></table>"
+        val content = requireNotNull(clip("A\tB\n1\tx", html))
+        assertEquals("|={>} A |= B |\n| *1* | [x](https://example.com/) |", content.convert(parent, "images"))
+        // Without a table the cells are all that the clipboard says about the columns.
+        assertTrue(clip("A\tB\n1\tx", "<span>A B 1 x</span>") is TransferContent.Cells)
+        val large = "<table><tr><td>" + "x".repeat(TransferContent.LIMIT) + "</td></tr></table>"
+        assertTrue(clip("A\tB\n1\tx", large) is TransferContent.Cells)
+    }
+
+    @Test
+    fun aSpreadsheetCopyGetsAHeaderRowWithoutAnImage() {
+        val table = "<table><tr><td></td><td>A</td></tr><tr><td></td><td>1</td></tr></table>"
+        val sheets = listOf(
+            "<meta charset='utf-8'><google-sheets-html-origin><style type=\"text/css\">td {border: 1px}</style>$table",
+            "<html xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><head></head><body>$table</body></html>",
+            "<html><head><meta name=ProgId content=Excel.Sheet></head><body>$table</body></html>",
+        )
+        for (html in sheets) {
+            assertEquals(html, "|=  |= A |\n|  | 1 |", clip("\tA\n\t1", html)?.convert(parent, "images"))
+            assertEquals(html, "|= A |= B |\n| 1 | 2 |", clip("A\tB\n1\t2", html)?.convert(parent, "images"))
+        }
+        assertTrue(clip("\tA\n\t1", table) is TransferContent.Html)
+        assertTrue(clip("A\tB\n1\t2", table, image = true) is TransferContent.Cells)
+    }
+
     @Test
     fun cellsCannotBecomeSpansOrComments() {
         val content = requireNotNull(TransferContent.read(StringSelection("A\tB\n2\t<\n3\tabc %% remainder")))
