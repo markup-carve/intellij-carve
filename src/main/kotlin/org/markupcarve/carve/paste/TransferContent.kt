@@ -105,7 +105,11 @@ internal sealed interface TransferContent {
 
         private val TABLE = Regex("""<table\b""", RegexOption.IGNORE_CASE)
         /** What Google Sheets and Excel write into their HTML. A spreadsheet that adds a picture needs no mark. */
-        private val SPREADSHEET = Regex("""<google-sheets-html-origin\b|urn:schemas-microsoft-com:office:excel|\bExcel\.Sheet\b""", RegexOption.IGNORE_CASE)
+        private val SPREADSHEET = Regex(
+            """<google-sheets-html-origin\b|<html\b[^>]*\burn:schemas-microsoft-com:office:excel\b|<meta\b[^>]*\bExcel\.Sheet\b""",
+            RegexOption.IGNORE_CASE,
+        )
+        private val BODY = Regex("""<body\b""", RegexOption.IGNORE_CASE)
 
         private val extensions = setOf("png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif")
 
@@ -143,7 +147,7 @@ internal sealed interface TransferContent {
                 // Excel marks the head, which a fragment leaves out.
                 val sheet = hasImage || html?.let(SPREADSHEET::containsMatchIn) == true ||
                     flavors.firstOrNull { it != fragment && it.getParameter("document") == "all" }
-                        ?.let { readHtml(data, it) }?.let(SPREADSHEET::containsMatchIn) == true
+                        ?.let { readHtml(data, it) }?.let { SPREADSHEET.containsMatchIn(it.split(BODY, 2).first()) } == true
                 // Plain cells lose the links, the formatting and the alignment of a table from a web page.
                 val webTable = !sheet && html?.let { it.length <= LIMIT && TABLE.containsMatchIn(it) } == true
                 if (!webTable) cells(plain, sheet)?.let { return it }

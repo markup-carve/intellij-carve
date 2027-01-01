@@ -237,6 +237,11 @@ class TransferContentTest {
         )) {
             assertEquals(head, "|= A |= B |\n| 1 | 2 |", clip("$head<body>$table</body></html>", table)?.convert(parent, "i"))
         }
+        val marks = "<p>urn:schemas-microsoft-com:office:excel Excel.Sheet</p><a href=\"/Excel.Sheet\">x</a>"
+        val about = "<td title=\"Excel.Sheet\">1</td><td>urn:schemas-microsoft-com:office:excel</td>"
+        for ((all, part) in listOf("<html><body>$marks$table</body></html>" to table, "" to "$marks<table><tr>$about</tr></table>")) {
+            assertTrue(all, clip(all, part) is TransferContent.Html)
+        }
         // The page around a web table stays out of the text.
         val web = clip("<html><body><p>around</p>$table</body></html>", table)
         assertEquals("| A | B |\n| *1* | 2 |", web?.convert(parent, "i"))
