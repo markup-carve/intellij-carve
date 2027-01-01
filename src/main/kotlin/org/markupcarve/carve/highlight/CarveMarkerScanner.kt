@@ -96,6 +96,8 @@ object CarveMarkerScanner {
     // A `>` marker per level, each followed by a space or the line end (`> > x`).
     private val QUOTE_PREFIX = LinePattern("""^[ \t]*>(?: |$)(?:[ \t]*+>(?: |$))*+""", ">")
     private val COMMENT_FENCE = LinePattern("""^[ \t]*(%{3,})""", "%")
+    // A bare run of at least the opener's length, at any indent (C2-B-109, C2-B-110).
+    private val COMMENT_CLOSE = LinePattern("""^[ \t]*(%{3,})[ \t]*$""", "%")
     private val COMMENT_LINE = LinePattern("""^[ \t]*%%""", "%")
     // Front matter: a bare or typed `---` opener on the first line, closed by a bare `---`.
     private val FRONT_MATTER_OPEN = Regex("""^---(?: ?[A-Za-z0-9]+)?[ \t]*$""")
@@ -219,11 +221,11 @@ object CarveMarkerScanner {
         var hidIn: Box? = null
         // Column of the item or definition whose rest a comment without a closer hides, -1 for the document and MAX_VALUE for none.
         var hiddenBelow = Int.MAX_VALUE
-        // Line of the next `%%%` fence of a length, kept so that many openers do not each search the rest of the text.
+        // Line that closes a `%%%` fence of a length, kept so that many openers do not each search the rest of the text.
         val commentCloses = HashMap<Int, Int>()
         fun commentClose(index: Int, length: Int): Int? {
             val known = commentCloses[length]?.takeIf { it > index } ?: (index + 1 until lines.size).firstOrNull {
-                COMMENT_FENCE.find(lines[it].first)?.groupValues?.get(1)?.length == length
+                (COMMENT_CLOSE.find(lines[it].first)?.groupValues?.get(1)?.length ?: 0) >= length
             } ?: lines.size
             commentCloses[length] = known
             return known.takeIf { it < lines.size }

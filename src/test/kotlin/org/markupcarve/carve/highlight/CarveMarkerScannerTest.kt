@@ -977,6 +977,22 @@ class CarveMarkerScannerTest {
         assertEquals(source, "<h1" in CarveConverter.toHtml(source), CarveColors.HEADING_MARKER in covered(source).map { it.second })
     }
 
+    /** C2-B-109, C2-B-110: a bare run of at least the opener's length closes a comment block, and a run with text does not. */
+    @Test
+    fun onlyABareRunThatIsLongEnoughClosesAComment() {
+        for (above in listOf(
+            "%%%\nx\n%%%", "%%%\nx\n%%%%", "%%%\nx\n  %%%%  ", "%%% open\nx\n%%%\t", "%%%\nx\n%%% note\ny\n%%%", "%%%%\n%%%\nx\n%%%% n\ny\n%%%%%",
+        )) assertHeadingBelow(above)
+        val dash = "-" to CarveColors.LIST_MARKER
+        val heading = "#" to CarveColors.HEADING_MARKER
+        for (start in listOf(":: T\n:", "[^1]:")) {
+            assertEquals(start, listOf(heading), covered("$start %%%\n  # a\n  %%% note\n  # b\n  %%%\n\n# z\n"))
+            assertEquals(start, listOf(heading), covered("$start %%%\n  # a\n  %%%%\n\n# y\n\n%%%\n# z\n%%%\n"))
+        }
+        assertEquals(listOf(dash, heading), covered("- %%%\n  # a\n  %%% note\n  # b\n  %%%%\n\n# z\n"))
+        assertEquals(listOf(dash, heading), covered("- a\n\n  %%%\n  # b\n  %%% note\n  # c\n  %%%%\n  # z\n"))
+    }
+
     /** A tab is no space behind `:`, `::` or a footnote label, so the line is a paragraph. */
     @Test
     fun aTabBehindADefinitionMarkerMakesText() {

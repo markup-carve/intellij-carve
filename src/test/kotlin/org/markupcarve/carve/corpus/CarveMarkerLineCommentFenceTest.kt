@@ -85,12 +85,30 @@ class CarveMarkerLineCommentFenceTest {
         // the fence through the marker-line quote rule rather than the
         // line-anchored one (markup-carve/intellij-carve#73).
         "a quote on the item's own marker line" to "- > %%%\n  > [r]: /url\n  > %%%\n\n[r][]\n",
-        // The closer repeats the opener's width EXACTLY, so the `> %%%%` inside
-        // this fence does not close it and the definition BELOW that run is
+        // A shorter run does not close the fence (C2-B-110), so the definition BELOW it is
         // still hidden. Drop the width backreference and this shows up as the
         // definition scoping live - a direction a swallow-only check cannot see.
-        "a wider run inside the fence" to "> %%%\n> a\n> %%%%\n> [r]: /url\n> %%%\n\n[r][]\n",
+        "a shorter run inside the fence" to "> %%%%\n> a\n> %%%\n> [r]: /url\n> %%%%\n\n[r][]\n",
     )
+
+    /** C2-B-109: a closer is at least as long as the opener, and lacking marks of a quote do not stop it. */
+    @Test
+    fun aLongerRunClosesTheFence() = eachShape(
+        listOf(
+            "- " to listOf("  %%%", "  %%%%", "     %%%% "),
+            "- a\n  - " to listOf("    %%%", "    %%%%"),
+            "> " to listOf("> %%%%", "%%%", "  %%%% "),
+            "> > " to listOf("> > %%%%", "%%%"),
+            "- > " to listOf("  > %%%%", "  %%%"),
+            "" to listOf("%%%%", "  %%%%% "),
+        ).flatMap { (open, closers) ->
+            val body = open.substringAfterLast('\n').replace('-', ' ')
+            closers.map { it to "$open%%%\n${body}hidden\n$it\n\n[r][]\n" }
+        },
+    ) { src ->
+        if (!isHidden(src, "hidden")) "the body is not inside a comment: $src"
+        else if (isHidden(src, "[r][]")) "the comment ran past its closer: $src" else null
+    }
 
     private fun eachShape(shapes: List<Pair<String, String>>, check: (String) -> String?) {
         val failures = shapes.mapNotNull { (label, src) -> check(src)?.let { "$label: $it" } }

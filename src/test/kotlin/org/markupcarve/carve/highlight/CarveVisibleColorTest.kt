@@ -255,6 +255,13 @@ class CarveVisibleColorTest : BasePlatformTestCase() {
             "::\tT" to "::T",
             ":\tx" to ":x",
             "- :\tx" to ":x",
+            // A bare run of at least the opener's length closes a comment.
+            "%%%\nx\n%%%%\ny" to "y",
+            "%%%\nx\n%%% n\ny\n%%%\nz" to "z",
+            "- %%%\n  x\n  %%%%\n  y" to "y",
+            "> %%%\n> x\n> %%%%\n> y" to "y",
+            ":: T\n: d\n\n  %%%\n  x\n  %%%%\n  y" to "dy",
+            ":: T\n: d\n\n  %%%\n  x\n  %%% n\n  y\n  %%%\n  z" to "dz",
             "a\n^ c\n# b" to "a^c#b",
             "| a |\n\n^ c\n# b" to "a^c#b",
             "::: note\na\n:::\n^ c\n# b" to "a^c#b",
