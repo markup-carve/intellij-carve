@@ -977,6 +977,31 @@ class CarveMarkerScannerTest {
         assertEquals(source, "<h1" in CarveConverter.toHtml(source), CarveColors.HEADING_MARKER in covered(source).map { it.second })
     }
 
+    /** C2-B-237, C2-B-201, C2-B-239: what only looks like a block of one line is paragraph text, which takes lazy lines. */
+    @Test
+    fun aHeadingBelowALineThatIsNoBlockIsText() {
+        for (above in listOf(
+            "::a[x]", "::a[x] and [y]", "::a[x]{.b}", "::a[x]{.b} ", "::a[x] {.b}", "::a[x [z] y]", "::a[x](u)", "::a[x\\] y]", "::a[`]`]",
+            "::a[``]`]``]", "::a[`]", "::a[]", "::a[x]]", "::a[[x]", "::a[x]{bad!}", "::a[x]{.b} c", "::a[[[[[x]]]]]",
+            "::_[a]", "::_a[a]", "::-a[a]", "::a_b[a]", "::a-[a]", "::a_[a]", "::a-b[a]", "::a1[a]", "::1[a]", "::A[a]",
+        )) assertHeadingBelow(above)
+        for (above in listOf(
+            "{{ a.crv }}", "{{ a.crv}}", "{{a.crv }}", "{{  a.crv  }} ", "{{ }}", "{{  }}", "{{ a b }}", "{{ \"a b.crv\" }}", "{{ \"a{b}.crv\" }}",
+            "{{ a.crv#s }}", "{{ a.crv #s @x }}", "{{ a.crv#s@shift:1 }}", "{{ a.crv @x:\"}}\" }}", "{{ a.crv @x:'a b' @y }}", "{{ #s }}", "{{ a.crv foo }}",
+            "{{\ta.crv }}", "{{ a.crv }} x", "{{ \$v }}", "{{ \$v}}", "{{ \$v x }}", "{{ \$a.crv }}", "{{ \$v @shift:1 }}",
+        )) assertHeadingBelow(above)
+    }
+
+    /** C2-B-236: an id or another part that is no attribute makes no snippet definition. */
+    @Test
+    fun aHeadingBelowASnippetDefinitionWithAnIdIsText() {
+        for (above in listOf(
+            "{\$v}: 1", "{\$v #x}: 1", "{\$v .c}: 1", "{\$v .c #x}: 1", "{\$v .c}{#x}: 1", "{\$v .c lang=en open}: 1", "{\$v .c }: 1", "{\$v }: 1",
+            "{\$v}{.c}{.d}: 1", "{\$v}{ .c }: 1", "{\$v}{}: 1", "{\$v k='#x'}: 1", "{\$v k=#x}: 1", "{\$v k=\"a}b\"}: 1", "{\$v :en}: 1", "{\$v x!}: 1",
+            "{\$v\t.c}: 1", "{\$v}:\t1", "{\$v}: \t1", "{\$v}:  1", "{\$v}: ", "{\$v}:1", "{\$1a}: 1", "{\$_v}: 1", "{\$-v}: 1", "{\$a.b}: 1",
+        )) assertHeadingBelow(above)
+    }
+
     /** C2-B-109, C2-B-110: a bare run of at least the opener's length closes a comment block, and a run with text does not. */
     @Test
     fun onlyABareRunThatIsLongEnoughClosesAComment() {
