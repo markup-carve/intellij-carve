@@ -317,13 +317,21 @@ class CarveListIndentTest {
             Triple("---\ntags:\n- a\n---\n\n- x\n- y\n", 2, listOf(5, 6)),
             Triple("%%%\n- a\n%%%\n\n- x\n- y\n", 1, listOf(4, 5)),
             Triple("- A\n  %%%\n  - x\n  %%%\n- B\n- C\n", 2, listOf(4, 5)),
-            Triple("- A\n  %%%\n  - x\n- B\n- C\n", 2, listOf(3, 4)),
-            Triple("- %%%\n  - x\n- B\n- C\n", 1, listOf(2, 3)),
+            Triple("- A\n  %%%\n  - x\n%%%\n- B\n- C\n", 2, listOf(4, 5)),
+            Triple("- %%%\n  - x\n%%%\n- B\n- C\n", 1, listOf(3, 4)),
             Triple("- A\n  %%%\n  text\n- B\n- C\n\n%%%\n- h\n%%%\n", 7, listOf(3, 4)),
-            Triple("- A\n- B\n\n%%%\n\n- h\n", 5, listOf(0, 1)),
         )) {
             assertEquals(text, items, CarveListIndent.selectedListLines(text, items.map { caret(it) }))
             assertEquals(text, emptyList<Int>(), CarveListIndent.selectedListLines(text, listOf(caret(items[1]), caret(hidden))))
         }
+    }
+
+    @Test
+    fun aCommentFenceTheScanDoesNotFollowHidesNoItem() {
+        for ((text, item) in listOf(
+            "> %%%\n> - h\n%%%\n\n- a\n- b\n\n%%%\nx\n%%%\n" to 5,
+            "text\n\n--- yaml\n%%%\n---\n\n- a\n- b\n\n%%%\nx\n%%%\n" to 7,
+            "- A\n  %%%\n  x\n- B\n- C\n" to 4,
+        )) assertEquals(text, listOf(item), CarveListIndent.selectedListLines(text, listOf(caret(item))))
     }
 }

@@ -52,7 +52,7 @@ object CarveListIndent {
     fun isListItemLine(line: String): Boolean =
         LIST_ITEM.containsMatchIn(line) && !THEMATIC_BREAK.matches(line)
 
-    /** For each line, whether it lies in front matter, a code fence or a comment, where the server moves nothing. */
+    /** For each line, whether it lies in front matter, a code fence or a closed comment, where the server moves nothing. */
     private fun opaqueMask(text: String, lineCount: Int): BooleanArray {
         val mask = BooleanArray(lineCount)
         val opaque = CarveMarkerScanner.opaqueLines(text)

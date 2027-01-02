@@ -157,7 +157,7 @@ object CarveMarkerScanner {
         return ranges
     }
 
-    /** The start offsets of the lines in front matter, in a code fence below its opener, and in a comment. */
+    /** The start offsets of the lines in front matter, in a code fence below its opener, and in a closed `%%%` comment outside quotes. */
     fun opaqueLines(text: String): Set<Int> {
         val blocks = text.contains("```") || text.contains("%%%")
         if (!blocks && !text.startsWith("---")) return emptySet()
@@ -209,6 +209,8 @@ object CarveMarkerScanner {
         var fence: Fence? = null
         // Index of the line that closes the open `%%%` block; -1 when none.
         var skipUntil = -1
+        // A `%%%` in a quote or in metadata below the first line is not followed here, and may pair with a later one.
+        var commentsUnclear = false
         var fenceAbove = false
         // Block context, so a marker that cannot interrupt a paragraph stays prose:
         // `para` then `- not a list` is one paragraph in carve-js.
@@ -294,13 +296,14 @@ object CarveMarkerScanner {
             val (line, lineStart) = lines[index]
             if (caret != null && lineStart > caret) break
             if (index <= skipUntil) {
-                opaque(lineStart)
+                if (!commentsUnclear) opaque(lineStart)
                 continue
             }
             if (outer.isEmpty()) { quotedList = false; region.aroundStyle = null }
 
             val prefix = QUOTE_PREFIX.find(line)
             val depth = prefix?.value?.count { it == '>' } ?: 0
+            if ((depth > 0 && line.contains("%%%")) || FRONT_MATTER_OPEN.matches(line)) commentsUnclear = true
 
             val active = fence
             if (active != null) {
@@ -386,7 +389,7 @@ object CarveMarkerScanner {
                 val run = COMMENT_FENCE.find(text)?.groupValues?.get(1) ?: return
                 val marker = outer.lastOrNull()?.marker ?: return
                 val close = if (hiddenBelow == Int.MAX_VALUE) commentClose(index, run.length) else null
-                if (close == null || (index + 1..close).any { lines[it].first.isNotBlank() && indent(lines[it].first) <= marker }) {
+                if (close == null || (index + 1 until close).any { lines[it].first.isNotBlank() && indent(lines[it].first) <= marker }) {
                     hideRest(Int.MAX_VALUE)
                 } else {
                     skipUntil = close
@@ -395,7 +398,6 @@ object CarveMarkerScanner {
             }
 
             if (line.isNotBlank() && indent(line) <= hiddenBelow) hiddenBelow = Int.MAX_VALUE
-            if (hiddenBelow != Int.MAX_VALUE) opaque(lineStart)
             // A comment fence ends a heading, also one without a closer.
             if (COMMENT_FENCE.containsMatchIn(body)) isHeading = false
             val openHeading = headingColumn
@@ -423,7 +425,7 @@ object CarveMarkerScanner {
                 val holder = outer.lastOrNull { it.marker < indent(line) }?.marker
                 // A comment ends with the item that holds it.
                 val close = commentClose(index, len)?.takeUnless { end ->
-                    holder != null && (index + 1..end).any { lines[it].first.isNotBlank() && indent(lines[it].first) <= holder }
+                    holder != null && (index + 1 until end).any { lines[it].first.isNotBlank() && indent(lines[it].first) <= holder }
                 }
                 // Without a closer ahead the line is an ordinary `%%` comment.
                 if (close == null) hideRest(indent(line))
