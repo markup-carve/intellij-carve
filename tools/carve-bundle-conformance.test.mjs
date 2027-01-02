@@ -114,7 +114,7 @@ test('fence fixes respect stacked attributes and bare-dot list indentation', () 
     '. {.line-numbers}\n  ```js\n  a\n  ```\n')
 })
 
-test('a bare address keeps its closing parenthesis and its fragment', () => {
+test('a bare address keeps its closing brackets and its fragment', () => {
   const preview = vm.runInContext('(source) => carve.renderPreview(carve.decorateLinks(carve.parse(source)), {})', context)
   const link = url => `<a href="${url}" rel="noopener noreferrer" target="_blank">${url}</a>`
   const site = 'https://example.org/'
@@ -123,6 +123,12 @@ test('a bare address keeps its closing parenthesis and its fragment', () => {
     [`(see ${site}a)`, `(see ${link(`${site}a`)})`],
     [`(see ${site}a_(b)).`, `(see ${link(`${site}a_(b)`)}).`],
     [`${site}a).b).`, `${link(`${site}a).b`)}).`],
+    ['http://[::1] now', `${link('http://[::1]')} now`],
+    ['http://[2001:db8::1].', `${link('http://[2001:db8::1]')}.`],
+    ['(http://[::1])', `(${link('http://[::1]')})`],
+    ['http://[::1]:8080/a_(b)', link('http://[::1]:8080/a_(b)')],
+    [`[see ${site}a]`, `[see ${link(`${site}a`)}]`],
+    [`[see ${site}a_(b)].`, `[see ${link(`${site}a_(b)`)}].`],
     [`${site}#section`, link(`${site}#section`)],
     [`(${site}#section), then`, `(${link(`${site}#section`)}), then`],
     [`${site}a_(b)/#c%20d.`, `${link(`${site}a_(b)/#c%20d`)}.`],

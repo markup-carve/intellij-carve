@@ -38,6 +38,13 @@ class CarveMarkerScannerTest {
         )
     }
 
+    @Test
+    fun commentTextAndProseInDoubleBracesHoldNoListMarker() {
+        val dash = "-" to CarveColors.LIST_MARKER
+        assertEquals(listOf(dash), covered("%%%\n%%% keep writing\n\n- hidden\n%%%\n\n- visible\n"))
+        assertEquals(emptyList<Any>(), covered("{{ customer name }}\n- pending\n"))
+    }
+
     /** C2-B-154: a heading goes on over indented lines, and a marker there is text. */
     @Test
     fun indentedLinesBelowAHeadingAreItsText() {

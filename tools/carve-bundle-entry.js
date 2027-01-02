@@ -21,14 +21,17 @@ const TRAILING_PUNCTUATION = '.,;:!?\'")]'
 const OFF_SITE = /^https?:\/\//i
 const NO_AUTOLINK = new Set(['link', 'image', 'code', 'code_block', 'raw_block', 'raw_inline', 'math'])
 
-// Drops the punctuation of the sentence after an address, but keeps a ")" that closes a "(" inside it.
+const OPENER = { ')': '(', ']': '[' }
+
+// Drops the punctuation of the sentence after an address, but keeps a ")" or "]" that closes a bracket inside it.
 export function trimAddress(address) {
   let end = address.length
-  let unmatched = null
+  const unmatched = {}
   while (end > 0 && TRAILING_PUNCTUATION.includes(address[end - 1])) {
-    if (address[end - 1] === ')') {
-      unmatched ??= address.split(')').length - address.split('(').length
-      if (unmatched-- <= 0) break
+    const closer = address[end - 1]
+    if (OPENER[closer]) {
+      unmatched[closer] ??= address.split(closer).length - address.split(OPENER[closer]).length
+      if (unmatched[closer]-- <= 0) break
     }
     end--
   }
