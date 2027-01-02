@@ -339,8 +339,11 @@ class CarveListIndentTest {
             "text\n\n--- yaml\n%%%\n---\n\n- a\n- b\n\n%%%\nx\n%%%\n" to 7,
             "- A\n  %%%\n  x\n- B\n- C\n" to 4,
             "> text %%%\n\n%%%\n```\n%%%\n\n- A\n- B\n" to 7,
-            "> %%%\n> x\n> %%%\n\n[^a]: ```js\n  x\n  ```\n\n- A\n- B\n" to 9,
-            "> %%%\n> x\n> %%%\n\n-{.a} ```js\n  x\n  ```\n- B\n" to 7,
+            "> - [ ] %%%\n>     x\n%%%\n\n- A\n- B\n" to 5,
+            "> -{.a} %%%\n>   x\n%%%\n\n- A\n- B\n" to 5,
+            "> %%%\n> x\n> %%%\n\n-{.a} ```js\n  x\n- A\n- B\n" to 7,
+            ">" + " ".repeat(20000) + "x\n\n%%%\nx\n%%%\n\n- A\n- B\n" to 7,
+            ">" + " -".repeat(20000) + " %%%\n\n- A\n- B\n" to 3,
             "- ```\n  x\n+\n```\n- B\n- C\n" to 5,
             "- %%%\n  x\n+\n%%%\n- B\n- C\n" to 5,
         )) assertEquals(text, listOf(item), CarveListIndent.selectedListLines(text, listOf(caret(item))))

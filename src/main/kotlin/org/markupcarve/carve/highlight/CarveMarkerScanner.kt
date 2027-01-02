@@ -102,7 +102,6 @@ object CarveMarkerScanner {
     private val COMMENT_LINE = LinePattern("""^[ \t]*%%""", "%")
     // Front matter: a bare or typed `---` opener on the first line, closed by a bare `---`.
     private val FRONT_MATTER_OPEN = Regex("""^---(?: ?[A-Za-z0-9]+)?[ \t]*$""")
-    private val QUOTED_COMMENT = LinePattern("""^[ \t]*>(?:[ \t>]|(?:[-*:]|$ORDERED_MARK)[ \t])*%{3}""", ">")
     private val TYPED_METADATA = Regex("""^--- ?[A-Za-z0-9]+[ \t]*$""")
     private val FRONT_MATTER_CLOSE = Regex("""^---[ \t]*$""")
     // `---` and `___` are text (C2-B-159).
@@ -157,6 +156,13 @@ object CarveMarkerScanner {
         val ranges = ArrayList<IntRange>()
         scan(text, null, verbatim = { ranges += it })
         return ranges
+    }
+
+    /** Whether the text in a quote starts with a `%%%`, also behind item, description and footnote marks. */
+    private fun opensComment(body: String): Boolean {
+        var at = body.indexOfFirst { it != ' ' && it != '\t' }
+        while (at in body.indices) at = CarveItemSyntax.stepAt(body, at)?.next ?: return body.startsWith("%%%", at)
+        return false
     }
 
     /** [starts]: offsets of lines that hold no list item. [clear]: whether that is all of them. */
@@ -346,7 +352,7 @@ object CarveMarkerScanner {
                 if (depth != prevDepth) quoted.clear()
                 inList = outer.lastOrNull()?.list == true
             }
-            if (QUOTED_COMMENT.containsMatchIn(line) || TYPED_METADATA.matches(line)) unclear()
+            if (TYPED_METADATA.matches(line)) unclear()
             // A caption, a description or a `+` needs the block above, and `---` would open front matter.
             if (fenceAbove && line.isNotBlank() && line[0] !in " \t^:+" && !line.startsWith("---") &&
                 (lines[index - 1].first.isBlank() || (outer.isEmpty() && prevDepth == 0))
@@ -357,6 +363,7 @@ object CarveMarkerScanner {
 
             val body = if (prefix != null) line.substring(prefix.range.last + 1) else line
             val bodyStart = line.length - body.length
+            if (opaque != null && depth > 0 && line.contains("%%%") && opensComment(body)) unclear()
             // Tabs count from the start of the line, also behind a quote mark.
             fun bodyColumn(at: Int) = column(line, bodyStart + at) - column(line, bodyStart)
             val bodyIndent = bodyColumn(body.indexOfFirst { it != ' ' && it != '\t' }.coerceAtLeast(0))

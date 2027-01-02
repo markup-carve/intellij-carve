@@ -50,7 +50,7 @@ object CarveListIndent {
 
     // An opener may sit on a list or description marker line, a closer may not.
     private val FENCE =
-        Regex("""^[ \t]*((?:>[ \t]*|:[ \t]+|\[\^[^\]]*\]:[ \t]+|$MARKER$GAP[ \t]*(?:$TASK[ \t]+)?)*)(`{3,})(.*)$""")
+        Regex("""^[ \t]*((?:>[ \t]*|:[ \t]+|$MARKER[ \t]+(?:$TASK[ \t]+)?)*)(`{3,})(.*)$""")
     private val CLOSER_PREFIX = Regex("""^[ \t>]*$""")
     private val LINE_BREAK = Regex("""\r\n|\r|\n""")
 
