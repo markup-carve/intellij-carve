@@ -48,39 +48,6 @@ class CarveListIndentTest {
     }
 
     @Test
-    fun `attributes on the marker keep the item an item`() {
-        for (line in listOf("-{.urgent} Pears", "  -{.urgent} Pears", "1.{#a .b} a", "1.{title=\"x\"} a", "A.{.a}  a", "> -{.a} a", "-{.a} ")) {
-            assertTrue(line, CarveListIndent.isListItemLine(line))
-        }
-        for (line in listOf("-{.a}b", "-{.a b", "-{.a}\ttab", "A.{.a} a", "-{} a", ".{.a} . a", "-{.a}{.b} a")) assertFalse(line, CarveListIndent.isListItemLine(line))
-        val text = "- Parent\n  -{.urgent} Pears\n    details\n"
-        assertEquals(listOf(1), CarveListIndent.selectedListLines(text, listOf(caret(1))))
-    }
-
-    @Test
-    fun `a fence behind a footnote label or an attributed marker ends at its closer`() {
-        for (opener in listOf("[^a]: ```js", "> -{.a} ```js", "-{.a} ```js", "-{.a} [ ] ```js")) {
-            val prefix = if (opener.startsWith(">")) "> " else ""
-            val text = "$opener\n$prefix  - 1\n$prefix  ```\n\n- A\n- B\n"
-            assertEquals(opener, listOf(5), CarveListIndent.selectedListLines(text, listOf(caret(5))))
-            assertEquals(opener, emptyList<Int>(), CarveListIndent.selectedListLines(text, listOf(caret(1))))
-        }
-    }
-
-    @Test
-    fun `a fence ends with the item or footnote that holds it`() {
-        for (opener in listOf("-{.a} ```js", "- ```js", "1. ```js", "[^a]: ```js", "- - ```js", "- [ ] ```js")) {
-            val text = "$opener\n    - 1\n- A\n- B\n"
-            assertEquals(opener, listOf(2, 3), CarveListIndent.selectedListLines(text, listOf(caret(2), caret(3))))
-            assertEquals(opener, emptyList<Int>(), CarveListIndent.selectedListLines(text, listOf(caret(1))))
-        }
-        // An indented label opens no footnote, so the run behind it is text.
-        assertEquals(listOf(2), CarveListIndent.selectedListLines("  [^a]: ```js\n\n- A\n", listOf(caret(2))))
-        assertEquals(listOf(0), CarveListIndent.selectedListLines("- ```js\n  x\n", listOf(caret(0))))
-        assertEquals(listOf(3, 4), CarveListIndent.selectedListLines("- A\n  %%%\n  text\n- B\n- C\n\n%%%\nx\n%%%\n", listOf(caret(3), caret(4))))
-    }
-
-    @Test
     fun `leaves text, continuations and thematic breaks alone`() {
         for (line in listOf("-a", "1.5 apples", "+ continued", "---", "* * *", "- - -", "plain text", "", "  ", ": term text", "[^a]: text")) {
             assertFalse(line, CarveListIndent.isListItemLine(line))
@@ -143,7 +110,8 @@ class CarveListIndentTest {
 
     @Test
     fun `an inline triple-backtick span opens no fence`() {
-        assertEquals(listOf(2), CarveListIndent.selectedListLines("```code```\n\n- a", listOf(caret(2))))
+        val mask = CarveListIndent.codeFenceMask(listOf("```code```", "- a"))
+        assertFalse(mask[1])
     }
 
     @Test
@@ -308,44 +276,5 @@ class CarveListIndentTest {
         assertTrue(lsp.contains("""action="EditorUnindentSelection""""))
         val pure = File("src/main/kotlin/org/markupcarve/carve/lists/CarveListIndent.kt").readText()
         assertFalse("the pure half must load without LSP4IJ", pure.contains("lsp4ij") || pure.contains("lsp4j"))
-    }
-
-    @Test
-    fun aHiddenLineKeepsTheDefaultKeyForEveryCaret() {
-        // Each text with a hidden line that looks like an item, and two items.
-        for ((text, hidden, items) in listOf(
-            Triple("---\ntags:\n- a\n---\n\n- x\n- y\n", 2, listOf(5, 6)),
-            Triple("%%%\n- a\n%%%\n\n- x\n- y\n", 1, listOf(4, 5)),
-            Triple("- A\n  %%%\n  - x\n  %%%\n- B\n- C\n", 2, listOf(4, 5)),
-            Triple("- A\n  %%%\n  - x\n%%%\n- B\n- C\n", 2, listOf(4, 5)),
-            Triple("- %%%\n  - x\n%%%\n- B\n- C\n", 1, listOf(3, 4)),
-            Triple("- A\n  %%%\n  - x\n- B\n- C\n", 2, listOf(3, 4)),
-            Triple("- A\n- B\n\n%%%\n\n- h\n", 5, listOf(0, 1)),
-            Triple("```yaml\n---\n```\n\n%%%\n- h\n%%%\n\n- A\n- B\n", 5, listOf(8, 9)),
-            Triple("> %%%\n> x\n%%%\n\n- A\n- B\n\n```\n- c\n```\n\n%%%\nx\n%%%\n", 8, listOf(4, 5)),
-            Triple("- A\n+\ntext\n\n%%%\n- h\n%%%\n\n- B\n- C\n", 5, listOf(8, 9)),
-            Triple("---\nt:\n- a\n---\n\n- A\n- B\n\n> %%%\n> x\n> %%%\n", 2, listOf(5, 6)),
-            Triple("- A\n  %%%\n  text\n- B\n- C\n\n%%%\n- h\n%%%\n", 7, listOf(3, 4)),
-        )) {
-            assertEquals(text, items, CarveListIndent.selectedListLines(text, items.map { caret(it) }))
-            assertEquals(text, emptyList<Int>(), CarveListIndent.selectedListLines(text, listOf(caret(items[1]), caret(hidden))))
-        }
-    }
-
-    @Test
-    fun aCommentFenceTheScanDoesNotFollowHidesNoItem() {
-        for ((text, item) in listOf(
-            "> %%%\n> - h\n%%%\n\n- a\n- b\n\n%%%\nx\n%%%\n" to 5,
-            "text\n\n--- yaml\n%%%\n---\n\n- a\n- b\n\n%%%\nx\n%%%\n" to 7,
-            "- A\n  %%%\n  x\n- B\n- C\n" to 4,
-            "> text %%%\n\n%%%\n```\n%%%\n\n- A\n- B\n" to 7,
-            "> - [ ] %%%\n>     x\n%%%\n\n- A\n- B\n" to 5,
-            "> -{.a} %%%\n>   x\n%%%\n\n- A\n- B\n" to 5,
-            "> %%%\n> x\n> %%%\n\n-{.a} ```js\n  x\n- A\n- B\n" to 7,
-            ">" + " ".repeat(20000) + "x\n\n%%%\nx\n%%%\n\n- A\n- B\n" to 7,
-            ">" + " -".repeat(20000) + " %%%\n\n- A\n- B\n" to 3,
-            "- ```\n  x\n+\n```\n- B\n- C\n" to 5,
-            "- %%%\n  x\n+\n%%%\n- B\n- C\n" to 5,
-        )) assertEquals(text, listOf(item), CarveListIndent.selectedListLines(text, listOf(caret(item))))
     }
 }

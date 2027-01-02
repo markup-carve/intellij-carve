@@ -3,16 +3,13 @@ package org.markupcarve.carve.lists
 import com.google.gson.Gson
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
-import org.markupcarve.carve.highlight.CarveItemSyntax.ATTR_BLOCK
-import org.markupcarve.carve.highlight.CarveItemSyntax.BARE_DOT
-import org.markupcarve.carve.highlight.CarveMarkerScanner
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 
 /**
  * The pure half of Tab / Shift+Tab on list items: which lines are list items,
  * what a `carve.listIndent` answer means, and when the key keeps its default.
- * Free of LSP4IJ types so it loads and tests without that plugin.
+ * Free of IDE and LSP4IJ types so it loads and tests without either.
  * Mirrors vscode-carve's `src/list-indent.ts`.
  */
 object CarveListIndent {
@@ -34,17 +31,15 @@ object CarveListIndent {
 
     // An uppercase marker with `.` takes two spaces; with one it is an initial (C2-B-040).
     private const val MARKER =
-        """(?:[-*]|[0-9]+[.)]|(?:[a-z]|[ivxlcdm]{2,})[.)]|(?:[A-Z]|[IVXLCDM]{2,})(?:\)|\.(?=(?:$ATTR_BLOCK)?  |[ \t]*$))|$BARE_DOT)"""
+        """(?:[-*]|[0-9]+[.)]|(?:[a-z]|[ivxlcdm]{2,})[.)]|(?:[A-Z]|[IVXLCDM]{2,})(?:\)|\.(?=  |[ \t]*$))|\.)"""
     private const val TASK = """\[[ xX_/>!?-]\]"""
-    // Attributes glued to the marker need a space (C2-B-101). carve-lsp moves an item with one block only, without `}` in a value.
-    private const val GAP = """(?:[ \t]|(?=\{[^}\n]*\} )$ATTR_BLOCK )"""
 
     // A marker followed by a space, a tab or the end of the line, so `-a` and `1.5` stay
     // text, while a bare marker right after Enter (`- `, `3. `) counts: the server reads it
     // as the item it becomes. Container leads (quotes, a footnote label, a description
     // colon) may precede it. `+` is the continuation marker, not a bullet.
     private const val MARKER_LEAD = """^(?:[ \t]*>[ \t]?)*(?:[ \t]*\[\^[^\]]*\]:[ \t]+|[ \t]*:[ \t]+)?[ \t]*"""
-    private val LIST_ITEM = Regex("""$MARKER_LEAD$MARKER(?:$GAP|$)""")
+    private val LIST_ITEM = Regex("""$MARKER_LEAD$MARKER(?:[ \t]|$)""")
     private val LEAD = Regex(MARKER_LEAD)
     private val THEMATIC_BREAK = Regex("""^[ \t]*(?:>[ \t]*)*([-*_])(?:[ \t]*\1){2,}[ \t]*$""")
 
@@ -57,7 +52,7 @@ object CarveListIndent {
     fun isListItemLine(line: String): Boolean =
         LIST_ITEM.containsMatchIn(line) && !THEMATIC_BREAK.matches(line)
 
-    /** For each line, whether it sits inside a code fence. A line scan for texts that the marker scanner may read wrongly. */
+    /** For each line, whether it sits inside a code fence. A line scan, not a parse. */
     fun codeFenceMask(lines: List<String>): BooleanArray {
         val mask = BooleanArray(lines.size)
         var open: String? = null
@@ -79,20 +74,8 @@ object CarveListIndent {
         return if (closes) null else open
     }
 
-    /** For each line, whether it lies in front matter, a code fence or a comment, where the server moves nothing. */
-    private fun opaqueMask(text: String, lines: List<String>): BooleanArray {
-        val opaque = CarveMarkerScanner.opaqueLines(text)
-        val mask = if (opaque.clear) BooleanArray(lines.size) else codeFenceMask(lines)
-        if (opaque.starts.isEmpty()) return mask
-        if (0 in opaque.starts) mask[0] = true
-        LINE_BREAK.findAll(text).forEachIndexed { index, match ->
-            if (match.range.last + 1 in opaque.starts) mask[index + 1] = true
-        }
-        return mask
-    }
-
     /**
-     * The list item lines the selections touch, outside front matter, code fences and comments, ascending.
+     * The list item lines the selections touch, outside code fences, ascending.
      * A selection ending at column 0 of a later line leaves that line out. Empty
      * when any selection does not start on a list item line: a mixed selection
      * keeps the default key for every caret rather than moving only some lines.
@@ -101,9 +84,9 @@ object CarveListIndent {
     fun selectedListLines(text: String, selections: List<Selection>): List<Int> {
         if (selections.isEmpty()) return emptyList()
         val lines = text.split(LINE_BREAK)
-        val opaque by lazy { opaqueMask(text, lines) }
+        val fenced by lazy { codeFenceMask(lines) }
         fun isItem(line: Int): Boolean =
-            line in lines.indices && isListItemLine(lines[line]) && !opaque[line]
+            line in lines.indices && isListItemLine(lines[line]) && !fenced[line]
 
         val wanted = sortedSetOf<Int>()
         for ((start, end) in selections) {
