@@ -49,22 +49,37 @@ class CarveListIndentTest {
 
     @Test
     fun `attributes on the marker keep the item an item`() {
-        for (line in listOf("-{.urgent} Pears", "  -{.urgent} Pears", "1.{#a .b} a", "-{.a}{title=\"x } y\"} a", "A.{.a}  a", "> -{.a} a", "-{.a} ")) {
+        for (line in listOf("-{.urgent} Pears", "  -{.urgent} Pears", "1.{#a .b} a", "1.{title=\"x\"} a", "A.{.a}  a", "> -{.a} a", "-{.a} ")) {
             assertTrue(line, CarveListIndent.isListItemLine(line))
         }
-        for (line in listOf("-{.a}b", "-{.a b", "-{.a}\ttab", "A.{.a} a", "-{} a")) assertFalse(line, CarveListIndent.isListItemLine(line))
+        for (line in listOf("-{.a}b", "-{.a b", "-{.a}\ttab", "A.{.a} a", "-{} a", ".{.a} . a", "-{.a}{.b} a")) assertFalse(line, CarveListIndent.isListItemLine(line))
         val text = "- Parent\n  -{.urgent} Pears\n    details\n"
         assertEquals(listOf(1), CarveListIndent.selectedListLines(text, listOf(caret(1))))
     }
 
     @Test
     fun `a fence behind a footnote label or an attributed marker ends at its closer`() {
-        for (opener in listOf("[^a]: ```js", "[^a]: - ```js", "> -{.a} ```js", "-{.a} ```js", "-{.a} [ ] ```js")) {
+        for (opener in listOf("[^a]: ```js", "> -{.a} ```js", "-{.a} ```js", "-{.a} [ ] ```js")) {
             val prefix = if (opener.startsWith(">")) "> " else ""
             val text = "$opener\n$prefix  - 1\n$prefix  ```\n\n- A\n- B\n"
             assertEquals(opener, listOf(5), CarveListIndent.selectedListLines(text, listOf(caret(5))))
             assertEquals(opener, emptyList<Int>(), CarveListIndent.selectedListLines(text, listOf(caret(1))))
         }
+    }
+
+    @Test
+    fun `a fence ends with the item or footnote that holds it`() {
+        for (opener in listOf("-{.a} ```js", "- ```js", "1. ```js", "[^a]: ```js", "- - ```js", "- [ ] ```js")) {
+            val text = "$opener\n    - 1\n- A\n- B\n"
+            assertEquals(opener, listOf(2, 3), CarveListIndent.selectedListLines(text, listOf(caret(2), caret(3))))
+            assertEquals(opener, emptyList<Int>(), CarveListIndent.selectedListLines(text, listOf(caret(1))))
+        }
+        // An indented label opens no footnote, so the run behind it is text.
+        assertEquals(listOf(2), CarveListIndent.selectedListLines("  [^a]: ```js\n\n- A\n", listOf(caret(2))))
+        for (opener in listOf("- ```js", "- %%%")) {
+            assertEquals(opener, listOf(0), CarveListIndent.selectedListLines("$opener\n  x\n", listOf(caret(0))))
+        }
+        assertEquals(emptyList<Int>(), CarveListIndent.selectedListLines("%%%\n- a\n%%%\n", listOf(caret(1))))
     }
 
     @Test
@@ -130,8 +145,7 @@ class CarveListIndentTest {
 
     @Test
     fun `an inline triple-backtick span opens no fence`() {
-        val mask = CarveListIndent.codeFenceMask(listOf("```code```", "- a"))
-        assertFalse(mask[1])
+        assertEquals(listOf(2), CarveListIndent.selectedListLines("```code```\n\n- a", listOf(caret(2))))
     }
 
     @Test

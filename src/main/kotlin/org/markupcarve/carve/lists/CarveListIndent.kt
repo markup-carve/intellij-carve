@@ -3,14 +3,16 @@ package org.markupcarve.carve.lists
 import com.google.gson.Gson
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
-import org.markupcarve.carve.highlight.CarveItemSyntax.ATTRS
+import org.markupcarve.carve.highlight.CarveItemSyntax.ATTR_BLOCK
+import org.markupcarve.carve.highlight.CarveItemSyntax.BARE_DOT
+import org.markupcarve.carve.highlight.CarveMarkerScanner
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 
 /**
  * The pure half of Tab / Shift+Tab on list items: which lines are list items,
  * what a `carve.listIndent` answer means, and when the key keeps its default.
- * Free of IDE and LSP4IJ types so it loads and tests without either.
+ * Free of LSP4IJ types so it loads and tests without that plugin.
  * Mirrors vscode-carve's `src/list-indent.ts`.
  */
 object CarveListIndent {
@@ -32,10 +34,9 @@ object CarveListIndent {
 
     // An uppercase marker with `.` takes two spaces; with one it is an initial (C2-B-040).
     private const val MARKER =
-        """(?:[-*]|[0-9]+[.)]|(?:[a-z]|[ivxlcdm]{2,})[.)]|(?:[A-Z]|[IVXLCDM]{2,})(?:\)|\.(?=(?:$ATTRS)?  |[ \t]*$))|\.)"""
-    // What separates a marker from its text. Attributes glued to the marker need a space (C2-B-101).
-    private const val GAP = """(?:[ \t]|$ATTRS )"""
-    private const val TASK = """\[[ xX_/>!?-]\]"""
+        """(?:[-*]|[0-9]+[.)]|(?:[a-z]|[ivxlcdm]{2,})[.)]|(?:[A-Z]|[IVXLCDM]{2,})(?:\)|\.(?=(?:$ATTR_BLOCK)?  |[ \t]*$))|$BARE_DOT)"""
+    // Attributes glued to the marker need a space (C2-B-101). carve-lsp moves an item with one block only, without `}` in a value.
+    private const val GAP = """(?:[ \t]|(?=\{[^}\n]*\} )$ATTR_BLOCK )"""
 
     // A marker followed by a space, a tab or the end of the line, so `-a` and `1.5` stay
     // text, while a bare marker right after Enter (`- `, `3. `) counts: the server reads it
@@ -46,39 +47,26 @@ object CarveListIndent {
     private val LEAD = Regex(MARKER_LEAD)
     private val THEMATIC_BREAK = Regex("""^[ \t]*(?:>[ \t]*)*([-*_])(?:[ \t]*\1){2,}[ \t]*$""")
 
-    // An opener may sit behind a footnote label (C2-B-087) or list and description markers, a closer may not.
-    private val FENCE =
-        Regex("""^[ \t]*((?:\[\^[^\]]+\]: [ \t]*)?(?:>[ \t]*|:[ \t]+|$MARKER$GAP[ \t]*(?:$TASK[ \t]+)?)*)(`{3,})(.*)$""")
-    private val CLOSER_PREFIX = Regex("""^[ \t>]*$""")
     private val LINE_BREAK = Regex("""\r\n|\r|\n""")
 
     fun isListItemLine(line: String): Boolean =
         LIST_ITEM.containsMatchIn(line) && !THEMATIC_BREAK.matches(line)
 
-    /** For each line, whether it sits inside a code fence. A line scan, not a parse. */
-    fun codeFenceMask(lines: List<String>): BooleanArray {
-        val mask = BooleanArray(lines.size)
-        var open: String? = null
-        lines.forEachIndexed { index, line ->
-            mask[index] = open != null
-            open = stepCodeFence(open, line)
+    /** The lines of front matter, fenced code and comment blocks, without the line that opens one. */
+    private fun verbatimLines(text: String, lineCount: Int): BooleanArray {
+        val starts = IntArray(lineCount)
+        LINE_BREAK.findAll(text).forEachIndexed { index, match -> starts[index + 1] = match.range.last + 1 }
+        val mask = BooleanArray(lineCount)
+        var line = 0
+        for (range in CarveMarkerScanner.verbatimBodyRanges(text)) {
+            while (line < lineCount && starts[line] < range.first) line++
+            while (line < lineCount && starts[line] <= range.last) mask[line++] = true
         }
         return mask
     }
 
-    private fun stepCodeFence(open: String?, line: String): String? {
-        val match = FENCE.matchEntire(line) ?: return open
-        val (prefix, run, rest) = match.destructured
-        if (open == null) {
-            // A backtick after the run makes it inline code: ```code```.
-            return if ('`' in rest) null else run
-        }
-        val closes = CLOSER_PREFIX.matches(prefix) && run.length >= open.length && rest.isBlank()
-        return if (closes) null else open
-    }
-
     /**
-     * The list item lines the selections touch, outside code fences, ascending.
+     * The list item lines the selections touch, outside code and comments, ascending.
      * A selection ending at column 0 of a later line leaves that line out. Empty
      * when any selection does not start on a list item line: a mixed selection
      * keeps the default key for every caret rather than moving only some lines.
@@ -87,9 +75,9 @@ object CarveListIndent {
     fun selectedListLines(text: String, selections: List<Selection>): List<Int> {
         if (selections.isEmpty()) return emptyList()
         val lines = text.split(LINE_BREAK)
-        val fenced by lazy { codeFenceMask(lines) }
+        val verbatim by lazy { verbatimLines(text, lines.size) }
         fun isItem(line: Int): Boolean =
-            line in lines.indices && isListItemLine(lines[line]) && !fenced[line]
+            line in lines.indices && isListItemLine(lines[line]) && !verbatim[line]
 
         val wanted = sortedSetOf<Int>()
         for ((start, end) in selections) {

@@ -157,6 +157,13 @@ object CarveMarkerScanner {
         return ranges
     }
 
+    /** [verbatimRanges] without the lines that open a fence, which may start with list markers. */
+    fun verbatimBodyRanges(text: String): List<IntRange> {
+        val ranges = ArrayList<IntRange>()
+        scan(text, null, verbatim = { ranges += it }, fenceOpener = { ranges.removeAt(ranges.lastIndex) })
+        return ranges
+    }
+
     /**
      * Reports to [inline] each line of paragraph, heading, item or table text, in document order, and to [hide]
      * the markers that the grammar must not see, with what it reads instead: a space for those in front of the last one on
@@ -192,6 +199,7 @@ object CarveMarkerScanner {
         hide: (TextRange, Char) -> Unit = { _, _ -> },
         headingText: (TextRange, Boolean) -> Unit = { _, _ -> },
         fresh: (Int) -> Unit = {},
+        fenceOpener: () -> Unit = {},
     ): List<Span> {
         val spans = ArrayList<Span>()
         val lines = splitKeepingOffsets(text)
@@ -462,6 +470,7 @@ object CarveMarkerScanner {
                 if (opened != null) {
                     if (caret != null && caret <= lineStart + line.length) fenced()
                     verbatim(lineStart..lineStart + line.length)
+                    fenceOpener()
                     if (depth != prevDepth) quoted.clear()
                     if (depth > 0) prune(outer, line)
                     fence = opened.withOwners(body, depth, outer, quoted)
