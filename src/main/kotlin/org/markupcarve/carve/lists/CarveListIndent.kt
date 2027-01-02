@@ -35,6 +35,7 @@ object CarveListIndent {
     // An uppercase marker with `.` takes two spaces; with one it is an initial (C2-B-040).
     private const val MARKER =
         """(?:[-*]|[0-9]+[.)]|(?:[a-z]|[ivxlcdm]{2,})[.)]|(?:[A-Z]|[IVXLCDM]{2,})(?:\)|\.(?=(?:$ATTR_BLOCK)?  |[ \t]*$))|$BARE_DOT)"""
+    private const val TASK = """\[[ xX_/>!?-]\]"""
     // Attributes glued to the marker need a space (C2-B-101). carve-lsp moves an item with one block only, without `}` in a value.
     private const val GAP = """(?:[ \t]|(?=\{[^}\n]*\} )$ATTR_BLOCK )"""
 
@@ -47,15 +48,41 @@ object CarveListIndent {
     private val LEAD = Regex(MARKER_LEAD)
     private val THEMATIC_BREAK = Regex("""^[ \t]*(?:>[ \t]*)*([-*_])(?:[ \t]*\1){2,}[ \t]*$""")
 
+    // An opener may sit on a list or description marker line, a closer may not.
+    private val FENCE =
+        Regex("""^[ \t]*((?:>[ \t]*|:[ \t]+|$MARKER[ \t]+(?:$TASK[ \t]+)?)*)(`{3,})(.*)$""")
+    private val CLOSER_PREFIX = Regex("""^[ \t>]*$""")
     private val LINE_BREAK = Regex("""\r\n|\r|\n""")
 
     fun isListItemLine(line: String): Boolean =
         LIST_ITEM.containsMatchIn(line) && !THEMATIC_BREAK.matches(line)
 
+    /** For each line, whether it sits inside a code fence. A line scan for texts that the marker scanner may read wrongly. */
+    fun codeFenceMask(lines: List<String>): BooleanArray {
+        val mask = BooleanArray(lines.size)
+        var open: String? = null
+        lines.forEachIndexed { index, line ->
+            mask[index] = open != null
+            open = stepCodeFence(open, line)
+        }
+        return mask
+    }
+
+    private fun stepCodeFence(open: String?, line: String): String? {
+        val match = FENCE.matchEntire(line) ?: return open
+        val (prefix, run, rest) = match.destructured
+        if (open == null) {
+            // A backtick after the run makes it inline code: ```code```.
+            return if ('`' in rest) null else run
+        }
+        val closes = CLOSER_PREFIX.matches(prefix) && run.length >= open.length && rest.isBlank()
+        return if (closes) null else open
+    }
+
     /** For each line, whether it lies in front matter, a code fence or a comment, where the server moves nothing. */
-    private fun opaqueMask(text: String, lineCount: Int): BooleanArray {
-        val mask = BooleanArray(lineCount)
-        val opaque = CarveMarkerScanner.opaqueLines(text)
+    private fun opaqueMask(text: String, lines: List<String>): BooleanArray {
+        val opaque = CarveMarkerScanner.opaqueLines(text) ?: return codeFenceMask(lines)
+        val mask = BooleanArray(lines.size)
         if (opaque.isEmpty()) return mask
         mask[0] = 0 in opaque
         LINE_BREAK.findAll(text).forEachIndexed { index, match -> mask[index + 1] = match.range.last + 1 in opaque }
@@ -72,7 +99,7 @@ object CarveListIndent {
     fun selectedListLines(text: String, selections: List<Selection>): List<Int> {
         if (selections.isEmpty()) return emptyList()
         val lines = text.split(LINE_BREAK)
-        val opaque by lazy { opaqueMask(text, lines.size) }
+        val opaque by lazy { opaqueMask(text, lines) }
         fun isItem(line: Int): Boolean =
             line in lines.indices && isListItemLine(lines[line]) && !opaque[line]
 
