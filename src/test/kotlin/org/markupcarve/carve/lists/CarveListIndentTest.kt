@@ -76,10 +76,8 @@ class CarveListIndentTest {
         }
         // An indented label opens no footnote, so the run behind it is text.
         assertEquals(listOf(2), CarveListIndent.selectedListLines("  [^a]: ```js\n\n- A\n", listOf(caret(2))))
-        for (opener in listOf("- ```js", "- %%%")) {
-            assertEquals(opener, listOf(0), CarveListIndent.selectedListLines("$opener\n  x\n", listOf(caret(0))))
-        }
-        assertEquals(emptyList<Int>(), CarveListIndent.selectedListLines("%%%\n- a\n%%%\n", listOf(caret(1))))
+        assertEquals(listOf(0), CarveListIndent.selectedListLines("- ```js\n  x\n", listOf(caret(0))))
+        assertEquals(listOf(3, 4), CarveListIndent.selectedListLines("- A\n  %%%\n  text\n- B\n- C\n\n%%%\nx\n%%%\n", listOf(caret(3), caret(4))))
     }
 
     @Test

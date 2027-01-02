@@ -157,11 +157,12 @@ object CarveMarkerScanner {
         return ranges
     }
 
-    /** [verbatimRanges] without the lines that open a fence, which may start with list markers. */
-    fun verbatimBodyRanges(text: String): List<IntRange> {
-        val ranges = ArrayList<IntRange>()
-        scan(text, null, verbatim = { ranges += it }, fenceOpener = { ranges.removeAt(ranges.lastIndex) })
-        return ranges
+    /** The start offsets of the lines below a fence opener up to its closer. */
+    fun codeLines(text: String): Set<Int> {
+        if (!text.contains("```")) return emptySet()
+        val starts = HashSet<Int>()
+        scan(text, null, codeLine = { starts += it })
+        return starts
     }
 
     /**
@@ -199,7 +200,7 @@ object CarveMarkerScanner {
         hide: (TextRange, Char) -> Unit = { _, _ -> },
         headingText: (TextRange, Boolean) -> Unit = { _, _ -> },
         fresh: (Int) -> Unit = {},
-        fenceOpener: () -> Unit = {},
+        codeLine: (Int) -> Unit = {},
     ): List<Span> {
         val spans = ArrayList<Span>()
         val lines = splitKeepingOffsets(text)
@@ -302,6 +303,7 @@ object CarveMarkerScanner {
                 if (offset != null) {
                     if (caret != null && caret <= lineStart + line.length) fenced()
                     verbatim(lineStart..lineStart + line.length)
+                    codeLine(lineStart)
                     if (active.depth > 0) QUOTE.find(line)?.let {
                         spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.QUOTE_MARKER)
                     }
@@ -470,7 +472,6 @@ object CarveMarkerScanner {
                 if (opened != null) {
                     if (caret != null && caret <= lineStart + line.length) fenced()
                     verbatim(lineStart..lineStart + line.length)
-                    fenceOpener()
                     if (depth != prevDepth) quoted.clear()
                     if (depth > 0) prune(outer, line)
                     fence = opened.withOwners(body, depth, outer, quoted)

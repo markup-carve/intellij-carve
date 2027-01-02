@@ -52,21 +52,18 @@ object CarveListIndent {
     fun isListItemLine(line: String): Boolean =
         LIST_ITEM.containsMatchIn(line) && !THEMATIC_BREAK.matches(line)
 
-    /** The lines of front matter, fenced code and comment blocks, without the line that opens one. */
-    private fun verbatimLines(text: String, lineCount: Int): BooleanArray {
-        val starts = IntArray(lineCount)
-        LINE_BREAK.findAll(text).forEachIndexed { index, match -> starts[index + 1] = match.range.last + 1 }
+    /** For each line, whether it lies in a code fence, the line that opens it left out. */
+    private fun codeMask(text: String, lineCount: Int): BooleanArray {
         val mask = BooleanArray(lineCount)
-        var line = 0
-        for (range in CarveMarkerScanner.verbatimBodyRanges(text)) {
-            while (line < lineCount && starts[line] < range.first) line++
-            while (line < lineCount && starts[line] <= range.last) mask[line++] = true
-        }
+        val code = CarveMarkerScanner.codeLines(text)
+        if (code.isEmpty()) return mask
+        mask[0] = 0 in code
+        LINE_BREAK.findAll(text).forEachIndexed { index, match -> mask[index + 1] = match.range.last + 1 in code }
         return mask
     }
 
     /**
-     * The list item lines the selections touch, outside code and comments, ascending.
+     * The list item lines the selections touch, outside code fences, ascending.
      * A selection ending at column 0 of a later line leaves that line out. Empty
      * when any selection does not start on a list item line: a mixed selection
      * keeps the default key for every caret rather than moving only some lines.
@@ -75,9 +72,9 @@ object CarveListIndent {
     fun selectedListLines(text: String, selections: List<Selection>): List<Int> {
         if (selections.isEmpty()) return emptyList()
         val lines = text.split(LINE_BREAK)
-        val verbatim by lazy { verbatimLines(text, lines.size) }
+        val code by lazy { codeMask(text, lines.size) }
         fun isItem(line: Int): Boolean =
-            line in lines.indices && isListItemLine(lines[line]) && !verbatim[line]
+            line in lines.indices && isListItemLine(lines[line]) && !code[line]
 
         val wanted = sortedSetOf<Int>()
         for ((start, end) in selections) {
