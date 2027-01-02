@@ -323,6 +323,8 @@ class CarveListIndentTest {
             Triple("- A\n- B\n\n%%%\n\n- h\n", 5, listOf(0, 1)),
             Triple("```yaml\n---\n```\n\n%%%\n- h\n%%%\n\n- A\n- B\n", 5, listOf(8, 9)),
             Triple("> %%%\n> x\n%%%\n\n- A\n- B\n\n```\n- c\n```\n\n%%%\nx\n%%%\n", 8, listOf(4, 5)),
+            Triple("- A\n+\ntext\n\n%%%\n- h\n%%%\n\n- B\n- C\n", 5, listOf(8, 9)),
+            Triple("---\nt:\n- a\n---\n\n- A\n- B\n\n> %%%\n> x\n> %%%\n", 2, listOf(5, 6)),
             Triple("- A\n  %%%\n  text\n- B\n- C\n\n%%%\n- h\n%%%\n", 7, listOf(3, 4)),
         )) {
             assertEquals(text, items, CarveListIndent.selectedListLines(text, items.map { caret(it) }))
@@ -336,6 +338,9 @@ class CarveListIndentTest {
             "> %%%\n> - h\n%%%\n\n- a\n- b\n\n%%%\nx\n%%%\n" to 5,
             "text\n\n--- yaml\n%%%\n---\n\n- a\n- b\n\n%%%\nx\n%%%\n" to 7,
             "- A\n  %%%\n  x\n- B\n- C\n" to 4,
+            "> text %%%\n\n%%%\n```\n%%%\n\n- A\n- B\n" to 7,
+            "> %%%\n> x\n> %%%\n\n[^a]: ```js\n  x\n  ```\n\n- A\n- B\n" to 9,
+            "> %%%\n> x\n> %%%\n\n-{.a} ```js\n  x\n  ```\n- B\n" to 7,
             "- ```\n  x\n+\n```\n- B\n- C\n" to 5,
             "- %%%\n  x\n+\n%%%\n- B\n- C\n" to 5,
         )) assertEquals(text, listOf(item), CarveListIndent.selectedListLines(text, listOf(caret(item))))

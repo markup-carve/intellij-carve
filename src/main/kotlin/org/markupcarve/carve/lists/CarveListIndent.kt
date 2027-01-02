@@ -50,7 +50,7 @@ object CarveListIndent {
 
     // An opener may sit on a list or description marker line, a closer may not.
     private val FENCE =
-        Regex("""^[ \t]*((?:>[ \t]*|:[ \t]+|$MARKER[ \t]+(?:$TASK[ \t]+)?)*)(`{3,})(.*)$""")
+        Regex("""^[ \t]*((?:>[ \t]*|:[ \t]+|\[\^[^\]]*\]:[ \t]+|$MARKER$GAP[ \t]*(?:$TASK[ \t]+)?)*)(`{3,})(.*)$""")
     private val CLOSER_PREFIX = Regex("""^[ \t>]*$""")
     private val LINE_BREAK = Regex("""\r\n|\r|\n""")
 
@@ -81,11 +81,13 @@ object CarveListIndent {
 
     /** For each line, whether it lies in front matter, a code fence or a comment, where the server moves nothing. */
     private fun opaqueMask(text: String, lines: List<String>): BooleanArray {
-        val opaque = CarveMarkerScanner.opaqueLines(text) ?: return codeFenceMask(lines)
-        val mask = BooleanArray(lines.size)
-        if (opaque.isEmpty()) return mask
-        mask[0] = 0 in opaque
-        LINE_BREAK.findAll(text).forEachIndexed { index, match -> mask[index + 1] = match.range.last + 1 in opaque }
+        val opaque = CarveMarkerScanner.opaqueLines(text)
+        val mask = if (opaque.clear) BooleanArray(lines.size) else codeFenceMask(lines)
+        if (opaque.starts.isEmpty()) return mask
+        if (0 in opaque.starts) mask[0] = true
+        LINE_BREAK.findAll(text).forEachIndexed { index, match ->
+            if (match.range.last + 1 in opaque.starts) mask[index + 1] = true
+        }
         return mask
     }
 

@@ -102,6 +102,7 @@ object CarveMarkerScanner {
     private val COMMENT_LINE = LinePattern("""^[ \t]*%%""", "%")
     // Front matter: a bare or typed `---` opener on the first line, closed by a bare `---`.
     private val FRONT_MATTER_OPEN = Regex("""^---(?: ?[A-Za-z0-9]+)?[ \t]*$""")
+    private val QUOTED_COMMENT = LinePattern("""^[ \t]*>(?:[ \t>]|(?:[-*:]|$ORDERED_MARK)[ \t])*%{3}""", ">")
     private val TYPED_METADATA = Regex("""^--- ?[A-Za-z0-9]+[ \t]*$""")
     private val FRONT_MATTER_CLOSE = Regex("""^---[ \t]*$""")
     // `---` and `___` are text (C2-B-159).
@@ -158,19 +159,23 @@ object CarveMarkerScanner {
         return ranges
     }
 
+    /** [starts]: offsets of lines that hold no list item. [clear]: whether that is all of them. */
+    class OpaqueLines(val starts: Set<Int>, val clear: Boolean)
+
     /**
-     * The start offsets of the lines in front matter, in a code fence below its opener, and in a `%%%` comment.
-     * Null where this scan may pair fences wrongly: with a comment in a quote, metadata below the first line, or a
-     * lone `+` that cuts a fence or a comment.
+     * The lines in front matter, in a code fence below its opener, and in a `%%%` comment. They end where this scan
+     * may pair fences wrongly: at a comment in a quote, at metadata below the first line, and at a lone `+` that cuts
+     * a fence or a comment.
      */
-    fun opaqueLines(text: String): Set<Int>? {
+    fun opaqueLines(text: String): OpaqueLines {
         val blocks = text.contains("```") || text.contains("%%%")
-        if (!blocks && !text.startsWith("---")) return emptySet()
         val starts = HashSet<Int>()
         var clear = true
         // Front matter alone needs no look at the lines below it.
-        scan(text, if (blocks) null else 0, opaque = { starts += it }, unclear = { clear = false })
-        return starts.takeIf { clear }
+        if (blocks || text.startsWith("---")) {
+            scan(text, if (blocks) null else 0, opaque = { if (clear) starts += it }, unclear = { clear = false })
+        }
+        return OpaqueLines(starts, clear)
     }
 
     /**
@@ -341,7 +346,7 @@ object CarveMarkerScanner {
                 if (depth != prevDepth) quoted.clear()
                 inList = outer.lastOrNull()?.list == true
             }
-            if ((depth > 0 && line.contains("%%%")) || TYPED_METADATA.matches(line)) unclear()
+            if (QUOTED_COMMENT.containsMatchIn(line) || TYPED_METADATA.matches(line)) unclear()
             // A caption, a description or a `+` needs the block above, and `---` would open front matter.
             if (fenceAbove && line.isNotBlank() && line[0] !in " \t^:+" && !line.startsWith("---") &&
                 (lines[index - 1].first.isBlank() || (outer.isEmpty() && prevDepth == 0))
@@ -408,8 +413,8 @@ object CarveMarkerScanner {
             }
 
             if (line.isNotBlank() && indent(line) <= hiddenBelow) {
+                if (hiddenBelow != Int.MAX_VALUE && LONE_PLUS.matches(line)) unclear()
                 hiddenBelow = Int.MAX_VALUE
-                if (LONE_PLUS.matches(line)) unclear()
             }
             if (hiddenBelow != Int.MAX_VALUE) opaque?.invoke(lineStart)
             // A comment fence ends a heading, also one without a closer.
