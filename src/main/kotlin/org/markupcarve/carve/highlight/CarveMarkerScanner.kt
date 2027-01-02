@@ -157,11 +157,13 @@ object CarveMarkerScanner {
         return ranges
     }
 
-    /** The start offsets of the lines below a fence opener up to its closer. */
-    fun codeLines(text: String): Set<Int> {
-        if (!text.contains("```")) return emptySet()
+    /** The start offsets of the lines in front matter, in a code fence below its opener, and in a comment. */
+    fun opaqueLines(text: String): Set<Int> {
+        val blocks = text.contains("```") || text.contains("%%%")
+        if (!blocks && !text.startsWith("---")) return emptySet()
         val starts = HashSet<Int>()
-        scan(text, null, codeLine = { starts += it })
+        // Front matter alone needs no look at the lines below it.
+        scan(text, if (blocks) null else 0, opaque = { starts += it })
         return starts
     }
 
@@ -200,7 +202,7 @@ object CarveMarkerScanner {
         hide: (TextRange, Char) -> Unit = { _, _ -> },
         headingText: (TextRange, Boolean) -> Unit = { _, _ -> },
         fresh: (Int) -> Unit = {},
-        codeLine: (Int) -> Unit = {},
+        opaque: (Int) -> Unit = {},
     ): List<Span> {
         val spans = ArrayList<Span>()
         val lines = splitKeepingOffsets(text)
@@ -285,12 +287,16 @@ object CarveMarkerScanner {
             // Without a closer the frontmatter runs to the end of the document (markup-carve/carve#5016).
             startIndex = if (close != null) close + 1 else lines.size
             verbatim(0 until (lines.getOrNull(startIndex)?.second ?: text.length))
+            for (index in 0 until startIndex) opaque(lines[index].second)
         }
 
         for (index in startIndex until lines.size) {
             val (line, lineStart) = lines[index]
             if (caret != null && lineStart > caret) break
-            if (index <= skipUntil) continue
+            if (index <= skipUntil) {
+                opaque(lineStart)
+                continue
+            }
             if (outer.isEmpty()) { quotedList = false; region.aroundStyle = null }
 
             val prefix = QUOTE_PREFIX.find(line)
@@ -303,7 +309,7 @@ object CarveMarkerScanner {
                 if (offset != null) {
                     if (caret != null && caret <= lineStart + line.length) fenced()
                     verbatim(lineStart..lineStart + line.length)
-                    codeLine(lineStart)
+                    opaque(lineStart)
                     if (active.depth > 0) QUOTE.find(line)?.let {
                         spans += Span(range(lineStart, it.groups[1]!!.range), CarveColors.QUOTE_MARKER)
                     }
@@ -389,6 +395,7 @@ object CarveMarkerScanner {
             }
 
             if (line.isNotBlank() && indent(line) <= hiddenBelow) hiddenBelow = Int.MAX_VALUE
+            if (hiddenBelow != Int.MAX_VALUE) opaque(lineStart)
             // A comment fence ends a heading, also one without a closer.
             if (COMMENT_FENCE.containsMatchIn(body)) isHeading = false
             val openHeading = headingColumn
@@ -413,7 +420,11 @@ object CarveMarkerScanner {
             val commentOpen = if (depth == 0) COMMENT_FENCE.find(line) else null
             if (commentOpen != null) {
                 val len = commentOpen.groupValues[1].length
-                val close = commentClose(index, len)
+                val holder = outer.lastOrNull { it.marker < indent(line) }?.marker
+                // A comment ends with the item that holds it.
+                val close = commentClose(index, len)?.takeUnless { end ->
+                    holder != null && (index + 1..end).any { lines[it].first.isNotBlank() && indent(lines[it].first) <= holder }
+                }
                 // Without a closer ahead the line is an ordinary `%%` comment.
                 if (close == null) hideRest(indent(line))
                 else {
