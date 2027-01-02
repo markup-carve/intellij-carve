@@ -48,6 +48,26 @@ class CarveListIndentTest {
     }
 
     @Test
+    fun `attributes on the marker keep the item an item`() {
+        for (line in listOf("-{.urgent} Pears", "  -{.urgent} Pears", "1.{#a .b} a", "-{.a}{title=\"x } y\"} a", "A.{.a}  a", "> -{.a} a", "-{.a} ")) {
+            assertTrue(line, CarveListIndent.isListItemLine(line))
+        }
+        for (line in listOf("-{.a}b", "-{.a b", "-{.a}\ttab", "A.{.a} a", "-{} a")) assertFalse(line, CarveListIndent.isListItemLine(line))
+        val text = "- Parent\n  -{.urgent} Pears\n    details\n"
+        assertEquals(listOf(1), CarveListIndent.selectedListLines(text, listOf(caret(1))))
+    }
+
+    @Test
+    fun `a fence behind a footnote label or an attributed marker ends at its closer`() {
+        for (opener in listOf("[^a]: ```js", "[^a]: - ```js", "> -{.a} ```js", "-{.a} ```js", "-{.a} [ ] ```js")) {
+            val prefix = if (opener.startsWith(">")) "> " else ""
+            val text = "$opener\n$prefix  - 1\n$prefix  ```\n\n- A\n- B\n"
+            assertEquals(opener, listOf(5), CarveListIndent.selectedListLines(text, listOf(caret(5))))
+            assertEquals(opener, emptyList<Int>(), CarveListIndent.selectedListLines(text, listOf(caret(1))))
+        }
+    }
+
+    @Test
     fun `leaves text, continuations and thematic breaks alone`() {
         for (line in listOf("-a", "1.5 apples", "+ continued", "---", "* * *", "- - -", "plain text", "", "  ", ": term text", "[^a]: text")) {
             assertFalse(line, CarveListIndent.isListItemLine(line))

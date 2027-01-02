@@ -3,6 +3,7 @@ package org.markupcarve.carve.lists
 import com.google.gson.Gson
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
+import org.markupcarve.carve.highlight.CarveItemSyntax.ATTRS
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 
@@ -31,7 +32,9 @@ object CarveListIndent {
 
     // An uppercase marker with `.` takes two spaces; with one it is an initial (C2-B-040).
     private const val MARKER =
-        """(?:[-*]|[0-9]+[.)]|(?:[a-z]|[ivxlcdm]{2,})[.)]|(?:[A-Z]|[IVXLCDM]{2,})(?:\)|\.(?=  |[ \t]*$))|\.)"""
+        """(?:[-*]|[0-9]+[.)]|(?:[a-z]|[ivxlcdm]{2,})[.)]|(?:[A-Z]|[IVXLCDM]{2,})(?:\)|\.(?=(?:$ATTRS)?  |[ \t]*$))|\.)"""
+    // What separates a marker from its text. Attributes glued to the marker need a space (C2-B-101).
+    private const val GAP = """(?:[ \t]|$ATTRS )"""
     private const val TASK = """\[[ xX_/>!?-]\]"""
 
     // A marker followed by a space, a tab or the end of the line, so `-a` and `1.5` stay
@@ -39,13 +42,13 @@ object CarveListIndent {
     // as the item it becomes. Container leads (quotes, a footnote label, a description
     // colon) may precede it. `+` is the continuation marker, not a bullet.
     private const val MARKER_LEAD = """^(?:[ \t]*>[ \t]?)*(?:[ \t]*\[\^[^\]]*\]:[ \t]+|[ \t]*:[ \t]+)?[ \t]*"""
-    private val LIST_ITEM = Regex("""$MARKER_LEAD$MARKER(?:[ \t]|$)""")
+    private val LIST_ITEM = Regex("""$MARKER_LEAD$MARKER(?:$GAP|$)""")
     private val LEAD = Regex(MARKER_LEAD)
     private val THEMATIC_BREAK = Regex("""^[ \t]*(?:>[ \t]*)*([-*_])(?:[ \t]*\1){2,}[ \t]*$""")
 
-    // An opener may sit on a list or description marker line, a closer may not.
+    // An opener may sit behind a footnote label (C2-B-087) or list and description markers, a closer may not.
     private val FENCE =
-        Regex("""^[ \t]*((?:>[ \t]*|:[ \t]+|$MARKER[ \t]+(?:$TASK[ \t]+)?)*)(`{3,})(.*)$""")
+        Regex("""^[ \t]*((?:\[\^[^\]]+\]: [ \t]*)?(?:>[ \t]*|:[ \t]+|$MARKER$GAP[ \t]*(?:$TASK[ \t]+)?)*)(`{3,})(.*)$""")
     private val CLOSER_PREFIX = Regex("""^[ \t>]*$""")
     private val LINE_BREAK = Regex("""\r\n|\r|\n""")
 
